@@ -92,6 +92,26 @@ def test_a_comfyui_without_the_kind_registers_nothing_and_logs_once(host, monkey
     ]
 
 
+def test_a_comfyui_whose_node_replace_has_no_pack_or_kind_registers_nothing_and_logs_once(host, monkeypatch, caplog):
+    def node_replace_without_pack_or_kind(new_node_id, old_node_id, old_widget_ids=None, input_mapping=None,
+                                          output_mapping=None):
+        raise AssertionError("not reached")
+
+    monkeypatch.setattr(sys.modules["comfy_api.latest"].io, "NodeReplace", node_replace_without_pack_or_kind)
+    with caplog.at_level(logging.ERROR):
+        register_replacements([PACK])
+    assert host.registered == []
+    assert len(caplog.records) == 1
+
+
+def test_a_comfyui_without_the_replacement_api_registers_nothing_and_logs_once(host, monkeypatch, caplog):
+    monkeypatch.delattr(sys.modules["comfy_api.latest"], "io")
+    with caplog.at_level(logging.ERROR):
+        register_replacements([PACK])
+    assert host.registered == []
+    assert len(caplog.records) == 1
+
+
 def test_a_refused_entry_is_logged_and_the_rest_are_registered(host, caplog):
     host.refused.add("Original")
     with caplog.at_level(logging.ERROR):

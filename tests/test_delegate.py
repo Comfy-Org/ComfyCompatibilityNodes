@@ -48,7 +48,45 @@ def test_only_the_v1_node_interface_is_delegated():
 
     compat = delegate({"Original": WithExtras})
     assert not hasattr(compat, "HELPER") and not hasattr(compat(), "HELPER")
-    assert "GET_NODE_INFO_V1" not in V1_NODE_ATTRIBUTES
+
+
+class EveryAttribute(Original):
+    OUTPUT_IS_LIST = (False,)
+    OUTPUT_TOOLTIPS = ("doubled",)
+    OUTPUT_NODE = True
+    INPUT_IS_LIST = False
+    ESSENTIALS_CATEGORY = "basics"
+    DESCRIPTION = "doubles"
+    SEARCH_ALIASES = ["twice"]
+    EXPERIMENTAL = True
+    DEPRECATED = True
+    DEV_ONLY = True
+    API_NODE = False
+    NOT_IDEMPOTENT = True
+    HAS_INTERMEDIATE_OUTPUT = True
+
+    @classmethod
+    def IS_CHANGED(cls, value):
+        return value
+
+    @classmethod
+    def VALIDATE_INPUTS(cls, value):
+        return True
+
+    def check_lazy_status(self, value):
+        return ["value"]
+
+
+def test_every_attribute_comfyui_reads_is_the_originals_on_the_class_and_the_instance():
+    compat = delegate({"Original": EveryAttribute})
+    node = compat()
+    read = [
+        name for name in {**vars(Original), **vars(EveryAttribute)}
+        if name not in ("FUNCTION", "main", "RELATIVE_PYTHON_MODULE") and not name.startswith("__")
+    ]
+    assert sorted(read) == sorted(V1_NODE_ATTRIBUTES)
+    assert {name: getattr(compat, name) for name in read} == {name: getattr(EveryAttribute, name) for name in read}
+    assert {name: getattr(node, name) for name in read} == {name: getattr(node.original, name) for name in read}
 
 
 def test_the_original_is_resolved_when_read_not_when_built():

@@ -1,6 +1,6 @@
 # Comfy Compatibility Nodes
 
-This pack provides Nodes 2.0-safe stand-ins for custom nodes that don't work on Nodes 2.0. Each stand-in runs the original node's own code and has the same inputs and outputs, so swapping is lossless in both directions.
+This pack provides Nodes 2.0-safe stand-ins for custom nodes that don't work on Nodes 2.0. Each stand-in runs the original node's own code and has the same inputs and outputs, so swapping keeps every link and widget value.
 
 Nothing is swapped silently. When a workflow with an affected node opens while Nodes 2.0 is on, ComfyUI asks:
 
@@ -8,7 +8,7 @@ Nothing is swapped silently. When a workflow with an affected node opens while N
 
 With Nodes 2.0 on, you can also swap a single node from its **Repair** menu. Undo restores the original. Classic-canvas users are never asked, because the originals work there. Stand-ins keep working on the classic canvas, so you can switch renderers after accepting.
 
-Every stand-in comes with a patch for the original pack (`compat/<pack id>/upstream.patch`, listed in [PATCHES.md](PATCHES.md)).
+Each stand-in is paired with a patch for the original pack (`compat/<pack id>/upstream.patch`). [PATCHES.md](PATCHES.md) lists every patch, including those not prepared yet.
 
 **We only collect patches.** Nobody opens PRs, issues or forks on, or comments on, any upstream pack repo. Patches are authored as `Comfy Compatibility <compat@comfy.org>`.
 
@@ -39,10 +39,10 @@ This pack has no frontend code yet, so it sets no `WEB_DIRECTORY`. A stand-in ma
 from ...comfy_compat.declarations import CompatNode, CompatPack, Upstream
 
 PACK = CompatPack(
-    cnr_id="comfyui-mxtoolkit",                    # the original's custom_nodes folder name, lowercase
+    cnr_id="comfyui-mxtoolkit",                    # the original's custom_nodes folder name, lowercase; also this folder's name
     upstream=Upstream(
         repo="https://github.com/Smirnov75/ComfyUI-mxToolkit",
-        base_commit="7f7a0e58...",                 # the pinned acceptance commit upstream.patch applies to
+        base_commit="7f7a0e58...",                 # the upstream commit upstream.patch applies to
         state=None,                                # None until upstream.patch exists, then one of
     ),                                             # "prepared" | "sent" | "merged upstream" | "fixed upstream"
     nodes=[
@@ -56,18 +56,20 @@ PACK = CompatPack(
 )
 ```
 - The compat class delegates exactly the attributes ComfyUI reads from a V1 node (`V1_NODE_ATTRIBUTES` in `comfy_compat/delegate.py`). Each read looks the original up in `NODE_CLASS_MAPPINGS`, never at import, so load order doesn't matter. The original must be a V1 class loaded from `custom_nodes/<pack id>` (its `RELATIVE_PYTHON_MODULE`); otherwise the compat node is invalid. Execution is the original instance's own `FUNCTION` method, so an async original stays async.
+- A folder with only an upstream patch and no stand-in nodes sets `issue="<what the patch fixes>"` instead of `nodes`. PATCHES.md still lists it.
 - `state` is set by hand. Nothing in this pack reads upstream repos.
 - The pack is matched by folder name, the same rule the frontend uses for `old_pack`. A registry install uses the registry id as the folder name. A clone renamed to something else is not matched.
 
 | Original pack | Nodes | `NodeReplace` entries |
 | --- | --- | --- |
-| not installed (or `.disabled`) | none | none |
+| not installed, or `.disabled` | none | none |
 | installed | `<Type> (Compat)` | `<Type>` → `<Type> (Compat)`, `kind="compatibility"`, `old_pack=<pack id>` |
 
-- Entries are registered while this pack loads. If the running ComfyUI doesn't support the `compatibility` kind, none are registered and one error is logged.
+- Entries are registered while this pack loads. If the running ComfyUI doesn't support the `compatibility` kind (or has no node replacement API), none are registered and one error is logged.
 - Compatibility entries are offered only for installed nodes, and are never applied to API prompts.
 - A saved workflow that uses a stand-in depends on this pack, like any pack. An explicit swap back to the original is designed but not built yet.
-- Known limit: if the original pack is on disk but fails to load, its compat node is still registered and ComfyUI logs it as invalid on each `/object_info` request. A V1 pack has no hook that runs after all packs have loaded.
+- Known limit: if the original pack is on disk but doesn't load (an import error, `--disable-all-custom-nodes` without it in the whitelist, a Manager policy, or any other reason ComfyUI skips it), its compat node is still registered and ComfyUI logs it as invalid on each `/object_info` request. A V1 pack has no hook that runs after all packs have loaded.
+- Single-file packs (`custom_nodes/<name>.py`) are not supported.
 
 ## Adding a replacement
 1. Copy `template/` to `compat/<pack id>/` and fill in `PACK`.

@@ -18,20 +18,38 @@ def test_a_compat_type_must_differ_from_its_original():
         node(compat="Original")
 
 
-def test_an_original_is_declared_once_per_pack():
-    with pytest.raises(ValueError, match="declared once"):
-        CompatPack(cnr_id="example-pack", upstream=UPSTREAM, nodes=[node(), node(compat="Other")])
+@pytest.mark.parametrize("second", [
+    pytest.param(node(compat="Other"), id="original_type"),
+    pytest.param(node(original="Other"), id="compat_type"),
+])
+def test_each_original_and_compat_type_is_declared_once_per_pack(second, request):
+    with pytest.raises(ValueError, match=f"each {request.node.callspec.id} must be declared once"):
+        CompatPack(cnr_id="example-pack", upstream=UPSTREAM, nodes=[node(), second])
 
 
 def test_cnr_id_must_be_lowercase():
     with pytest.raises(ValueError, match="lowercase"):
-        CompatPack(cnr_id="Example-Pack", upstream=UPSTREAM)
+        CompatPack(cnr_id="Example-Pack", upstream=UPSTREAM, nodes=[node()])
 
 
-@pytest.mark.parametrize("state, valid", [(None, True), ("prepared", True), ("fixed upstream", True), ("PR open", False)])
-def test_upstream_state(state, valid):
-    if valid:
-        assert Upstream(repo="r", base_commit="c", state=state).state == state
-    else:
-        with pytest.raises(ValueError, match="one of"):
-            Upstream(repo="r", base_commit="c", state=state)
+@pytest.mark.parametrize("kwargs", [
+    pytest.param({}, id="neither"),
+    pytest.param({"nodes": [node()], "issue": "broken"}, id="both"),
+])
+def test_a_pack_declares_either_nodes_or_a_patch_only_issue(kwargs):
+    with pytest.raises(ValueError, match="either stand-in nodes or"):
+        CompatPack(cnr_id="example-pack", upstream=UPSTREAM, **kwargs)
+
+
+def test_a_patch_only_pack_keeps_its_issue():
+    assert CompatPack(cnr_id="example-pack", upstream=UPSTREAM, issue="broken").issue == "broken"
+
+
+@pytest.mark.parametrize("state", [None, "prepared", "fixed upstream"])
+def test_upstream_accepts_no_state_or_a_patch_state(state):
+    assert Upstream(repo="r", base_commit="c", state=state).state == state
+
+
+def test_upstream_refuses_any_other_state():
+    with pytest.raises(ValueError, match="one of"):
+        Upstream(repo="r", base_commit="c", state="PR open")

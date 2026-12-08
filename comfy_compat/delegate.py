@@ -1,7 +1,6 @@
 """A V1 node class whose schema and execution are the installed original's."""
 from __future__ import annotations
 
-import re
 from typing import Callable, Mapping
 
 from .declarations import CompatNode
@@ -30,7 +29,6 @@ V1_NODE_ATTRIBUTES = (
     "VALIDATE_INPUTS",
     "check_lazy_status",
 )
-"""What ComfyUI reads from a V1 node class or instance (server.node_info and execution.py)."""
 
 
 def comfyui_node_mappings() -> Mapping[str, type]:
@@ -48,25 +46,23 @@ class _FromOriginal:
     def __set_name__(self, owner: type, name: str) -> None:
         self._name = name
 
-    def __get__(self, instance, owner):
-        return getattr(self._resolve() if instance is None else instance.original, self._name)
-
-
-class _OriginalFunction:
-    """The original's FUNCTION method, as is, so an async original stays async."""
-
-    def __init__(self, resolve: Callable[[], type]):
-        self._resolve = resolve
+    def _attribute(self, source) -> str:
+        return self._name
 
     def __get__(self, instance, owner):
         source = self._resolve() if instance is None else instance.original
-        return getattr(source, source.FUNCTION)
+        return getattr(source, self._attribute(source))
 
 
-def make_delegate_class(pack_id: str, node: CompatNode, mappings: NodeMappings = comfyui_node_mappings) -> type:
-    """The original is resolved from NODE_CLASS_MAPPINGS on each read, never at import, so this pack
-    can load before or after the original pack. It must be a V1 class loaded from custom_nodes/<pack_id>.
-    Otherwise every delegated attribute is absent, which ComfyUI reports as an invalid node."""
+class _OriginalFunction(_FromOriginal):
+    """The original's FUNCTION method, as is, so an async original stays async."""
+
+    def _attribute(self, source) -> str:
+        return source.FUNCTION
+
+
+def make_delegate_class(pack_id: str, node: CompatNode, mappings: NodeMappings) -> type:
+    """A class that reads every V1 attribute from the original, resolved from mappings on each read."""
     module = f"custom_nodes.{pack_id}"
 
     def resolve_original() -> type:
@@ -84,4 +80,4 @@ def make_delegate_class(pack_id: str, node: CompatNode, mappings: NodeMappings =
 
     namespace = {name: _FromOriginal(resolve_original) for name in V1_NODE_ATTRIBUTES}
     namespace.update(__init__=__init__, FUNCTION="run_original", run_original=_OriginalFunction(resolve_original))
-    return type(re.sub(r"\W", "_", f"Compat_{node.compat_type}"), (), namespace)
+    return type(f"Compat_{node.compat_type}", (), namespace)

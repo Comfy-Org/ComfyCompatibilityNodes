@@ -1,9 +1,9 @@
 import pytest
 
 from ComfyCompatibilityNodes.comfy_compat.patch_index import PATCHES, load_packs, render_patches
-from ComfyCompatibilityNodes.comfy_compat.declarations import PATCH_AUTHOR, CompatNode, CompatPack, Upstream
+from ComfyCompatibilityNodes.comfy_compat.declarations import PATCH_AUTHOR, PATCH_FILE, CompatNode, CompatPack, Upstream
 
-from support import PACKAGE, ROOT
+from _package import PACKAGE, ROOT
 
 PACKS = load_packs(PACKAGE, ROOT / "compat")
 
@@ -29,9 +29,20 @@ def test_a_row_links_the_patch_only_once_it_is_prepared():
     assert render_patches([example("sent")]).splitlines()[-1].endswith("| sent |")
 
 
+def test_a_patch_only_pack_gets_one_row():
+    pack = CompatPack(
+        cnr_id="patch-only",
+        upstream=Upstream(repo="https://example.invalid/pack", base_commit="b" * 40, state="prepared"),
+        issue="the slot editor opens on double-click",
+    )
+    assert render_patches([pack]).splitlines()[-1].startswith(
+        "| patch-only | none | the slot editor opens on double-click | [`upstream.patch`]"
+    )
+
+
 @pytest.mark.parametrize("pack", PACKS, ids=lambda pack: pack.cnr_id)
 def test_prepared_patches_exist_and_name_the_compat_author(pack):
-    patch = ROOT / "compat" / pack.cnr_id / pack.upstream.patch
+    patch = ROOT / "compat" / pack.cnr_id / PATCH_FILE
     has_patch = patch.is_file() and patch.read_text().strip() != ""
     assert has_patch == (pack.upstream.state is not None), "set Upstream.state once upstream.patch is written"
     if has_patch:

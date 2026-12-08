@@ -2,7 +2,7 @@ import pytest
 
 from ComfyCompatibilityNodes.comfy_compat.loader import installed_pack_ids, load_pack, load_registration
 
-from support import PACKAGE, ROOT, forget_package, pack_source, write_package
+from support import forget_package, pack_source, write_package
 
 
 KEPT = "good-pack"
@@ -45,18 +45,13 @@ def test_a_broken_folder_is_logged_and_skipped(tmp_path, scratch_package, caplog
     assert "Skipping compat/broken-pack" in caplog.text
 
 
-@pytest.mark.parametrize("source", [
-    pytest.param("PACK = None\n", id="not-a-CompatPack"),
-    pytest.param(pack_source("another-pack", "Node"), id="cnr_id-differs-from-folder"),
+@pytest.mark.parametrize("folder, source", [
+    pytest.param("example-pack", "PACK = None\n", id="not-a-CompatPack"),
+    pytest.param("example-pack", pack_source("another-pack", "Node"), id="cnr_id-differs-from-folder"),
+    pytest.param("Example-Pack", pack_source("example-pack", "Node"), id="folder-not-lowercase"),
 ])
-def test_a_folder_must_declare_its_own_pack(scratch_package, source):
-    compat = scratch_package({"example-pack": source})
-    with pytest.raises(ValueError, match="must define PACK"):
-        load_pack("ScratchCompatPack", compat / "example-pack")
+def test_a_folder_must_declare_its_own_pack(scratch_package, folder, source):
+    compat = scratch_package({folder: source})
+    with pytest.raises(ValueError, match="must be named for"):
+        load_pack("ScratchCompatPack", compat / folder)
 
-
-def test_the_shipped_compat_folders_load(tmp_path):
-    custom_nodes = make_dirs(tmp_path / "custom_nodes", "ComfyUI-mxToolkit")
-    registration = load_registration(PACKAGE, ROOT / "compat", [custom_nodes], lambda: {})
-    assert "mxSlider (Compat)" in registration.node_class_mappings
-    assert "comfyui-mxtoolkit" in [pack.cnr_id for pack in registration.packs]

@@ -5,7 +5,7 @@ PACK = CompatPack(
     cnr_id="<pack id>",
     upstream=Upstream(
         repo="https://github.com/<owner>/<repo>",
-        # The upstream commit upstream.patch applies to: the pinned acceptance commit.
+        # The upstream commit upstream.patch applies to.
         base_commit="<40-char sha>",
         # None until upstream.patch is written; then "prepared", "sent", "merged upstream" or "fixed upstream".
         state=None,
@@ -19,4 +19,5 @@ PACK = CompatPack(
             issue="<What the user sees on Nodes 2.0, and why>",
         ),
     ],
+    # A folder with only an upstream patch: drop nodes and set issue="<what the patch fixes>".
 )

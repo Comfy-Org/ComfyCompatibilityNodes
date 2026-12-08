@@ -3,8 +3,6 @@ import sys
 import types
 from pathlib import Path
 
-from _package import PACKAGE, ROOT  # importing _package also makes PACKAGE importable
-
 
 class Original:
     RELATIVE_PYTHON_MODULE = "custom_nodes.Example-Pack"

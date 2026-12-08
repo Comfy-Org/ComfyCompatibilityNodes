@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 PATCH_AUTHOR = "Comfy Compatibility <compat@comfy.org>"
 PATCH_STATES = ("prepared", "sent", "merged upstream", "fixed upstream")
+PATCH_FILE = "upstream.patch"
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -23,14 +24,10 @@ class CompatNode:
 
 @dataclass(frozen=True, kw_only=True)
 class Upstream:
-    """The patch prepared for the original pack's repo.
-
-    state is None until `patch` is written, then one of PATCH_STATES, set by hand.
-    """
+    """The original pack's repo and the commit upstream.patch applies to; state is one of PATCH_STATES."""
 
     repo: str
     base_commit: str
-    patch: str = "upstream.patch"
     state: str | None = None
 
     def __post_init__(self):
@@ -40,20 +37,20 @@ class Upstream:
 
 @dataclass(frozen=True, kw_only=True)
 class CompatPack:
-    """Everything one compat/<pack id>/ folder provides.
-
-    cnr_id is the original pack's custom_nodes folder name, lowercase: the identity ComfyUI gives its
-    nodes (RELATIVE_PYTHON_MODULE) and the frontend matches old_pack against.
-    """
+    """One compat/<cnr_id>/ folder: its stand-in nodes, or for a patch-only folder the issue it fixes."""
 
     cnr_id: str
     upstream: Upstream
     nodes: tuple[CompatNode, ...] = ()
+    issue: str | None = None
 
     def __post_init__(self):
         object.__setattr__(self, "nodes", tuple(self.nodes))
+        if (self.issue is None) == (not self.nodes):
+            raise ValueError(f"{self.cnr_id}: declare either stand-in nodes or, for a patch-only folder, issue")
         if self.cnr_id != self.cnr_id.lower():
             raise ValueError(f"cnr_id must be lowercase: {self.cnr_id!r}")
-        types = [node.original_type for node in self.nodes]
-        if len(set(types)) != len(types):
-            raise ValueError(f"{self.cnr_id}: each original node type must be declared once")
+        for field_name in ("original_type", "compat_type"):
+            types = [getattr(node, field_name) for node in self.nodes]
+            if len(set(types)) != len(types):
+                raise ValueError(f"{self.cnr_id}: each {field_name} must be declared once")

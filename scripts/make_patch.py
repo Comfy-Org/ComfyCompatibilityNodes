@@ -9,16 +9,19 @@ import importlib
 import sys
 from pathlib import Path
 
-from _package import PACKAGE, ROOT
+from _package import PACKAGE, ROOT, import_repo
+
+import_repo()
 
 loader = importlib.import_module(f"{PACKAGE}.comfy_compat.loader")
 patching = importlib.import_module(f"{PACKAGE}.comfy_compat.patching")
+declarations = importlib.import_module(f"{PACKAGE}.comfy_compat.declarations")
 
 
 def main(cnr_id: str, checkout: Path, subject: str) -> None:
-    folder = ROOT / "compat" / cnr_id.lower()
+    folder = ROOT / "compat" / cnr_id
     pack = loader.load_pack(PACKAGE, folder)
-    patching.write_patch(checkout, pack.upstream.base_commit, subject, folder / pack.upstream.patch)
+    patching.write_patch(checkout, pack.upstream.base_commit, subject, folder / declarations.PATCH_FILE)
 
 
 if __name__ == "__main__":

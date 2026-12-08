@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from .declarations import CompatPack
+from .declarations import PATCH_FILE, CompatPack
 from .loader import compat_folders, load_pack
 
 PATCHES = "PATCHES.md"
@@ -21,12 +21,10 @@ def _cell(text: str) -> str:
 def _rows(pack: CompatPack) -> list[str]:
     upstream = pack.upstream
     base = f"[`{upstream.base_commit[:10]}`]({upstream.repo}/commit/{upstream.base_commit})"
-    patch = f"[`{upstream.patch}`](compat/{pack.cnr_id}/{upstream.patch})" if upstream.state else "not prepared yet"
+    patch = f"[`{PATCH_FILE}`](compat/{pack.cnr_id}/{PATCH_FILE})" if upstream.state else "not prepared yet"
     state = upstream.state or "not prepared yet"
-    return [
-        f"| {pack.cnr_id} | `{_cell(node.original_type)}` | {_cell(node.issue)} | {patch} | {base} | {state} |"
-        for node in pack.nodes
-    ]
+    items = [(f"`{_cell(node.original_type)}`", node.issue) for node in pack.nodes] or [("none", pack.issue)]
+    return [f"| {pack.cnr_id} | {label} | {_cell(issue)} | {patch} | {base} | {state} |" for label, issue in items]
 
 
 def render_patches(packs: list[CompatPack]) -> str:

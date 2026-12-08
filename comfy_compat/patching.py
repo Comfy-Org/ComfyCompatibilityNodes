@@ -12,17 +12,13 @@ def _git(checkout: Path, *args: str) -> str:
 
 
 def write_patch(checkout: Path, base_commit: str, subject: str, destination: Path) -> None:
-    """Commit the working-tree fix as PATCH_AUTHOR, write it with git format-patch, then put the
-    clone back at base_commit with a clean work tree and index. Nothing is pushed.
-
-    If the patch cannot be written, the fix is left in the clone's work tree, unstaged."""
+    """Write the work-tree fix as a PATCH_AUTHOR format-patch and reset to base_commit; on failure, unstage it."""
     if _git(checkout, "rev-parse", "HEAD").strip() != base_commit:
         raise ValueError(f"{checkout} must be checked out at {base_commit}")
     name, email = PATCH_AUTHOR.removesuffix(">").split(" <")
-    _git(checkout, "add", "-A")
-    _git(checkout, "-c", f"user.name={name}", "-c", f"user.email={email}", "commit", "--quiet",
-         f"--author={PATCH_AUTHOR}", "-m", subject)
     try:
+        _git(checkout, "add", "-A")
+        _git(checkout, "-c", f"user.name={name}", "-c", f"user.email={email}", "commit", "--quiet", "-m", subject)
         destination.write_text(_git(checkout, "format-patch", "--stdout", base_commit))
     except BaseException:
         _git(checkout, "reset", "--quiet", "--mixed", base_commit)

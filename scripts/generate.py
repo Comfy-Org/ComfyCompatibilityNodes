@@ -1,7 +1,9 @@
 """Regenerate PATCHES.md from the PACK declarations."""
 import importlib
 
-from _package import PACKAGE, ROOT
+from _package import PACKAGE, ROOT, import_repo
+
+import_repo()
 
 patch_index = importlib.import_module(f"{PACKAGE}.comfy_compat.patch_index")
 

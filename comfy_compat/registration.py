@@ -5,7 +5,7 @@ import logging
 from dataclasses import dataclass, field
 
 from .declarations import CompatPack
-from .delegate import NodeMappings, comfyui_node_mappings, make_delegate_class
+from .delegate import NodeMappings, make_delegate_class
 
 
 @dataclass
@@ -15,7 +15,7 @@ class Registration:
     packs: list[CompatPack] = field(default_factory=list)
 
 
-def add_pack(registration: Registration, pack: CompatPack, mappings: NodeMappings = comfyui_node_mappings) -> None:
+def add_pack(registration: Registration, pack: CompatPack, mappings: NodeMappings) -> None:
     """Add the pack's compat nodes; register_replacements offers each one for its original."""
     clashes = [node.compat_type for node in pack.nodes if node.compat_type in registration.node_class_mappings]
     if clashes:
@@ -28,20 +28,16 @@ def add_pack(registration: Registration, pack: CompatPack, mappings: NodeMapping
 
 
 def register_replacements(packs: list[CompatPack]) -> None:
-    """Register a compatibility entry for each compat node, synchronously, before this pack finishes loading.
-
-    Every entry is built first, so a ComfyUI without the compatibility kind registers none
-    and logs one error.
-    """
-    from comfy_api.latest import ComfyAPISync, io
-
+    """Register a compatibility entry per compat node, or none and one error on a ComfyUI that lacks the kind."""
     try:
+        from comfy_api.latest import ComfyAPISync, io
+
         entries = [
             io.NodeReplace(node.compat_type, node.original_type, old_pack=pack.cnr_id, kind="compatibility")
             for pack in packs
             for node in pack.nodes
         ]
-    except (TypeError, ValueError):
+    except (ImportError, AttributeError, TypeError, ValueError):
         logging.exception("[ComfyCompatibilityNodes] This ComfyUI cannot register compatibility replacements")
         return
     api = ComfyAPISync()

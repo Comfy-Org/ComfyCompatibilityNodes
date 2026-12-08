@@ -17,7 +17,8 @@ def clone(tmp_path):
     git(checkout, "init", "--quiet")
     (checkout / "node.js").write_text("node.onDrawForeground = draw\n")
     git(checkout, "add", "-A")
-    git(checkout, "-c", "user.name=Upstream", "-c", "user.email=upstream@example.invalid", "commit", "--quiet", "-m", "base")
+    git(checkout, "-c", "user.name=Upstream", "-c", "user.email=upstream@example.invalid",
+        "commit", "--quiet", "-m", "base")
     return checkout
 
 
@@ -53,6 +54,19 @@ def test_a_patch_that_cannot_be_written_leaves_the_fix_in_the_clone(clone, tmp_p
     (clone / "node.js").write_text("fixed\n")
     with pytest.raises(OSError):
         write_patch(clone, base, "subject", tmp_path / "missing-folder" / "upstream.patch")
+    assert head(clone) == base
+    assert (clone / "node.js").read_text() == "fixed\n"
+    assert git(clone, "diff", "--cached") == ""
+
+
+def test_a_fix_that_cannot_be_committed_is_left_unstaged_in_the_clone(clone, tmp_path):
+    base = head(clone)
+    hook = clone / ".git" / "hooks" / "pre-commit"
+    hook.write_text("#!/bin/sh\nexit 1\n")
+    hook.chmod(0o755)
+    (clone / "node.js").write_text("fixed\n")
+    with pytest.raises(subprocess.CalledProcessError):
+        write_patch(clone, base, "subject", tmp_path / "upstream.patch")
     assert head(clone) == base
     assert (clone / "node.js").read_text() == "fixed\n"
     assert git(clone, "diff", "--cached") == ""
