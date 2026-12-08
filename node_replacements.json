@@ -7,6 +7,20 @@
       "new_node_id": "mxSlider (Compat)",
       "kind": "compatibility",
       "fixed_in": null
+    },
+    {
+      "old_pack": "tts_audio_suite",
+      "old_node_id": "OmniVoiceInstructionBuilderNode",
+      "new_node_id": "OmniVoiceInstructionBuilderNode (Compat)",
+      "kind": "compatibility",
+      "fixed_in": null
+    },
+    {
+      "old_pack": "tts_audio_suite",
+      "old_node_id": "SRTAdvancedOptionsNode",
+      "new_node_id": "SRTAdvancedOptionsNode (Compat)",
+      "kind": "compatibility",
+      "fixed_in": null
     }
   ]
 }
