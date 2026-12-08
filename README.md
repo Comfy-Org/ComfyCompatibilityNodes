@@ -33,7 +33,7 @@ web/<pack id>/           frontend code for that pack's stand-ins, if they need a
 PATCHES.md               generated: every node's issue, patch, base commit and state
 scripts/                 generate.py, make_patch.py
 template/                copy this folder to start a new compat/<pack id>/
-tests/                   pytest; tests/web/*.test.mjs run under Node.js 20.10 or later when it is installed
+tests/                   pytest; runs tests/web/*.test.mjs when node is on PATH, which must then be 20.10 or later
 ```
 
 ## Frontend code for a stand-in
