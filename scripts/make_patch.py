@@ -21,6 +21,8 @@ declarations = importlib.import_module(f"{PACKAGE}.comfy_compat.declarations")
 
 def main(cnr_id: str, checkout: Path, subject: str) -> None:
     folder = ROOT / "compat" / cnr_id
+    if folder not in loader.compat_folders(ROOT / "compat"):
+        sys.exit(f"no folder compat/{cnr_id}: the pack id is the original's custom_nodes folder name, lowercase")
     pack = loader.load_pack(PACKAGE, folder)
     patching.write_patch(checkout, pack.upstream.base_commit, subject, folder / declarations.PATCH_FILE)
 

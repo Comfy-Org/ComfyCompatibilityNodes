@@ -61,6 +61,7 @@ PLACEHOLDERS = {
 
 @pytest.mark.parametrize("pack", PACKS, ids=lambda pack: pack.cnr_id)
 def test_folder_documents_its_upstream_fix_with_the_template_filled_in(pack):
+    assert PLACEHOLDERS
     texts = [(ROOT / "compat" / pack.cnr_id / name).read_text(encoding="utf-8") for name in TEMPLATE_FILES]
     assert [placeholder for placeholder in sorted(PLACEHOLDERS) if any(placeholder in text for text in texts)] == []
 

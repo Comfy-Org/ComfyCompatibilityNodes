@@ -36,6 +36,7 @@ def global_config(tmp_path, monkeypatch):
     path = tmp_path / "developer-gitconfig"
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(path))
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "developer-xdg"))
     return path
 
 
