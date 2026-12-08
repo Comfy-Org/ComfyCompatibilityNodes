@@ -2,6 +2,20 @@
   "provider": "comfycompatibilitynodes",
   "entries": [
     {
+      "old_pack": "comfyui-mixlab-nodes",
+      "old_node_id": "GridInput",
+      "new_node_id": "GridInput (Compat)",
+      "kind": "compatibility",
+      "fixed_in": null
+    },
+    {
+      "old_pack": "comfyui-mixlab-nodes",
+      "old_node_id": "SvgImage",
+      "new_node_id": "SvgImage (Compat)",
+      "kind": "compatibility",
+      "fixed_in": null
+    },
+    {
       "old_pack": "comfyui-mxtoolkit",
       "old_node_id": "mxSlider",
       "new_node_id": "mxSlider (Compat)",

@@ -1,3 +1,4 @@
+/* Derived from shadowcz007/comfyui-mixlab-nodes, Copyright (c) 2024 shadow, MIT License (see LICENSE). */
 import { app } from '../../../../scripts/app.js'
 import { api } from '../../../../scripts/api.js'
 import { $el } from '../../../../scripts/ui.js'

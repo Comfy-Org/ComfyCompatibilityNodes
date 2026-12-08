@@ -1,13 +1,12 @@
-From 7fe93e010af104857ac6c5f6ddd1350b4b8fa317 Mon Sep 17 00:00:00 2001
+From d138a2c3072dee621acab4d1718578d41762d803 Mon Sep 17 00:00:00 2001
 From: Comfy Compatibility <compat@comfy.org>
-Date: Tue, 8 Dec 2026 03:14:28 -0800
-Subject: [PATCH] Make GridInput, SvgImage and the node badge work on Nodes 2.0
+Date: Tue, 8 Dec 2026 04:13:17 -0800
+Subject: [PATCH] Make the Grid Input and SVG Image controls DOM widgets so they work on Nodes 2.0
 
 ---
- web/javascript/image_mixlab.js | 44 +++++++-----------
- web/javascript/layer_mixlab.js | 37 +++++----------
- web/javascript/ui_mixlab.js    | 83 ++++++++--------------------------
- 3 files changed, 47 insertions(+), 117 deletions(-)
+ web/javascript/image_mixlab.js | 44 +++++++++++++---------------------
+ web/javascript/layer_mixlab.js | 37 +++++++++-------------------
+ 2 files changed, 28 insertions(+), 53 deletions(-)
 
 diff --git a/web/javascript/image_mixlab.js b/web/javascript/image_mixlab.js
 index 94335f7..6edcd1c 100644
@@ -140,112 +139,6 @@ index 2a84cb2..76f335e 100644
          if (this.onResize) {
            this.onResize(this.size)
          }
-diff --git a/web/javascript/ui_mixlab.js b/web/javascript/ui_mixlab.js
-index fa3dafc..5c6b7cd 100644
---- a/web/javascript/ui_mixlab.js
-+++ b/web/javascript/ui_mixlab.js
-@@ -1210,71 +1210,22 @@ const loadTemplate = async () => {
-   return templates ?? []
- }
- 
--function drawBadge (node, orig, restArgs) {
--  let ctx = restArgs[0]
--  const r = orig?.apply?.(node, restArgs)
-+function badgeText (node) {
-+  let text = `#${node.id} `
- 
--  if (
--    !node.flags.collapsed &&
--    node.constructor.title_mode != LiteGraph.NO_TITLE
--  ) {
--    let text = `#${node.id} `
--
--    let nick = node.getNickname()
--    if (nick) {
--      if (nick == 'ComfyUI') {
--        nick = '🦊'
--      }
--
--      if (nick.length > 25) {
--        text += nick.substring(0, 23) + '..'
--      } else {
--        text += nick
--      }
-+  let nick = node.getNickname()
-+  if (nick) {
-+    if (nick == 'ComfyUI') {
-+      nick = '🦊'
-     }
- 
--    if (text != '') {
--      let fgColor = 'white'
--      let bgColor = '#0F1F0F'
--      let visible = true
--
--      ctx.save()
--      ctx.font = '12px sans-serif'
--      const sz = ctx.measureText(text)
--      ctx.fillStyle = bgColor
--      ctx.beginPath()
--      ctx.roundRect(
--        node.size[0] - sz.width - 12,
--        -LiteGraph.NODE_TITLE_HEIGHT - 20,
--        sz.width + 12,
--        20,
--        5
--      )
--      ctx.fill()
--
--      ctx.fillStyle = fgColor
--      ctx.fillText(
--        text,
--        node.size[0] - sz.width - 6,
--        -LiteGraph.NODE_TITLE_HEIGHT - 6
--      )
--      ctx.restore()
--
--      if (node.has_errors) {
--        ctx.save()
--        ctx.font = 'bold 14px sans-serif'
--        const sz2 = ctx.measureText(node.type)
--        ctx.fillStyle = 'white'
--        ctx.fillText(
--          node.type,
--          node.size[0] / 2 - sz2.width / 2,
--          node.size[1] / 2
--        )
--        ctx.restore()
--      }
-+    if (nick.length > 25) {
-+      text += nick.substring(0, 23) + '..'
-+    } else {
-+      text += nick
-     }
-   }
--  return r
-+  return text
- }
- 
- async function getSelectImageNode () {
-@@ -2189,10 +2140,14 @@ app.registerExtension({
-             }
-           }
- 
--          const orig = node.__proto__.onDrawForeground
--          node.onDrawForeground = function (ctx) {
--            drawBadge(node, orig, arguments)
--          }
-+          node.badges.push(
-+            () =>
-+              new LGraphBadge({
-+                text: badgeText(node),
-+                fgColor: 'white',
-+                bgColor: '#0F1F0F'
-+              })
-+          )
-           node.badge_enabled = true
-         }
-       }
 -- 
 2.50.1 (Apple Git-155)
 
