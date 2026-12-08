@@ -10,11 +10,11 @@ const TYPE_OF_HOOK = new Map([
  */
 export function scopedExtension({ pack, name, types, ...hooks }) {
   const extensionName = `Comfy.Compat.${pack}.${name}`
-  if (!Array.isArray(types) || types.length === 0)
+  if (!Array.isArray(types) || !types.length || types.some((type) => typeof type !== 'string'))
     throw new Error(`${extensionName}: types must list this folder's stand-ins`)
   const own = new Set(types)
   for (const type of own)
-    if (typeof type !== 'string' || !type.endsWith(' (Compat)'))
+    if (!type.endsWith(' (Compat)'))
       throw new Error(`${extensionName}: ${type} is not a compat type`)
   const extension = { name: extensionName }
   for (const [hook, run] of Object.entries(hooks)) {
