@@ -1,7 +1,11 @@
-const TYPE_OF_HOOK = new Map([
+function comfyClassOf(node) {
+  return node.comfyClass
+}
+
+const NODE_TYPE_FROM_HOOK_ARGS = new Map([
   ['beforeRegisterNodeDef', (nodeType, nodeData) => nodeData.name],
-  ['nodeCreated', (node) => node.comfyClass],
-  ['loadedGraphNode', (node) => node.comfyClass]
+  ['nodeCreated', comfyClassOf],
+  ['loadedGraphNode', comfyClassOf]
 ])
 
 /**
@@ -18,7 +22,7 @@ export function scopedExtension({ pack, name, types, ...hooks }) {
       throw new Error(`${extensionName}: ${type} is not a compat type`)
   const extension = { name: extensionName }
   for (const [hook, run] of Object.entries(hooks)) {
-    const typeOf = TYPE_OF_HOOK.get(hook)
+    const typeOf = NODE_TYPE_FROM_HOOK_ARGS.get(hook)
     if (!typeOf)
       throw new Error(`${extensionName}: ${hook} is not a per-node hook`)
     extension[hook] = function (...args) {
