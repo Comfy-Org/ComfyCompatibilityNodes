@@ -3,7 +3,7 @@ import { app } from "../../../../scripts/app.js";
 
 app.registerExtension({
     name: "ComfyCompatibilityNodes.comfyui_fill-nodes.FL_GradGenerator",
-    async nodeCreated(node) {
+    nodeCreated(node) {
         if (node.comfyClass === "FL_GradGenerator (Compat)") {
             addGradientImageGenerator(node);
         }
@@ -11,16 +11,13 @@ app.registerExtension({
 });
 
 function addGradientImageGenerator(node) {
-    const UI_OFFSET_X = 0;
-    const UI_SCALE = 1;
-
-    const PADDING = 10 * UI_SCALE;
-    const EDITOR_HEIGHT = 180 * UI_SCALE;
-    const GRADIENT_HEIGHT = 40 * UI_SCALE;
-    const MARGIN = 7 * UI_SCALE;
-    const COLOR_PREVIEW_SIZE = 30 * UI_SCALE;
-    const SLIDER_HEIGHT = 20 * UI_SCALE;
-    const COLOR_EDITOR_HEIGHT = (EDITOR_HEIGHT - GRADIENT_HEIGHT - MARGIN * 3) / UI_SCALE;
+    const PADDING = 10;
+    const EDITOR_HEIGHT = 180;
+    const GRADIENT_HEIGHT = 40;
+    const MARGIN = 7;
+    const COLOR_PREVIEW_SIZE = 30;
+    const SLIDER_HEIGHT = 20;
+    const COLOR_EDITOR_HEIGHT = EDITOR_HEIGHT - GRADIENT_HEIGHT - MARGIN * 3;
 
     let gradientColors = [
         { pos: 0, color: [255, 0, 0] },
@@ -32,18 +29,20 @@ function addGradientImageGenerator(node) {
     let isMoving = false;
     let movingType = null;
     let activeSliderIndex = -1;
-    let editorWidth = 0;
+    let editorArea = null;
 
-    const widthWidget = node.widgets.find(w => w.name === "width");
-    const heightWidget = node.widgets.find(w => w.name === "height");
-    const colorModeWidget = node.widgets.find(w => w.name === "color_mode");
-    const interpolationWidget = node.widgets.find(w => w.name === "interpolation");
     const gradientColorsWidget = node.widgets.find(w => w.name === "gradient_colors");
+
+    function isValidStop(stop) {
+        return Number.isFinite(stop?.pos) && stop.pos >= 0 && stop.pos <= 1 &&
+            Array.isArray(stop.color) && stop.color.length === 3 &&
+            stop.color.every(c => Number.isFinite(c) && c >= 0 && c <= 255);
+    }
 
     function parseGradientColors(value) {
         try {
             const stops = JSON.parse(value);
-            if (Array.isArray(stops) && stops.length >= 2) return stops;
+            if (Array.isArray(stops) && stops.length >= 2 && stops.every(isValidStop)) return stops;
         } catch {}
         return null;
     }
@@ -59,6 +58,8 @@ function addGradientImageGenerator(node) {
         selectedStop = gradientColors[0];
         node.setDirtyCanvas(true);
     }
+
+    loadFromWidget();
 
     if (gradientColorsWidget) {
         const callback = gradientColorsWidget.callback;
@@ -76,14 +77,14 @@ function addGradientImageGenerator(node) {
         return result;
     };
 
-    const addColorWidget = node.addWidget("button", "+", null, () => {
+    node.addWidget("button", "+", null, () => {
         const newPos = gradientColors.length > 0 ?
             (gradientColors[gradientColors.length - 1].pos + 1) / 2 : 0.5;
         gradientColors.push({ pos: newPos, color: [255, 255, 255] });
         updateColorOutput();
     });
 
-    const removeColorWidget = node.addWidget("button", "-", null, () => {
+    node.addWidget("button", "-", null, () => {
         if (gradientColors.length > 2) {
             gradientColors = gradientColors.filter(stop => stop !== selectedStop);
             selectedStop = gradientColors[0];
@@ -143,12 +144,11 @@ function addGradientImageGenerator(node) {
         serialize: false,
         computeSize: (width) => [width, EDITOR_HEIGHT],
         draw(ctx, node, widgetWidth, y) {
-            const width = (widgetWidth - PADDING * 2) * UI_SCALE;
-            editorWidth = width;
+            const width = widgetWidth - PADDING * 2;
+            editorArea = { y, width };
 
             ctx.save();
-            ctx.translate(PADDING * UI_SCALE + UI_OFFSET_X, y);
-            ctx.scale(UI_SCALE, UI_SCALE);
+            ctx.translate(PADDING, y);
 
             drawGradient(ctx, 0, 0, width, GRADIENT_HEIGHT);
             ctx.strokeStyle = "#666";
@@ -173,8 +173,9 @@ function addGradientImageGenerator(node) {
             ctx.restore();
         },
         mouse(event, pos) {
-            const localX = (pos[0] - PADDING * UI_SCALE - UI_OFFSET_X) / UI_SCALE;
-            const localY = (pos[1] - this.y) / UI_SCALE;
+            if (!editorArea) return false;
+            const localX = pos[0] - PADDING;
+            const localY = pos[1] - editorArea.y;
             if (event.type === "pointerdown") onMouseDown(localX, localY);
             else if (event.type === "pointermove") onMouseMove(localX);
             else if (event.type === "pointerup") onMouseUp();
@@ -183,24 +184,19 @@ function addGradientImageGenerator(node) {
     });
 
     function onMouseDown(localX, localY) {
-        const width = editorWidth;
+        const { width } = editorArea;
 
         if (localY >= 0 && localY <= GRADIENT_HEIGHT + 10) {
-            const clickedPos = localX / width;
+            const clickedPos = Math.max(0, Math.min(1, localX / width));
             const clickedStop = gradientColors.find(stop =>
                 Math.abs(stop.pos - clickedPos) < 0.05
             );
 
             if (clickedStop) {
                 selectedStop = clickedStop;
-                if (isMoving && movingType === 'marker') {
-                    isMoving = false;
-                    movingType = null;
-                } else {
-                    isMoving = true;
-                    movingType = 'marker';
-                }
-            } else if (!isMoving) {
+                isMoving = true;
+                movingType = 'marker';
+            } else {
                 const newStop = { pos: clickedPos, color: [255, 255, 255] };
                 gradientColors.push(newStop);
                 gradientColors.sort((a, b) => a.pos - b.pos);
@@ -211,17 +207,10 @@ function addGradientImageGenerator(node) {
             const sliderSpacing = (COLOR_EDITOR_HEIGHT - COLOR_PREVIEW_SIZE - 20) / 3;
             const sliderY = localY - (GRADIENT_HEIGHT + MARGIN + COLOR_PREVIEW_SIZE + 20);
             if (sliderY >= 0 && sliderY <= 3 * sliderSpacing && localX >= COLOR_PREVIEW_SIZE + 20 && localX <= width - 10) {
-                const clickedSliderIndex = Math.floor(sliderY / sliderSpacing);
-                if (isMoving && movingType === 'slider' && activeSliderIndex === clickedSliderIndex) {
-                    isMoving = false;
-                    movingType = null;
-                    activeSliderIndex = -1;
-                } else {
-                    isMoving = true;
-                    movingType = 'slider';
-                    activeSliderIndex = clickedSliderIndex;
-                    updateSliderValue(localX);
-                }
+                isMoving = true;
+                movingType = 'slider';
+                activeSliderIndex = Math.floor(sliderY / sliderSpacing);
+                updateSliderValue(localX);
             }
         }
 
@@ -230,7 +219,7 @@ function addGradientImageGenerator(node) {
 
     function onMouseMove(localX) {
         if (isMoving) {
-            const width = editorWidth;
+            const { width } = editorArea;
             if (movingType === 'marker') {
                 selectedStop.pos = Math.max(0, Math.min(1, localX / width));
                 gradientColors.sort((a, b) => a.pos - b.pos);
@@ -251,16 +240,12 @@ function addGradientImageGenerator(node) {
     }
 
     function updateSliderValue(x) {
-        const width = editorWidth;
+        const { width } = editorArea;
         const sliderWidth = width - COLOR_PREVIEW_SIZE - 30;
         const sliderValue = Math.max(0, Math.min(255, Math.floor(((x - COLOR_PREVIEW_SIZE - 20) / sliderWidth) * 255)));
         selectedStop.color[activeSliderIndex] = sliderValue;
         updateColorOutput();
     }
 
-    node.onResize = function() {
-        this.setDirtyCanvas(true);
-    };
-
-    node.setSize([280, 400]);
+    node.setSize([280, Math.max(400, node.computeSize()[1])]);
 }

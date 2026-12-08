@@ -3,7 +3,7 @@ import { app } from "../../../../scripts/app.js";
 
 app.registerExtension({
     name: "ComfyCompatibilityNodes.comfyui_fill-nodes.FL_SaveImages",
-    async nodeCreated(node) {
+    nodeCreated(node) {
         if (node.comfyClass === "FL_SaveImages (Compat)") {
             addFolderStructureUI(node);
         }
@@ -26,11 +26,17 @@ function addFolderStructureUI(node) {
 
     let folderStructure = { name: "root", children: [] };
     let selectedFolder = folderStructure;
+    let treeY = null;
+
+    function isFolderList(value) {
+        return Array.isArray(value) &&
+            value.every(folder => typeof folder?.name === "string" && isFolderList(folder.children));
+    }
 
     function refreshFolderStructure() {
         try {
             const savedStructure = JSON.parse(folderStructureWidget.value);
-            folderStructure = { name: "root", children: savedStructure };
+            folderStructure = { name: "root", children: isFolderList(savedStructure) ? savedStructure : [] };
             selectedFolder = folderStructure;
         } catch (e) {
             console.error("Error parsing saved folder structure:", e);
@@ -50,8 +56,7 @@ function addFolderStructureUI(node) {
     function updateNodeSize() {
         const maxDepth = getMaxDepth(folderStructure);
         const width = Math.max(MIN_WIDTH, 200 + (maxDepth * INDENT_WIDTH));
-        node.size[0] = width;
-        node.size[1] = node.computeSize()[1];
+        node.setSize([Math.max(node.size[0], width), Math.max(node.size[1], node.computeSize()[1])]);
     }
 
     function countTotalFolders(folder) {
@@ -63,9 +68,9 @@ function addFolderStructureUI(node) {
         return Math.max(...folder.children.map(child => getMaxDepth(child, depth + 1)));
     }
 
-    const folderInput = node.addWidget("text", "New Subfolder", "", (v) => {});
+    const folderInput = node.addWidget("text", "New Subfolder", "");
 
-    const addFolderButton = node.addWidget("button", "Add Subfolder", null, () => {
+    node.addWidget("button", "Add Subfolder", null, () => {
         if (folderInput.value) {
             const newFolder = { name: folderInput.value, children: [] };
             selectedFolder.children.push(newFolder);
@@ -74,7 +79,7 @@ function addFolderStructureUI(node) {
         }
     });
 
-    const removeFolderButton = node.addWidget("button", "Remove Selected Folder", null, () => {
+    node.addWidget("button", "Remove Selected Folder", null, () => {
         if (selectedFolder !== folderStructure) {
             removeFolder(folderStructure, selectedFolder);
             selectedFolder = folderStructure;
@@ -82,9 +87,7 @@ function addFolderStructureUI(node) {
         }
     });
 
-    const refreshButton = node.addWidget("button", "Refresh Folder Structure", null, () => {
-        refreshFolderStructure();
-    });
+    node.addWidget("button", "Refresh Folder Structure", null, refreshFolderStructure);
 
     function removeFolder(parent, folderToRemove) {
         const index = parent.children.findIndex(child => child === folderToRemove);
@@ -94,25 +97,6 @@ function addFolderStructureUI(node) {
             parent.children.forEach(child => removeFolder(child, folderToRemove));
         }
     }
-
-    addFolderButton.callback = () => {
-        if (folderInput.value) {
-            const newFolder = { name: folderInput.value, children: [] };
-            selectedFolder.children.push(newFolder);
-            folderInput.value = "";
-            updateFolderStructure();
-        }
-    };
-
-    removeFolderButton.callback = () => {
-        if (selectedFolder !== folderStructure) {
-            removeFolder(folderStructure, selectedFolder);
-            selectedFolder = folderStructure;
-            updateFolderStructure();
-        }
-    };
-
-    refreshButton.callback = refreshFolderStructure;
 
     function drawFolderStructure(ctx, x, y, structure, level = 0) {
         const folderIcon = "📁";
@@ -156,14 +140,15 @@ function addFolderStructureUI(node) {
         serialize: false,
         computeSize: (width) => [width, countTotalFolders(folderStructure) * FOLDER_HEIGHT + BOTTOM_PADDING],
         draw(ctx, node, width, y) {
+            treeY = y;
             ctx.fillStyle = "#2A2A2A";
             ctx.fillRect(0, y, width, this.computeSize(width)[1]);
 
             drawFolderStructure(ctx, 10, y + 20, folderStructure);
         },
         mouse(event, pos) {
-            if (event.type !== "pointerdown") return false;
-            const localY = pos[1] - this.y - 20 + DEBUG_CURSOR_OFFSET;
+            if (event.type !== "pointerdown" || treeY === null) return false;
+            const localY = pos[1] - treeY - 20 + DEBUG_CURSOR_OFFSET;
             const clickedFolder = findClickedFolder(folderStructure, localY, 0);
             if (clickedFolder) {
                 selectedFolder = clickedFolder;
@@ -185,10 +170,6 @@ function addFolderStructureUI(node) {
         }
         return null;
     }
-
-    node.onResize = function() {
-        this.setDirtyCanvas(true);
-    };
 
     const onConfigure = node.onConfigure;
     node.onConfigure = function () {
