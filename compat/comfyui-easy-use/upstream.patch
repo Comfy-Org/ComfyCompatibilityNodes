@@ -1,0 +1,30 @@
+From 47a72d1cfc9c070d4dc294efe7f196b81cb2b50e Mon Sep 17 00:00:00 2001
+From: Comfy Compatibility <compat@comfy.org>
+Date: Tue, 8 Dec 2026 11:18:53 -0800
+Subject: [PATCH] Stop waiting in Image Chooser when the run is interrupted
+
+---
+ py/libs/chooser.py | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/py/libs/chooser.py b/py/libs/chooser.py
+index 139a064..9c103fc 100644
+--- a/py/libs/chooser.py
++++ b/py/libs/chooser.py
+@@ -63,7 +63,7 @@ def wait_for_chooser(id, images, mode, period=0.1):
+ 
+         while id in node_data:
+             node_info = node_data[id]
+-            if node_info.get("cancelled", False):
++            if node_info.get("cancelled", False) or mm.processing_interrupted():
+                 cleanup_session_data(id)
+                 raise ChooserCancelled("Manual selection cancelled")
+ 
+@@ -98,6 +98,7 @@ def wait_for_chooser(id, images, mode, period=0.1):
+             return {"result": (images[0] if len(images) > 0 else ExecutionBlocker(None),)}
+ 
+     except ChooserCancelled:
++        mm.throw_exception_if_processing_interrupted()
+         raise mm.InterruptProcessingException()
+     except Exception as e:
+         node_data = get_chooser_cache()
