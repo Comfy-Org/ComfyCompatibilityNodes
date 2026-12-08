@@ -54,7 +54,7 @@ app.registerExtension(
 - A stand-in is registered only when its original pack is installed, so code for a folder whose original is missing matches nothing and does nothing.
 - Import the app relatively, as above: the URL contains this pack's install folder name, which varies.
 - Nothing else global either: no patching of LiteGraph or app prototypes, and no listeners outside the node's own widgets.
-- `tests/test_web.py` checks every folder: it must match a `compat/<pack id>/`, register only through `scopedExtension` with its own pack id and stand-in types, and import nothing by absolute path.
+- `tests/test_web.py` checks every folder: it must match a `compat/<pack id>/`, any extension it registers must go through `scopedExtension` with its own pack id and stand-in types, and it must import nothing by absolute path. A module that only exports helpers for the folder's other files registers nothing and is allowed.
 
 ## The contract for a compat folder
 ```python

@@ -28,7 +28,7 @@ def web_problems(web, stand_ins):
             scoped_to = SCOPED_REGISTRATION.findall(text)
             if ABSOLUTE_IMPORT.search(text):
                 problems.append(f"{name}: absolute import")
-            if not scoped_to or text.count("registerExtension(") != len(scoped_to):
+            if text.count("registerExtension(") != len(scoped_to):
                 problems.append(f"{name}: registers an extension without scopedExtension")
             problems += [f"{name}: scoped to {pack}" for pack in scoped_to if pack != folder.name]
             problems += [f"{name}: {compat_type} is not one of {folder.name}'s stand-ins"
@@ -58,6 +58,8 @@ def test_web_code_reaching_past_its_own_stand_ins_is_reported(tmp_path):
         "app.registerExtension(scopedExtension({ pack: 'pack-a', name: 'n', types: ['A (Compat)'] }))\n",
         encoding="utf-8",
     )
+    (own / "helper.js").write_text("export const chain = (a, b) => (...args) => (a?.(...args), b(...args))\n",
+                                     encoding="utf-8")
     (own / "unscoped.js").write_text("app.registerExtension({ name: 'n' })\n", encoding="utf-8")
     (own / "elsewhere.js").write_text(
         "app.registerExtension(scopedExtension({ pack: 'pack-b', name: 'n', types: ['B (Compat)'] }))\n",
