@@ -1,0 +1,344 @@
+From 2e525d7c28efe5380ae17588dae7ad67f674cbcd Mon Sep 17 00:00:00 2001
+From: Comfy Compatibility <compat@comfy.org>
+Date: Tue, 8 Dec 2026 03:14:05 -0800
+Subject: [PATCH] Make OmniVoiceInstructionBuilderNode, SRTAdvancedOptionsNode
+ work on Nodes 2.0
+
+---
+ web/asr_srt_advanced_options_panel_compact.js |  95 ++------------
+ web/omnivoice_instruction_builder_shared.js   | 117 +++---------------
+ 2 files changed, 29 insertions(+), 183 deletions(-)
+
+diff --git a/web/asr_srt_advanced_options_panel_compact.js b/web/asr_srt_advanced_options_panel_compact.js
+index 807af46..7894a3e 100644
+--- a/web/asr_srt_advanced_options_panel_compact.js
++++ b/web/asr_srt_advanced_options_panel_compact.js
+@@ -4,8 +4,6 @@ const PANEL_MIN_WIDTH = 420;
+ const PANEL_MIN_HEIGHT = 320;
+ const PANEL_WIDGET_MIN_HEIGHT = 220;
+ const PANEL_HORIZONTAL_PADDING = 4;
+-const PANEL_VERTICAL_PADDING = 28;
+-const PANEL_DOM_WIDGET_HEIGHT = 8;
+ 
+ const VISUAL_PRESET_VALUES = {
+     "Netflix-Standard": {
+@@ -314,22 +312,6 @@ function setWidgetValue(widget, value) {
+     widget.callback?.(widget.value);
+ }
+ 
+-function setWidgetHeightSafe(widget, height) {
+-    if (!widget) {
+-        return;
+-    }
+-    try {
+-        widget.height = height;
+-    } catch {
+-        // Some ComfyUI builds expose BaseWidget.height as getter-only.
+-    }
+-    try {
+-        widget.computedHeight = height;
+-    } catch {
+-        // Ignore readonly implementations.
+-    }
+-}
+-
+ function getWidgetTooltip(widget) {
+     const candidates = [
+         widget?.options?.tooltip,
+@@ -1668,60 +1650,20 @@ function createPanel(node) {
+         }
+     }
+ 
+-    node.__srtPanelWidgetHeight = Math.max(PANEL_WIDGET_MIN_HEIGHT, (node.size?.[1] || PANEL_MIN_HEIGHT) - PANEL_VERTICAL_PADDING);
++    node.__srtPanelWidgetHeight = PANEL_WIDGET_MIN_HEIGHT;
+     const panelWidget = node.addDOMWidget("srt_advanced_options_panel", "div", panel, {
+         serialize: false,
+         hideOnZoom: false,
+         getMinHeight() {
+-            return PANEL_DOM_WIDGET_HEIGHT;
+-        },
+-        getHeight() {
+-            return PANEL_DOM_WIDGET_HEIGHT;
+-        },
+-    });
+-    panelWidget.computeSize = (inputWidth) => {
+-        const width = Array.isArray(inputWidth) ? inputWidth[0] : inputWidth;
+-        return [Math.max(PANEL_MIN_WIDTH, width || PANEL_MIN_WIDTH), PANEL_DOM_WIDGET_HEIGHT];
+-    };
+-    panelWidget.getHeight = () => PANEL_DOM_WIDGET_HEIGHT;
+-    panelWidget.computeLayoutSize = () => ({
+-        minWidth: PANEL_MIN_WIDTH,
+-        minHeight: PANEL_DOM_WIDGET_HEIGHT,
+-    });
+-    setWidgetHeightSafe(panelWidget, PANEL_DOM_WIDGET_HEIGHT);
+-
+-    const spacerWidget = {
+-        type: "srt_panel_spacer",
+-        name: "srt_panel_spacer",
+-        value: "",
+-        serialize: false,
+-        computedHeight: node.__srtPanelWidgetHeight || PANEL_WIDGET_MIN_HEIGHT,
+-        height: node.__srtPanelWidgetHeight || PANEL_WIDGET_MIN_HEIGHT,
+-        computeSize(width) {
+-            const safeWidth = Array.isArray(width) ? width[0] : width;
+-            return [Math.max(PANEL_MIN_WIDTH, safeWidth || PANEL_MIN_WIDTH), node.__srtPanelWidgetHeight || PANEL_WIDGET_MIN_HEIGHT];
+-        },
+-        getHeight() {
+             return node.__srtPanelWidgetHeight || PANEL_WIDGET_MIN_HEIGHT;
+         },
+-        draw() {},
+-        mouse() {
+-            return false;
++        getMaxHeight() {
++            return node.__srtPanelWidgetHeight || PANEL_WIDGET_MIN_HEIGHT;
+         },
+-    };
+-
+-    if (node.widgets) {
+-        const panelWidgetIndex = node.widgets.indexOf(panelWidget);
+-        if (panelWidgetIndex >= 0) {
+-            node.widgets.splice(panelWidgetIndex + 1, 0, spacerWidget);
+-        } else {
+-            node.widgets.push(spacerWidget);
+-        }
+-    }
++    });
+ 
+     node.__srtCompactPanelUi = ui;
+     node.__srtCompactPanelWidget = panelWidget;
+-    node.__srtCompactPanelSpacerWidget = spacerWidget;
+ 
+     if (typeof node.setSize === "function") {
+         const width = Math.max(node.size?.[0] || PANEL_MIN_WIDTH, PANEL_MIN_WIDTH);
+@@ -1736,7 +1678,7 @@ function createPanel(node) {
+         if (panelWidget.element) {
+             panelWidget.element.style.width = "100%";
+             panelWidget.element.style.maxWidth = "100%";
+-            panelWidget.element.style.overflow = "visible";
++            panelWidget.element.style.overflow = "hidden";
+         }
+     };
+ 
+@@ -1746,29 +1688,19 @@ function createPanel(node) {
+             panelWidget.element.style.height = "auto";
+             panelWidget.element.style.minHeight = "0";
+         }
++        const style = getComputedStyle(panel);
+         const measuredHeight = Math.max(
+             PANEL_WIDGET_MIN_HEIGHT,
+-            Math.ceil(Math.max(
+-                panel.scrollHeight,
+-                corePanel.scrollHeight,
+-                panel.getBoundingClientRect().height,
+-                corePanel.getBoundingClientRect().height,
+-            ) + 8)
++            Math.ceil(corePanel.offsetHeight + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) + 8)
+         );
+         node.__srtPanelWidgetHeight = measuredHeight;
+-        setWidgetHeightSafe(panelWidget, PANEL_DOM_WIDGET_HEIGHT);
+-        setWidgetHeightSafe(spacerWidget, measuredHeight);
+-        panel.style.setProperty("--comfy-widget-height", `${measuredHeight}px`);
+-        panel.style.setProperty("--comfy-widget-min-height", `${measuredHeight}px`);
+         if (panelWidget.element) {
+-            panelWidget.element.style.height = `${measuredHeight}px`;
+-            panelWidget.element.style.minHeight = `${measuredHeight}px`;
++            panelWidget.element.style.height = "100%";
++            panelWidget.element.style.minHeight = "0";
+             panelWidget.element.style.display = "block";
+             panelWidget.element.style.position = "relative";
+             panelWidget.element.style.boxSizing = "border-box";
+             panelWidget.element.style.width = "100%";
+-            panelWidget.element.style.setProperty("--comfy-widget-height", `${measuredHeight}px`);
+-            panelWidget.element.style.setProperty("--comfy-widget-min-height", `${measuredHeight}px`);
+         }
+         if (typeof node.computeSize === "function" && typeof node.setSize === "function") {
+             const computed = node.computeSize();
+@@ -1829,8 +1761,6 @@ function createPanel(node) {
+     node.onResize = function (size) {
+         const result = originalOnResize ? originalOnResize(size) : undefined;
+         syncPanelBounds(size || this.size);
+-        setWidgetHeightSafe(panelWidget, PANEL_DOM_WIDGET_HEIGHT);
+-        setWidgetHeightSafe(spacerWidget, node.__srtPanelWidgetHeight || PANEL_WIDGET_MIN_HEIGHT);
+         requestAnimationFrame(() => node.__srtPanelRequestRefresh?.());
+         return result;
+     };
+@@ -1839,14 +1769,7 @@ function createPanel(node) {
+     node.onRemoved = function () {
+         delete node.__srtCompactPanelUi;
+         delete node.__srtCompactPanelWidget;
+-        delete node.__srtCompactPanelSpacerWidget;
+         delete node.__srtPanelRequestRefresh;
+-        if (this.widgets) {
+-            const spacerIndex = this.widgets.indexOf(spacerWidget);
+-            if (spacerIndex >= 0) {
+-                this.widgets.splice(spacerIndex, 1);
+-            }
+-        }
+         if (originalOnRemoved) {
+             return originalOnRemoved.apply(this, arguments);
+         }
+diff --git a/web/omnivoice_instruction_builder_shared.js b/web/omnivoice_instruction_builder_shared.js
+index 076e82a..63f59d5 100644
+--- a/web/omnivoice_instruction_builder_shared.js
++++ b/web/omnivoice_instruction_builder_shared.js
+@@ -2,7 +2,6 @@ const NODE_CLASS = "OmniVoiceInstructionBuilderNode";
+ const PANEL_MIN_WIDTH = 700;
+ const PANEL_MIN_HEIGHT = 500;
+ const PANEL_WIDGET_MIN_HEIGHT = 392;
+-const PANEL_BOTTOM_PADDING = 12;
+ const RESTING_OFFSET_LIMIT = 26;
+ const DRAG_START_THRESHOLD = 4;
+ const PATH_BASE_STROKE_WIDTH = 2.2;
+@@ -2055,80 +2054,30 @@ function drawPath(ui, state) {
+     ui.path.setAttribute("d", pathData.trim());
+ }
+ 
+-function setWidgetHeightSafe(widget, height) {
+-    if (!widget) {
+-        return;
+-    }
+-    try {
+-        widget.height = height;
+-    } catch {
+-        // Some ComfyUI builds expose BaseWidget.height as getter-only.
+-    }
+-    try {
+-        widget.computedHeight = height;
+-    } catch {
+-        // Ignore readonly implementations.
+-    }
+-    if (widget.element) {
+-        widget.element.style.height = `${height}px`;
+-        widget.element.style.minHeight = `${height}px`;
+-        widget.element.style.maxHeight = `${height}px`;
+-    }
+-}
+-
+-function updateBasePanelHeight(node, panelWidget, force = false) {
+-    if (!force && Number(node.__omnivoiceInstructionBasePanelHeight || 0) > 0) {
+-        return;
+-    }
+-    const nodeHeight = Math.max(PANEL_MIN_HEIGHT, Number(node?.size?.[1] || 0));
+-    const layoutY = Math.max(0, Number(panelWidget?.last_y || 0));
+-    const extraHeight = Math.max(0, nodeHeight - PANEL_MIN_HEIGHT);
+-    const measuredHeight = Math.max(PANEL_WIDGET_MIN_HEIGHT, Math.round(nodeHeight - layoutY - PANEL_BOTTOM_PADDING));
+-    const baselineHeight = Math.max(PANEL_WIDGET_MIN_HEIGHT, measuredHeight - extraHeight);
+-    node.__omnivoiceInstructionBasePanelHeight = baselineHeight;
+-}
+-
+-function getRequiredNodeMinHeight(node) {
+-    const layoutY = Math.max(0, Number(node.__omnivoiceInstructionLastY || 0));
+-    return Math.max(
+-        PANEL_WIDGET_MIN_HEIGHT + PANEL_BOTTOM_PADDING,
+-        Math.round(layoutY + PANEL_WIDGET_MIN_HEIGHT + PANEL_BOTTOM_PADDING),
+-    );
+-}
+-
+-function getTargetPanelHeight(node) {
+-    const nodeHeight = Math.max(getRequiredNodeMinHeight(node), Number(node?.size?.[1] || 0));
+-    const layoutY = Math.max(0, Number(node.__omnivoiceInstructionLastY || 0));
+-    return Math.max(PANEL_WIDGET_MIN_HEIGHT, Math.round(nodeHeight - layoutY - PANEL_BOTTOM_PADDING));
+-}
+-
+ function resizePanel(node, ui, panelWidget) {
+     if (!panelWidget) {
+         return;
+     }
+     requestAnimationFrame(() => {
+-        const targetPanelHeight = getTargetPanelHeight(node);
+-        const panelHeightChanged = Math.abs(Number(node.__omnivoiceInstructionAppliedPanelHeight || 0) - targetPanelHeight) > 1;
+-        if (panelHeightChanged) {
+-            setWidgetHeightSafe(panelWidget, PANEL_WIDGET_MIN_HEIGHT);
+-        }
+-        if (panelWidget.element) {
+-            panelWidget.element.style.width = "100%";
+-            panelWidget.element.style.maxWidth = "100%";
+-            panelWidget.element.style.minWidth = "100%";
+-            panelWidget.element.style.height = `${targetPanelHeight}px`;
+-            panelWidget.element.style.minHeight = `${targetPanelHeight}px`;
+-            panelWidget.element.style.maxHeight = `${targetPanelHeight}px`;
+-            panelWidget.element.style.overflow = "visible";
+-            panelWidget.element.style.display = "block";
+-            panelWidget.element.style.position = "relative";
+-            panelWidget.element.style.boxSizing = "border-box";
+-            panelWidget.element.style.margin = "0";
+-            panelWidget.element.style.padding = "0";
+-            panelWidget.element.style.alignSelf = "stretch";
+-        }
+-        node.__omnivoiceInstructionAppliedPanelHeight = targetPanelHeight;
+-        if (panelHeightChanged) {
++        const element = panelWidget.element;
++        if (element) {
++            element.style.width = "100%";
++            element.style.maxWidth = "100%";
++            element.style.minWidth = "100%";
++            element.style.height = "100%";
++            element.style.minHeight = `${PANEL_WIDGET_MIN_HEIGHT}px`;
++            element.style.maxHeight = "";
++            element.style.overflow = "visible";
++            element.style.display = "block";
++            element.style.position = "relative";
++            element.style.boxSizing = "border-box";
++            element.style.margin = "0";
++            element.style.padding = "0";
++            element.style.alignSelf = "stretch";
++        }
++        const panelHeight = element?.offsetHeight || 0;
++        if (Math.abs(Number(node.__omnivoiceInstructionAppliedPanelHeight || 0) - panelHeight) > 1) {
++            node.__omnivoiceInstructionAppliedPanelHeight = panelHeight;
+             node.graph?.setDirtyCanvas?.(true, true);
+             drawPath(ui, node.__omnivoiceInstructionState || {});
+         }
+@@ -2880,9 +2829,7 @@ function createBuilder(node) {
+     ui.layoutAdapter = createNodeLayoutAdapter(node);
+     cachePresetLibraryOnNode(node, getCachedPresetLibrary());
+     node.__omnivoiceInstructionLibraryReady = false;
+-    node.__omnivoiceInstructionAppliedPanelHeight = PANEL_WIDGET_MIN_HEIGHT;
+-    node.__omnivoiceInstructionBasePanelHeight = PANEL_WIDGET_MIN_HEIGHT;
+-    node.__omnivoiceInstructionLastY = 0;
++    node.__omnivoiceInstructionAppliedPanelHeight = 0;
+ 
+     const panelWidget = node.addDOMWidget("omnivoice_instruction_builder_panel", "div", ui.panel, {
+         serialize: false,
+@@ -2890,30 +2837,7 @@ function createBuilder(node) {
+         getMinHeight() {
+             return PANEL_WIDGET_MIN_HEIGHT;
+         },
+-        getHeight() {
+-            return PANEL_WIDGET_MIN_HEIGHT;
+-        },
+     });
+-    panelWidget.computeSize = (inputWidth) => {
+-        const width = Array.isArray(inputWidth) ? inputWidth[0] : inputWidth;
+-        return [Math.max(PANEL_MIN_WIDTH, width || PANEL_MIN_WIDTH), PANEL_WIDGET_MIN_HEIGHT];
+-    };
+-    panelWidget.getHeight = () => PANEL_WIDGET_MIN_HEIGHT;
+-    panelWidget.options = panelWidget.options || {};
+-    panelWidget.options.minNodeSize = [PANEL_MIN_WIDTH, getRequiredNodeMinHeight(node)];
+-    panelWidget.draw = function (_ctx, currentNode, _widgetWidth, y) {
+-        const activeNode = currentNode || node;
+-        this.last_y = y;
+-        activeNode.__omnivoiceInstructionLastY = y;
+-        panelWidget.options.minNodeSize = [
+-            PANEL_MIN_WIDTH,
+-            getRequiredNodeMinHeight(activeNode),
+-        ];
+-        updateBasePanelHeight(activeNode, panelWidget);
+-        resizePanel(activeNode, ui, panelWidget);
+-    };
+-    setWidgetHeightSafe(panelWidget, PANEL_WIDGET_MIN_HEIGHT);
+-
+     const refresh = () => {
+         const state = syncStateFromWidgets(node);
+         node.__omnivoiceInstructionState = state;
+@@ -2956,7 +2880,6 @@ function createBuilder(node) {
+         ]);
+     }
+ 
+-    updateBasePanelHeight(node, panelWidget, true);
+     refresh();
+     loadPresetLibraryIntoNode(node).then(() => {
+         node.__omnivoiceInstructionRefresh?.();
+-- 
+2.50.1 (Apple Git-155)
+
