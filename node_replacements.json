@@ -2,13 +2,6 @@
   "provider": "comfycompatibilitynodes",
   "entries": [
     {
-      "old_pack": "comfyui-custom-scripts",
-      "old_node_id": "MathExpression|pysssss",
-      "new_node_id": "MathExpression|pysssss (Compat)",
-      "kind": "compatibility",
-      "fixed_in": null
-    },
-    {
       "old_pack": "comfyui-mxtoolkit",
       "old_node_id": "mxSlider",
       "new_node_id": "mxSlider (Compat)",
