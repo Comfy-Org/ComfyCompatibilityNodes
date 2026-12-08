@@ -88,8 +88,9 @@ def test_a_comfyui_without_the_kind_registers_nothing_and_logs_once(host, monkey
         register_replacements([PACK])
     assert host.registered == []
     assert [record.message for record in caplog.records] == [
-        "[ComfyCompatibilityNodes] This ComfyUI cannot register compatibility replacements"
+        "[ComfyCompatibilityNodes] This ComfyUI cannot register compatibility replacements: ValueError('compatibility')"
     ]
+    assert caplog.records[0].exc_info is None
 
 
 def test_a_comfyui_whose_node_replace_has_no_pack_or_kind_registers_nothing_and_logs_once(host, monkeypatch, caplog):
@@ -104,12 +105,40 @@ def test_a_comfyui_whose_node_replace_has_no_pack_or_kind_registers_nothing_and_
     assert len(caplog.records) == 1
 
 
-def test_a_comfyui_without_the_replacement_api_registers_nothing_and_logs_once(host, monkeypatch, caplog):
-    monkeypatch.delattr(sys.modules["comfy_api.latest"], "io")
+@pytest.mark.parametrize("missing", [
+    pytest.param(("comfy_api.latest", "io"), id="no-io"),
+    pytest.param(("comfy_api.latest", "io", "NodeReplace"), id="no-NodeReplace"),
+    pytest.param(("comfy_api.latest", "ComfyAPISync"), id="no-ComfyAPISync"),
+])
+def test_a_comfyui_without_the_replacement_api_registers_nothing_and_logs_once(host, monkeypatch, caplog, missing):
+    module, *path, name = missing
+    owner = sys.modules[module]
+    for attribute in path:
+        owner = getattr(owner, attribute)
+    monkeypatch.delattr(owner, name)
     with caplog.at_level(logging.ERROR):
         register_replacements([PACK])
     assert host.registered == []
     assert len(caplog.records) == 1
+
+
+def test_a_failing_replacement_api_registers_nothing_and_logs_once(host, monkeypatch, caplog):
+    def unavailable():
+        raise RuntimeError("no event loop")
+
+    monkeypatch.setattr(sys.modules["comfy_api.latest"], "ComfyAPISync", unavailable)
+    with caplog.at_level(logging.ERROR):
+        register_replacements([PACK])
+    assert host.registered == []
+    assert len(caplog.records) == 1
+
+
+def test_a_comfyui_without_the_api_logs_nothing_when_no_stand_in_is_installed(monkeypatch, caplog):
+    monkeypatch.setitem(sys.modules, "comfy_api.latest", None)
+    patch_only = CompatPack(cnr_id="patch-only", upstream=UPSTREAM, issue="broken")
+    with caplog.at_level(logging.ERROR):
+        register_replacements([patch_only])
+    assert caplog.records == []
 
 
 def test_a_refused_entry_is_logged_and_the_rest_are_registered(host, caplog):

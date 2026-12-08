@@ -8,7 +8,10 @@ from .declarations import PATCH_AUTHOR
 
 
 def _git(checkout: Path, *args: str) -> bytes:
-    return subprocess.run(["git", "-C", str(checkout), *args], check=True, capture_output=True).stdout
+    result = subprocess.run(["git", "-C", str(checkout), *args], capture_output=True)
+    if result.returncode:
+        raise RuntimeError(f"git {' '.join(args)} failed: {result.stderr.decode(errors='replace').strip()}")
+    return result.stdout
 
 
 def write_patch(checkout: Path, base_commit: str, subject: str, destination: Path) -> None:
@@ -18,8 +21,9 @@ def write_patch(checkout: Path, base_commit: str, subject: str, destination: Pat
     name, email = PATCH_AUTHOR.removesuffix(">").split(" <")
     try:
         _git(checkout, "add", "-A")
-        _git(checkout, "-c", f"user.name={name}", "-c", f"user.email={email}", "commit", "--quiet", "-m", subject)
-        destination.write_bytes(_git(checkout, "format-patch", "--stdout", base_commit))
+        identity = ("-c", f"user.name={name}", "-c", f"user.email={email}", "-c", "commit.gpgsign=false")
+        _git(checkout, *identity, "commit", "--quiet", f"--author={PATCH_AUTHOR}", "-m", subject)
+        destination.write_bytes(_git(checkout, "format-patch", "--stdout", "--no-from", "--no-signature", base_commit))
     except BaseException:
         _git(checkout, "reset", "--quiet", "--mixed", base_commit)
         raise

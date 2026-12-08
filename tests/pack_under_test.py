@@ -8,4 +8,4 @@ import_repo()
 
 
 def pytest_collect_directory(path, parent):
-    return pytest.Dir.from_parent(parent, path=path) if path == ROOT else None
+    return pytest.Dir.from_parent(parent, path=path) if path.resolve() == ROOT else None

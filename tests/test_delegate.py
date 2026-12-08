@@ -100,6 +100,10 @@ class OtherPacksOriginal(Original):
     RELATIVE_PYTHON_MODULE = "custom_nodes.another-pack"
 
 
+class SuffixPacksOriginal(Original):
+    RELATIVE_PYTHON_MODULE = "custom_nodes.my-example-pack"
+
+
 class V3Original(Original):
     @classmethod
     def GET_NODE_INFO_V1(cls):
@@ -109,11 +113,12 @@ class V3Original(Original):
 @pytest.mark.parametrize("mappings, reason", [
     pytest.param({}, "not registered", id="missing"),
     pytest.param({"Original": OtherPacksOriginal}, "registered by another pack", id="another-pack"),
+    pytest.param({"Original": SuffixPacksOriginal}, "registered by another pack", id="name-ending-in-the-pack"),
     pytest.param({"Original": V3Original}, "V3 node", id="v3"),
 ])
 def test_an_original_not_from_its_own_v1_pack_leaves_every_attribute_absent(mappings, reason):
     compat = delegate(mappings)
-    assert not hasattr(compat, "INPUT_TYPES")
+    assert [name for name in V1_NODE_ATTRIBUTES if hasattr(compat, name)] == []
     with pytest.raises(AttributeError, match=reason):
         compat()
 

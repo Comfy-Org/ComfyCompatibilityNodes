@@ -1,11 +1,6 @@
 # <Pack name>: upstream fix
 
-| | |
-| --- | --- |
-| Issue | <what the user sees on Nodes 2.0, and why> |
-| Patch | `upstream.patch`, authored by Comfy Compatibility <compat@comfy.org> |
-| Upstream base commit | `<sha>` |
-| State | not prepared yet / prepared / sent / merged upstream / fixed upstream |
+The issue, patch, base commit and state are in `PACK` (`__init__.py`) and [PATCHES.md](../../PATCHES.md).
 
 ## What the author should change
 <The change in plain words.>

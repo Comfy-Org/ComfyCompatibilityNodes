@@ -26,7 +26,7 @@ comfy_compat/            declarations, the delegate node class, the loader, regi
 compat/<pack id>/        one folder per original pack: its custom_nodes folder name, lowercase
   __init__.py            PACK = CompatPack(...)
   upstream.patch         the fix for the original pack, against Upstream.base_commit
-  UPSTREAM.md            the issue, the patch, the base commit, the state, what the author should change
+  UPSTREAM.md            what the author should change, in plain words
 PATCHES.md               generated: every node's issue, patch, base commit and state
 scripts/                 generate.py, make_patch.py
 template/                copy this folder to start a new compat/<pack id>/
@@ -67,14 +67,14 @@ PACK = CompatPack(
 
 - Entries are registered while this pack loads. If the running ComfyUI doesn't support the `compatibility` kind (or has no node replacement API), none are registered and one error is logged.
 - Compatibility entries are offered only for installed nodes, and are never applied to API prompts.
-- A saved workflow that uses a stand-in depends on this pack, like any pack. An explicit swap back to the original is designed but not built yet.
+- A saved workflow that uses a stand-in depends on this pack and on the original pack: a stand-in is only registered when its original is installed. An explicit swap back to the original is designed but not built yet.
 - Known limit: if the original pack is on disk but doesn't load (an import error, `--disable-all-custom-nodes` without it in the whitelist, a Manager policy, or any other reason ComfyUI skips it), its compat node is still registered and ComfyUI logs it as invalid on each `/object_info` request. A V1 pack has no hook that runs after all packs have loaded.
 - Single-file packs (`custom_nodes/<name>.py`) are not supported.
 
 ## Adding a replacement
 1. Copy `template/` to `compat/<pack id>/` and fill in `PACK`.
 2. Write the fix in a clone of the original at `base_commit`, then run `python scripts/make_patch.py <pack id> <clone> "<commit subject>"`. That commits the fix as `Comfy Compatibility <compat@comfy.org>`, writes `upstream.patch`, and puts the clone back at `base_commit` with a clean work tree. Nothing is pushed. Set `Upstream.state="prepared"`. The patch keeps carriage returns, so apply it with `git am --keep-cr` (or `git apply`); plain `git am` fails on CRLF files.
-3. Fill in `UPSTREAM.md`, then run `python scripts/generate.py` to update `PATCHES.md`.
+3. Say in `UPSTREAM.md` what the author should change, then run `python scripts/generate.py` to update `PATCHES.md`.
 4. Run `python -m pytest`. The generated files must be up to date, and a folder with a `state` must have its patch.
 
 Each pack's work goes on its own branch, `compat/<pack id>`, and reaches `main` through a PR to this repo.

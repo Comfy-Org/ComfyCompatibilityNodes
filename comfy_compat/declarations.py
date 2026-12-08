@@ -46,7 +46,7 @@ class CompatPack:
 
     def __post_init__(self):
         object.__setattr__(self, "nodes", tuple(self.nodes))
-        if (self.issue is None) == (not self.nodes):
+        if bool(self.issue) == bool(self.nodes):
             raise ValueError(f"{self.cnr_id}: declare either stand-in nodes or, for a patch-only folder, issue")
         if self.cnr_id != self.cnr_id.lower():
             raise ValueError(f"cnr_id must be lowercase: {self.cnr_id!r}")

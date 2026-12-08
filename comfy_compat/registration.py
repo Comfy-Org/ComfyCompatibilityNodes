@@ -29,6 +29,8 @@ def add_pack(registration: Registration, pack: CompatPack, mappings: NodeMapping
 
 def register_replacements(packs: list[CompatPack]) -> None:
     """Register a compatibility entry per compat node, or none and one error on a ComfyUI that lacks the kind."""
+    if not any(pack.nodes for pack in packs):
+        return
     try:
         from comfy_api.latest import ComfyAPISync, io
 
@@ -37,10 +39,10 @@ def register_replacements(packs: list[CompatPack]) -> None:
             for pack in packs
             for node in pack.nodes
         ]
-    except (ImportError, AttributeError, TypeError, ValueError):
-        logging.exception("[ComfyCompatibilityNodes] This ComfyUI cannot register compatibility replacements")
+        api = ComfyAPISync()
+    except Exception as error:
+        logging.error("[ComfyCompatibilityNodes] This ComfyUI cannot register compatibility replacements: %r", error)
         return
-    api = ComfyAPISync()
     for entry in entries:
         try:
             api.node_replacement.register(entry)

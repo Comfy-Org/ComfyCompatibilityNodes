@@ -35,6 +35,7 @@ def test_cnr_id_must_be_lowercase():
 @pytest.mark.parametrize("kwargs", [
     pytest.param({}, id="neither"),
     pytest.param({"nodes": [node()], "issue": "broken"}, id="both"),
+    pytest.param({"issue": ""}, id="empty-issue"),
 ])
 def test_a_pack_declares_either_nodes_or_a_patch_only_issue(kwargs):
     with pytest.raises(ValueError, match="either stand-in nodes or"):

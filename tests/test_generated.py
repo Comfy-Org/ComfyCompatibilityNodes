@@ -46,7 +46,7 @@ def test_prepared_patches_exist_and_name_the_compat_author(pack):
     has_patch = patch.is_file() and patch.read_text().strip() != ""
     assert has_patch == (pack.upstream.state is not None), "set Upstream.state once upstream.patch is written"
     if has_patch:
-        assert f"From: {PATCH_AUTHOR}" in patch.read_text()
+        assert patch.read_text().splitlines()[1] == f"From: {PATCH_AUTHOR}"
 
 
 @pytest.mark.parametrize("pack", PACKS, ids=lambda pack: pack.cnr_id)

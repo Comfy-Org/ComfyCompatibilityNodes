@@ -9,7 +9,7 @@ requires-python = ">=3.10"
 Repository = "https://github.com/Comfy-Org/ComfyCompatibilityNodes"
 
 [project.optional-dependencies]
-test = ["pytest>=8"]
+test = ["pytest>=8.4"]
 
 [tool.comfy]
 PublisherId = "comfy"

@@ -4,7 +4,9 @@ import types
 
 import pytest
 
-from _package import ROOT
+from ComfyCompatibilityNodes.comfy_compat.patch_index import load_packs
+
+from _package import PACKAGE, ROOT
 from support import Original, forget_package
 
 ENTRY = "CompatEntryUnderTest"
@@ -59,3 +61,9 @@ def test_nothing_is_registered_when_no_original_pack_is_installed(load_entrypoin
     module, registered = load_entrypoint()
     assert module.NODE_CLASS_MAPPINGS == {}
     assert registered == []
+
+
+def test_every_compat_folder_loads_under_comfyuis_module_name(load_entrypoint):
+    packs = load_packs(PACKAGE, ROOT / "compat")
+    module, _ = load_entrypoint(*(pack.cnr_id for pack in packs))
+    assert set(module.NODE_CLASS_MAPPINGS) == {node.compat_type for pack in packs for node in pack.nodes}

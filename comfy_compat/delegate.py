@@ -78,6 +78,10 @@ def make_delegate_class(pack_id: str, node: CompatNode, mappings: NodeMappings) 
     def __init__(self):
         self.original = resolve_original()()
 
-    namespace = {name: _FromOriginal(resolve_original) for name in V1_NODE_ATTRIBUTES}
-    namespace.update(__init__=__init__, FUNCTION="run_original", run_original=_OriginalFunction(resolve_original))
+    namespace = {
+        **{name: _FromOriginal(resolve_original) for name in V1_NODE_ATTRIBUTES},
+        "__init__": __init__,
+        "FUNCTION": "run_original",
+        "run_original": _OriginalFunction(resolve_original),
+    }
     return type(f"Compat_{node.compat_type}", (), namespace)
