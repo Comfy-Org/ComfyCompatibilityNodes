@@ -19,12 +19,17 @@ def test_a_compat_type_must_differ_from_its_original():
 
 
 @pytest.mark.parametrize("second", [
-    pytest.param(node(compat="Other"), id="original_type"),
+    pytest.param(node(compat="Other (Compat)"), id="original_type"),
     pytest.param(node(original="Other"), id="compat_type"),
 ])
 def test_each_original_and_compat_type_is_declared_once_per_pack(second, request):
     with pytest.raises(ValueError, match=f"each {request.node.callspec.id} must be declared once"):
         CompatPack(cnr_id="example-pack", upstream=UPSTREAM, nodes=[node(), second])
+
+
+def test_a_compat_type_ends_in_compat_so_web_code_can_name_it():
+    with pytest.raises(ValueError, match="must end in ' \\(Compat\\)'"):
+        node(compat="OriginalV2")
 
 
 def test_cnr_id_must_be_lowercase():

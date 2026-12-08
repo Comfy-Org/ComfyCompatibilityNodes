@@ -12,14 +12,15 @@ HELPER = "compatExtension.js"
 SCOPED_REGISTRATION = re.compile(r"""registerExtension\(\s*scopedExtension\(\{\s*pack:\s*['"]([^'"]*)['"]""")
 COMPAT_TYPE = re.compile(r"""['"`]([^'"`\n]* \(Compat\))['"`]""")
 UNSCOPED = "registers an extension not written as registerExtension(scopedExtension({ pack: ..."
-NON_RELATIVE_IMPORT = re.compile(r"""\b(?:from|import)\s*\(?\s*['"`](?!\.\.?/)""")
+NON_RELATIVE_IMPORT = re.compile(r"""(?<!\.)\b(?:from|import\s*\(?)\s*['"`](?!\.\.?/)""")
 SCRIPTS = ("*.js", "*.mjs")
 
 
 def web_problems(web, stand_ins):
     """What breaks the web/ contract; stand_ins maps each pack id to its compat types."""
     problems = [f"{script.name}: only {HELPER} may sit at the top of web/"
-                for pattern in SCRIPTS for script in sorted(web.glob(pattern)) if script.name != HELPER]
+                for script in sorted(script for pattern in SCRIPTS for script in web.glob(pattern))
+                if script.name != HELPER]
     for folder in sorted(path for path in web.iterdir() if path.is_dir()):
         if folder.name not in stand_ins:
             problems.append(f"{folder.name}: no compat/{folder.name}/ folder")
@@ -49,6 +50,7 @@ def test_web_code_reaching_past_its_own_stand_ins_is_reported(tmp_path):
     (tmp_path / "global.js").write_text("", encoding="utf-8")
     (tmp_path / "global.mjs").write_text("", encoding="utf-8")
     (tmp_path / "unknown-pack").mkdir()
+    (tmp_path / "unknown-pack" / "stray.js").write_text("const type = 'A (Compat)'\n", encoding="utf-8")
     own = tmp_path / "pack-a"
     (own / "nested").mkdir(parents=True)
     (own / "good.js").write_text(
@@ -64,6 +66,7 @@ def test_web_code_reaching_past_its_own_stand_ins_is_reported(tmp_path):
     )
     (own / "imports.js").write_text("await import(`/scripts/app.js`)\n", encoding="utf-8")
     (own / "remote.js").write_text("import 'https://cdn.example/x.js'\n", encoding="utf-8")
+    (own / "array.js").write_text("const letters = Array.from('abc')\n", encoding="utf-8")
     (own / "neighbour.js").write_text("const types = [\"B (Compat)\", `${a} (Compat)`]\n", encoding="utf-8")
     (own / "absolute.js").write_text(
         "import { app } from '/scripts/app.js'\n"
@@ -96,8 +99,9 @@ def test_web_code_reaching_past_its_own_stand_ins_is_reported(tmp_path):
     ]
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js 22 or later")
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
 def test_a_scoped_extension_acts_only_on_the_types_it_lists():
     tests = sorted(str(path) for path in (ROOT / "tests" / "web").glob("*.test.mjs"))
-    result = subprocess.run(["node", "--test", *tests], capture_output=True, text=True, cwd=ROOT)
+    result = subprocess.run(["node", "--no-experimental-detect-module", "--test", *tests],
+                            capture_output=True, text=True, cwd=ROOT)
     assert result.returncode == 0, result.stdout + result.stderr

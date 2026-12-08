@@ -6,7 +6,8 @@ const TYPE_OF_HOOK = new Map([
 
 /**
  * The extension a web/<pack id>/ file registers: named `Comfy.Compat.<pack>.<name>`,
- * with per-node hooks that run only for the folder's own stand-in types.
+ * with per-node hooks that run only for nodes whose type is in `types`. Throws on any
+ * other hook, or on a type that doesn't end in ` (Compat)`.
  */
 export function scopedExtension({ pack, name, types, ...hooks }) {
   const extensionName = `Comfy.Compat.${pack}.${name}`
@@ -14,7 +15,7 @@ export function scopedExtension({ pack, name, types, ...hooks }) {
     throw new Error(`${extensionName}: types must list this folder's stand-ins`)
   const own = new Set(types)
   for (const type of own)
-    if (!type.endsWith(' (Compat)'))
+    if (typeof type !== 'string' || !type.endsWith(' (Compat)'))
       throw new Error(`${extensionName}: ${type} is not a compat type`)
   const extension = { name: extensionName }
   for (const [hook, run] of Object.entries(hooks)) {

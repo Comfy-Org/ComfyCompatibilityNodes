@@ -1,21 +1,13 @@
 import { app } from '../../../scripts/app.js'
 import { api } from '../../../scripts/api.js'
 import { scopedExtension } from '../compatExtension.js'
+import { addGallery, renderGallery } from './chooserGallery.js'
 
 const COMPAT_TYPE = 'easy imageChooser (Compat)'
 const MESSAGE_ROUTE = '/easyuse/image_chooser_message'
 const MODES_THAT_WAIT = ['Always Pause', 'Keep Last Selection']
 
-const GALLERY_MIN_HEIGHT = 200
-
 const isChooser = (node) => node?.comfyClass === COMPAT_TYPE
-const galleryMinHeight = (node) =>
-  node.imageData?.length ? GALLERY_MIN_HEIGHT : 0
-
-function viewUrl({ filename, subfolder, type }) {
-  const query = new URLSearchParams({ filename, subfolder, type })
-  return api.apiURL(`/view?${query}`)
-}
 
 function postSelection(node, action, selected) {
   return api
@@ -24,32 +16,6 @@ function postSelection(node, action, selected) {
       body: JSON.stringify({ node_id: String(node.id), action, selected })
     })
     .catch(() => {})
-}
-
-function gridColumns(count) {
-  return Math.max(1, Math.ceil(Math.sqrt(count)))
-}
-
-function renderGallery(node) {
-  const gallery = node.chooserGallery
-  const images = node.imageData ?? []
-  gallery.style.minHeight = `${galleryMinHeight(node)}px`
-  gallery.style.gridTemplateColumns = `repeat(${gridColumns(images.length)}, minmax(0, 1fr))`
-  gallery.replaceChildren(
-    ...images.map((image, index) => {
-      const img = document.createElement('img')
-      img.src = viewUrl(image)
-      img.alt = `${index + 1}`
-      img.draggable = false
-      img.dataset.index = String(index)
-      img.style.cssText =
-        'width:100%;height:100%;min-height:0;object-fit:contain;cursor:pointer;box-sizing:border-box;border:2px solid transparent;background:#000'
-      if (node.selected_images.has(index)) img.style.borderColor = 'green'
-      else if (node.anti_selected.has(index)) img.style.borderColor = '#F88'
-      img.addEventListener('click', () => node.toggleImageSelection(index))
-      return img
-    })
-  )
 }
 
 function updateButtons(node) {
@@ -92,7 +58,7 @@ function updateButtons(node) {
 
 function refresh(node) {
   updateButtons(node)
-  renderGallery(node)
+  renderGallery(node, api)
   node.setDirtyCanvas(true, true)
 }
 
@@ -108,12 +74,6 @@ function showImages(node, urls) {
     type
   }))
   refresh(node)
-  growToFit(node)
-}
-
-function growToFit(node) {
-  const [width, height] = node.computeSize()
-  if (node.size[1] < height) node.setSize([Math.max(node.size[0], width), height])
 }
 
 function setUpChooser(node) {
@@ -133,15 +93,7 @@ function setUpChooser(node) {
   node.confirm_button_widget.serialize = false
   node.cancel_button_widget.serialize = false
 
-  node.chooserGallery = document.createElement('div')
-  node.chooserGallery.style.cssText =
-    'display:grid;gap:4px;width:100%;height:100%;grid-auto-rows:minmax(0,1fr)'
-  const galleryWidget = node.addDOMWidget('chooser', 'easyuse_chooser', node.chooserGallery, {
-    serialize: false,
-    hideOnZoom: false,
-    getMinHeight: () => galleryMinHeight(node)
-  })
-  galleryWidget.serialize = false
+  addGallery(node)
 
   const modeWidget = node.widgets.find((widget) => widget.name === 'mode')
   if (modeWidget) {
