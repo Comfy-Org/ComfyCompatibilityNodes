@@ -1,5 +1,6 @@
 /* Derived from filliptm/ComfyUI_Fill-Nodes, Apache License 2.0 (see LICENSE). Modified by Comfy Compatibility to use canvas widgets. */
 import { app } from "../../../../scripts/app.js";
+import { chain } from "./chain.js";
 
 app.registerExtension({
     name: "ComfyCompatibilityNodes.comfyui_fill-nodes.FL_GradGenerator",
@@ -10,77 +11,88 @@ app.registerExtension({
     }
 });
 
-function addGradientImageGenerator(node) {
-    const PADDING = 10;
-    const EDITOR_HEIGHT = 180;
-    const GRADIENT_HEIGHT = 40;
-    const MARGIN = 7;
-    const COLOR_PREVIEW_SIZE = 30;
-    const SLIDER_HEIGHT = 20;
-    const COLOR_EDITOR_HEIGHT = EDITOR_HEIGHT - GRADIENT_HEIGHT - MARGIN * 3;
+const PADDING = 10;
+const EDITOR_HEIGHT = 180;
+const GRADIENT_HEIGHT = 40;
+const MARKER_HEIGHT = 10;
+const MARGIN = 7;
+const COLOR_PREVIEW_SIZE = 30;
+const COLOR_EDITOR_Y = GRADIENT_HEIGHT + MARGIN;
+const COLOR_EDITOR_HEIGHT = EDITOR_HEIGHT - GRADIENT_HEIGHT - MARGIN * 3;
+const SLIDER_X = COLOR_PREVIEW_SIZE + 20;
+const SLIDERS_TOP = COLOR_PREVIEW_SIZE + 20;
+const SLIDER_HEIGHT = 20;
+const SLIDER_SPACING = (COLOR_EDITOR_HEIGHT - SLIDERS_TOP) / 3;
+const CHANNELS = [
+    { label: "Red", color: "#FF0000" },
+    { label: "Green", color: "#00FF00" },
+    { label: "Blue", color: "#0000FF" }
+];
 
-    let gradientColors = [
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+const byPos = (a, b) => a.pos - b.pos;
+const sliderWidth = (width) => width - SLIDER_X - 10;
+
+function defaultGradientColors() {
+    return [
         { pos: 0, color: [255, 0, 0] },
         { pos: 0.5, color: [0, 255, 0] },
         { pos: 1, color: [0, 0, 255] }
     ];
+}
 
-    let selectedStop = gradientColors[0];
-    let isMoving = false;
-    let movingType = null;
-    let activeSliderIndex = -1;
-    let editorArea = null;
+function isUsableStop(stop) {
+    return Number.isFinite(stop?.pos) && Array.isArray(stop.color) &&
+        stop.color.length >= 3 && stop.color.slice(0, 3).every(Number.isFinite);
+}
 
-    const gradientColorsWidget = node.widgets.find(w => w.name === "gradient_colors");
-
-    function isValidStop(stop) {
-        return Number.isFinite(stop?.pos) && stop.pos >= 0 && stop.pos <= 1 &&
-            Array.isArray(stop.color) && stop.color.length === 3 &&
-            stop.color.every(c => Number.isFinite(c) && c >= 0 && c <= 255);
-    }
-
-    function parseGradientColors(value) {
-        try {
-            const stops = JSON.parse(value);
-            if (Array.isArray(stops) && stops.length >= 2 && stops.every(isValidStop)) return stops;
-        } catch {}
+function parseGradientColors(value) {
+    let saved;
+    try {
+        saved = JSON.parse(value);
+    } catch {
         return null;
     }
+    if (!Array.isArray(saved)) return null;
+    const stops = saved.filter(isUsableStop)
+        .map(stop => ({
+            pos: clamp(stop.pos, 0, 1),
+            color: stop.color.slice(0, 3).map(c => clamp(c, 0, 255))
+        }))
+        .sort(byPos);
+    return stops.length >= 2 ? stops : null;
+}
 
-    if (gradientColorsWidget && !parseGradientColors(gradientColorsWidget.value)) {
+function rgbToHex(r, g, b) {
+    return "#" + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
+}
+
+function addGradientImageGenerator(node) {
+    const gradientColorsWidget = node.widgets.find(w => w.name === "gradient_colors");
+    if (!gradientColorsWidget) return;
+
+    let gradientColors;
+    let selectedStop;
+    let drag = null;
+    let editorArea = null;
+
+    function updateColorOutput() {
         gradientColorsWidget.value = JSON.stringify(gradientColors);
-    }
-
-    function loadFromWidget() {
-        const stops = gradientColorsWidget && parseGradientColors(gradientColorsWidget.value);
-        if (!stops) return;
-        gradientColors = stops;
-        selectedStop = gradientColors[0];
         node.setDirtyCanvas(true);
     }
 
-    loadFromWidget();
-
-    if (gradientColorsWidget) {
-        const callback = gradientColorsWidget.callback;
-        gradientColorsWidget.callback = function () {
-            const result = callback?.apply(this, arguments);
-            loadFromWidget();
-            return result;
-        };
+    function loadFromWidget() {
+        gradientColors = parseGradientColors(gradientColorsWidget.value) ?? defaultGradientColors();
+        selectedStop = gradientColors[0];
+        updateColorOutput();
     }
 
-    const onConfigure = node.onConfigure;
-    node.onConfigure = function () {
-        const result = onConfigure?.apply(this, arguments);
-        loadFromWidget();
-        return result;
-    };
+    loadFromWidget();
+    gradientColorsWidget.callback = chain(gradientColorsWidget.callback, loadFromWidget);
+    node.onConfigure = chain(node.onConfigure, loadFromWidget);
 
     node.addWidget("button", "+", null, () => {
-        const newPos = gradientColors.length > 0 ?
-            (gradientColors[gradientColors.length - 1].pos + 1) / 2 : 0.5;
-        gradientColors.push({ pos: newPos, color: [255, 255, 255] });
+        gradientColors.push({ pos: (gradientColors.at(-1).pos + 1) / 2, color: [255, 255, 255] });
         updateColorOutput();
     });
 
@@ -92,48 +104,54 @@ function addGradientImageGenerator(node) {
         }
     });
 
-    function updateColorOutput() {
-        if (gradientColorsWidget) {
-            gradientColorsWidget.value = JSON.stringify(gradientColors);
-        }
-        node.setDirtyCanvas(true);
-    }
-
-    function rgbToHex(r, g, b) {
-        return "#" + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
-    }
-
-    function drawGradient(ctx, x, y, width, height) {
-        const gradient = ctx.createLinearGradient(x, y, x + width, y);
+    function drawGradient(ctx, width) {
+        const gradient = ctx.createLinearGradient(0, 0, width, 0);
         gradientColors.forEach(stop => {
             gradient.addColorStop(stop.pos, rgbToHex(...stop.color));
         });
         ctx.fillStyle = gradient;
-        ctx.fillRect(x, y, width, height);
+        ctx.fillRect(0, 0, width, GRADIENT_HEIGHT);
+        ctx.strokeStyle = "#666";
+        ctx.strokeRect(0, 0, width, GRADIENT_HEIGHT);
     }
 
-    function drawColorEditor(ctx, x, y, width, height) {
+    function drawMarkers(ctx, width) {
+        gradientColors.forEach(stop => {
+            const x = stop.pos * width;
+            ctx.fillStyle = rgbToHex(...stop.color);
+            ctx.beginPath();
+            ctx.moveTo(x, GRADIENT_HEIGHT);
+            ctx.lineTo(x - 5, GRADIENT_HEIGHT + MARKER_HEIGHT);
+            ctx.lineTo(x + 5, GRADIENT_HEIGHT + MARKER_HEIGHT);
+            ctx.closePath();
+            ctx.fill();
+            ctx.strokeStyle = stop === selectedStop ? "white" : "#666";
+            ctx.lineWidth = drag?.kind === "marker" && stop === selectedStop ? 3 : 1;
+            ctx.stroke();
+        });
+    }
+
+    function drawColorEditor(ctx, width) {
         ctx.fillStyle = "rgba(30,30,30,0.8)";
-        ctx.fillRect(x, y, width, height);
+        ctx.fillRect(0, COLOR_EDITOR_Y, width, COLOR_EDITOR_HEIGHT);
 
         ctx.fillStyle = rgbToHex(...selectedStop.color);
-        ctx.fillRect(x + 10, y + 10, COLOR_PREVIEW_SIZE, COLOR_PREVIEW_SIZE);
+        ctx.fillRect(10, COLOR_EDITOR_Y + 10, COLOR_PREVIEW_SIZE, COLOR_PREVIEW_SIZE);
 
-        const sliderWidth = width - COLOR_PREVIEW_SIZE - 30;
-        const sliderSpacing = (height - COLOR_PREVIEW_SIZE - 20) / 3;
-        ["Red", "Green", "Blue"].forEach((label, index) => {
-            const sliderY = y + COLOR_PREVIEW_SIZE + 20 + index * sliderSpacing;
+        const barWidth = sliderWidth(width);
+        CHANNELS.forEach(({ label, color }, channel) => {
+            const sliderY = COLOR_EDITOR_Y + SLIDERS_TOP + channel * SLIDER_SPACING;
             ctx.fillStyle = "#5e5e5e";
-            ctx.fillRect(x + COLOR_PREVIEW_SIZE + 20, sliderY, sliderWidth, SLIDER_HEIGHT);
-            ctx.fillStyle = "#" + "FF0000,00FF00,0000FF".split(",")[index];
-            ctx.fillRect(x + COLOR_PREVIEW_SIZE + 20, sliderY, (sliderWidth * selectedStop.color[index]) / 255, SLIDER_HEIGHT);
+            ctx.fillRect(SLIDER_X, sliderY, barWidth, SLIDER_HEIGHT);
+            ctx.fillStyle = color;
+            ctx.fillRect(SLIDER_X, sliderY, (barWidth * selectedStop.color[channel]) / 255, SLIDER_HEIGHT);
             ctx.fillStyle = "white";
-            ctx.fillText(`${label}: ${selectedStop.color[index]}`, x + COLOR_PREVIEW_SIZE + 20, sliderY - 5);
+            ctx.fillText(`${label}: ${selectedStop.color[channel]}`, SLIDER_X, sliderY - 5);
 
-            if (isMoving && movingType === 'slider' && activeSliderIndex === index) {
+            if (drag?.kind === "slider" && drag.channel === channel) {
                 ctx.strokeStyle = "yellow";
                 ctx.lineWidth = 2;
-                ctx.strokeRect(x + COLOR_PREVIEW_SIZE + 19, sliderY - 1, sliderWidth + 2, SLIDER_HEIGHT + 2);
+                ctx.strokeRect(SLIDER_X - 1, sliderY - 1, barWidth + 2, SLIDER_HEIGHT + 2);
             }
         });
     }
@@ -143,108 +161,76 @@ function addGradientImageGenerator(node) {
         type: "fl_gradient_editor",
         serialize: false,
         computeSize: (width) => [width, EDITOR_HEIGHT],
-        draw(ctx, node, widgetWidth, y) {
+        draw(ctx, _node, widgetWidth, y) {
             const width = widgetWidth - PADDING * 2;
             editorArea = { y, width };
 
             ctx.save();
             ctx.translate(PADDING, y);
-
-            drawGradient(ctx, 0, 0, width, GRADIENT_HEIGHT);
-            ctx.strokeStyle = "#666";
-            ctx.strokeRect(0, 0, width, GRADIENT_HEIGHT);
-
-            gradientColors.forEach((stop) => {
-                const x = stop.pos * width;
-                ctx.fillStyle = rgbToHex(...stop.color);
-                ctx.beginPath();
-                ctx.moveTo(x, GRADIENT_HEIGHT);
-                ctx.lineTo(x - 5, GRADIENT_HEIGHT + 10);
-                ctx.lineTo(x + 5, GRADIENT_HEIGHT + 10);
-                ctx.closePath();
-                ctx.fill();
-                ctx.strokeStyle = stop === selectedStop ? "white" : "#666";
-                ctx.lineWidth = (isMoving && movingType === 'marker' && stop === selectedStop) ? 3 : 1;
-                ctx.stroke();
-            });
-
-            drawColorEditor(ctx, 0, GRADIENT_HEIGHT + MARGIN, width, COLOR_EDITOR_HEIGHT);
-
+            drawGradient(ctx, width);
+            drawMarkers(ctx, width);
+            drawColorEditor(ctx, width);
             ctx.restore();
         },
         mouse(event, pos) {
             if (!editorArea) return false;
             const localX = pos[0] - PADDING;
             const localY = pos[1] - editorArea.y;
-            if (event.type === "pointerdown") onMouseDown(localX, localY);
-            else if (event.type === "pointermove") onMouseMove(localX);
-            else if (event.type === "pointerup") onMouseUp();
+            if (event.type === "pointerdown") press(localX, localY);
+            else if (event.type === "pointermove") dragTo(localX);
+            else if (event.type === "pointerup") release();
             return true;
         }
     });
 
-    function onMouseDown(localX, localY) {
+    function setChannel(channel, x) {
+        const value = Math.floor(((x - SLIDER_X) / sliderWidth(editorArea.width)) * 255);
+        selectedStop.color[channel] = clamp(value, 0, 255);
+    }
+
+    function press(localX, localY) {
+        drag = null;
         const { width } = editorArea;
 
-        if (localY >= 0 && localY <= GRADIENT_HEIGHT + 10) {
-            const clickedPos = Math.max(0, Math.min(1, localX / width));
-            const clickedStop = gradientColors.find(stop =>
-                Math.abs(stop.pos - clickedPos) < 0.05
-            );
-
+        if (localY >= 0 && localY <= GRADIENT_HEIGHT + MARKER_HEIGHT) {
+            const clickedPos = clamp(localX / width, 0, 1);
+            const clickedStop = gradientColors.find(stop => Math.abs(stop.pos - clickedPos) < 0.05);
             if (clickedStop) {
                 selectedStop = clickedStop;
-                isMoving = true;
-                movingType = 'marker';
+                drag = { kind: "marker" };
             } else {
-                const newStop = { pos: clickedPos, color: [255, 255, 255] };
-                gradientColors.push(newStop);
-                gradientColors.sort((a, b) => a.pos - b.pos);
-                selectedStop = newStop;
+                selectedStop = { pos: clickedPos, color: [255, 255, 255] };
+                gradientColors.push(selectedStop);
+                gradientColors.sort(byPos);
             }
             updateColorOutput();
-        } else if (localY >= GRADIENT_HEIGHT + MARGIN) {
-            const sliderSpacing = (COLOR_EDITOR_HEIGHT - COLOR_PREVIEW_SIZE - 20) / 3;
-            const sliderY = localY - (GRADIENT_HEIGHT + MARGIN + COLOR_PREVIEW_SIZE + 20);
-            if (sliderY >= 0 && sliderY <= 3 * sliderSpacing && localX >= COLOR_PREVIEW_SIZE + 20 && localX <= width - 10) {
-                isMoving = true;
-                movingType = 'slider';
-                activeSliderIndex = Math.floor(sliderY / sliderSpacing);
-                updateSliderValue(localX);
-            }
+            return;
         }
 
-        node.setDirtyCanvas(true);
-    }
-
-    function onMouseMove(localX) {
-        if (isMoving) {
-            const { width } = editorArea;
-            if (movingType === 'marker') {
-                selectedStop.pos = Math.max(0, Math.min(1, localX / width));
-                gradientColors.sort((a, b) => a.pos - b.pos);
-            } else if (movingType === 'slider') {
-                updateSliderValue(localX);
-            }
+        const sliderY = localY - COLOR_EDITOR_Y - SLIDERS_TOP;
+        if (sliderY >= 0 && sliderY < 3 * SLIDER_SPACING &&
+            localX >= SLIDER_X && localX <= SLIDER_X + sliderWidth(width)) {
+            drag = { kind: "slider", channel: Math.floor(sliderY / SLIDER_SPACING) };
+            setChannel(drag.channel, localX);
             updateColorOutput();
         }
     }
 
-    function onMouseUp() {
-        if (isMoving) {
-            isMoving = false;
-            movingType = null;
-            activeSliderIndex = -1;
-            updateColorOutput();
+    function dragTo(localX) {
+        if (!drag) return;
+        if (drag.kind === "marker") {
+            selectedStop.pos = clamp(localX / editorArea.width, 0, 1);
+            gradientColors.sort(byPos);
+        } else {
+            setChannel(drag.channel, localX);
         }
-    }
-
-    function updateSliderValue(x) {
-        const { width } = editorArea;
-        const sliderWidth = width - COLOR_PREVIEW_SIZE - 30;
-        const sliderValue = Math.max(0, Math.min(255, Math.floor(((x - COLOR_PREVIEW_SIZE - 20) / sliderWidth) * 255)));
-        selectedStop.color[activeSliderIndex] = sliderValue;
         updateColorOutput();
+    }
+
+    function release() {
+        if (!drag) return;
+        drag = null;
+        node.setDirtyCanvas(true);
     }
 
     node.setSize([280, Math.max(400, node.computeSize()[1])]);

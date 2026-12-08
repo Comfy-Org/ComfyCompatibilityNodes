@@ -1,5 +1,6 @@
 /* Derived from filliptm/ComfyUI_Fill-Nodes, Apache License 2.0 (see LICENSE). Modified by Comfy Compatibility to use canvas widgets. */
 import { app } from "../../../../scripts/app.js";
+import { chain } from "./chain.js";
 
 app.registerExtension({
     name: "ComfyCompatibilityNodes.comfyui_fill-nodes.FL_SaveImages",
@@ -11,13 +12,10 @@ app.registerExtension({
 });
 
 function addFolderStructureUI(node) {
-    const DEBUG_CURSOR_OFFSET = 10;
-
     const folderStructureWidget = node.widgets.find(w => w.name === "folder_structure");
+    if (!folderStructureWidget) return;
+    folderStructureWidget.hidden = true;
     const baseDirectoryWidget = node.widgets.find(w => w.name === "base_directory");
-    if (folderStructureWidget) {
-        folderStructureWidget.hidden = true;
-    }
 
     const MIN_WIDTH = 350;
     const FOLDER_HEIGHT = 20;
@@ -33,16 +31,18 @@ function addFolderStructureUI(node) {
             value.every(folder => typeof folder?.name === "string" && isFolderList(folder.children));
     }
 
-    function refreshFolderStructure() {
+    function parseFolderList(value) {
         try {
-            const savedStructure = JSON.parse(folderStructureWidget.value);
-            folderStructure = { name: "root", children: isFolderList(savedStructure) ? savedStructure : [] };
-            selectedFolder = folderStructure;
-        } catch (e) {
-            console.error("Error parsing saved folder structure:", e);
-            folderStructure = { name: "root", children: [] };
-            selectedFolder = folderStructure;
+            const folders = JSON.parse(value);
+            return isFolderList(folders) ? folders : [];
+        } catch {
+            return [];
         }
+    }
+
+    function refreshFolderStructure() {
+        folderStructure = { name: "root", children: parseFolderList(folderStructureWidget.value) };
+        selectedFolder = folderStructure;
         updateNodeSize();
         node.setDirtyCanvas(true);
     }
@@ -62,6 +62,8 @@ function addFolderStructureUI(node) {
     function countTotalFolders(folder) {
         return 1 + folder.children.reduce((sum, child) => sum + countTotalFolders(child), 0);
     }
+
+    const treeHeight = () => countTotalFolders(folderStructure) * FOLDER_HEIGHT + BOTTOM_PADDING;
 
     function getMaxDepth(folder, depth = 0) {
         if (folder.children.length === 0) return depth;
@@ -138,17 +140,17 @@ function addFolderStructureUI(node) {
         name: "folder_tree",
         type: "fl_folder_tree",
         serialize: false,
-        computeSize: (width) => [width, countTotalFolders(folderStructure) * FOLDER_HEIGHT + BOTTOM_PADDING],
-        draw(ctx, node, width, y) {
+        computeSize: (width) => [width, treeHeight()],
+        draw(ctx, _node, width, y) {
             treeY = y;
             ctx.fillStyle = "#2A2A2A";
-            ctx.fillRect(0, y, width, this.computeSize(width)[1]);
+            ctx.fillRect(0, y, width, treeHeight());
 
             drawFolderStructure(ctx, 10, y + 20, folderStructure);
         },
         mouse(event, pos) {
             if (event.type !== "pointerdown" || treeY === null) return false;
-            const localY = pos[1] - treeY - 20 + DEBUG_CURSOR_OFFSET;
+            const localY = pos[1] - treeY - 6;
             const clickedFolder = findClickedFolder(folderStructure, localY, 0);
             if (clickedFolder) {
                 selectedFolder = clickedFolder;
@@ -171,12 +173,7 @@ function addFolderStructureUI(node) {
         return null;
     }
 
-    const onConfigure = node.onConfigure;
-    node.onConfigure = function () {
-        const result = onConfigure?.apply(this, arguments);
-        refreshFolderStructure();
-        return result;
-    };
+    node.onConfigure = chain(node.onConfigure, refreshFolderStructure);
 
     refreshFolderStructure();
 }

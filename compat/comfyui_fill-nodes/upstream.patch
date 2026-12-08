@@ -1,6 +1,6 @@
-From 73c4e40f0237f6946aeaf633478f965e4adfa1e9 Mon Sep 17 00:00:00 2001
+From 482fd820ad6c8a0e37afb52311cfc3ed551c509a Mon Sep 17 00:00:00 2001
 From: Comfy Compatibility <compat@comfy.org>
-Date: Tue, 8 Dec 2026 05:37:45 -0800
+Date: Tue, 8 Dec 2026 06:19:22 -0800
 Subject: [PATCH] Make FL_GradGenerator, FL_SaveImages, FL_ImageAdjuster work
  on Nodes 2.0
 
@@ -11,7 +11,9 @@ to them. Each widget hit-tests against the position and width it was
 last drawn at. Saved widgets_values are unchanged.
 
 FL_ImageAdjuster returns its adjusted image as a standard UI preview
-instead of sending a base64 event that the node painted itself.
+instead of sending a base64 event that the node painted itself. Its
+original inputs are hidden with widget.hidden, which needs ComfyUI
+frontend v1.3.31 (litegraph 0.8.14, November 2024) or later.
 
 Classic layout changes: the gradient editor now sits directly below
 the "-" button, 28 px higher than before, and is a fixed 180 px tall
@@ -22,20 +24,26 @@ Fixes found on the way:
 - On load the saved gradient_colors value was kept, but the editor
   showed the default stops, and the first edit discarded the saved
   stops. The editor now reads the widget on create, on load and on
-  edit, and falls back to the default only for an invalid value.
+  edit. It repairs the value (positions clamped to 0..1, channels to
+  0..255, extra channels dropped, stops sorted) and writes it back,
+  and falls back to the default stops only when the value is not a
+  JSON array with at least 2 usable stops.
 - A click in the editor's margin no longer adds a stop outside 0..1,
   which made the gradient fail to draw.
+- A click on the bottom edge of the slider area no longer writes a
+  fourth colour channel.
+- A press no longer continues a drag whose release was missed.
 - On load the folder tree showed no folders, and "Add Subfolder" then
   discarded the saved ones. The tree now reloads on load, ignores a
   malformed folder_structure, and only ever grows the node, so a
   widened node keeps its size.
 
 ---
- nodes/image/FL_ImageAdjuster.py               |  20 +---
- .../experiments/GradientImageGenerator.js     | 105 +++++++++++++-----
- web/nodes/image/FL_ImageAdjuster.js           |  58 +---------
- web/nodes/image/FL_SaveImages.js              |  54 +++++----
- 4 files changed, 111 insertions(+), 126 deletions(-)
+ nodes/image/FL_ImageAdjuster.py               |  20 +--
+ .../experiments/GradientImageGenerator.js     | 131 +++++++++++++-----
+ web/nodes/image/FL_ImageAdjuster.js           |  58 +-------
+ web/nodes/image/FL_SaveImages.js              |  54 +++++---
+ 4 files changed, 130 insertions(+), 133 deletions(-)
 
 diff --git a/nodes/image/FL_ImageAdjuster.py b/nodes/image/FL_ImageAdjuster.py
 index bc0f7ec..c9f7ffa 100644
@@ -81,10 +89,10 @@ index bc0f7ec..c9f7ffa 100644
 -        return f"data:image/png;base64,{img_str}"
 \ No newline at end of file
 diff --git a/web/nodes/experiments/GradientImageGenerator.js b/web/nodes/experiments/GradientImageGenerator.js
-index cff0369..2244785 100644
+index cff0369..6c19fe2 100644
 --- a/web/nodes/experiments/GradientImageGenerator.js
 +++ b/web/nodes/experiments/GradientImageGenerator.js
-@@ -12,15 +12,15 @@ app.registerExtension({
+@@ -12,26 +12,31 @@ app.registerExtension({
  function addGradientImageGenerator(node) {
      // New constants for UI adjustment
      const UI_OFFSET_X = 0;  // Adjust this to move UI elements horizontally
@@ -100,9 +108,22 @@ index cff0369..2244785 100644
      const SLIDER_HEIGHT = 20 * UI_SCALE;
 +    const COLOR_EDITOR_HEIGHT = (EDITOR_HEIGHT - GRADIENT_HEIGHT - MARGIN * 3) / UI_SCALE;
  
-     let gradientColors = [
-         { pos: 0, color: [255, 0, 0] },
-@@ -32,6 +32,7 @@ function addGradientImageGenerator(node) {
+-    let gradientColors = [
+-        { pos: 0, color: [255, 0, 0] },
+-        { pos: 0.5, color: [0, 255, 0] },
+-        { pos: 1, color: [0, 0, 255] }
+-    ];
++    function defaultGradientColors() {
++        return [
++            { pos: 0, color: [255, 0, 0] },
++            { pos: 0.5, color: [0, 255, 0] },
++            { pos: 1, color: [0, 0, 255] }
++        ];
++    }
++
++    let gradientColors = defaultGradientColors();
+ 
+     let selectedStop = gradientColors[0];
      let isMoving = false;
      let movingType = null; // 'marker' or 'slider'
      let activeSliderIndex = -1;
@@ -110,49 +131,56 @@ index cff0369..2244785 100644
  
      // Find existing widgets
      const widthWidget = node.widgets.find(w => w.name === "width");
-@@ -40,11 +41,51 @@ function addGradientImageGenerator(node) {
+@@ -40,11 +45,57 @@ function addGradientImageGenerator(node) {
      const interpolationWidget = node.widgets.find(w => w.name === "interpolation");
      const gradientColorsWidget = node.widgets.find(w => w.name === "gradient_colors");
  
-+    function isValidStop(stop) {
-+        return Number.isFinite(stop?.pos) && stop.pos >= 0 && stop.pos <= 1 &&
-+            Array.isArray(stop.color) && stop.color.length === 3 &&
-+            stop.color.every(c => Number.isFinite(c) && c >= 0 && c <= 255);
+-    // Initialize gradient_colors widget
++    function clampNumber(value, min, max) {
++        return Math.max(min, Math.min(max, value));
++    }
++
++    function isUsableStop(stop) {
++        return Number.isFinite(stop?.pos) && Array.isArray(stop.color) &&
++            stop.color.length >= 3 && stop.color.slice(0, 3).every(Number.isFinite);
 +    }
 +
 +    function parseGradientColors(value) {
++        let saved;
 +        try {
-+            const stops = JSON.parse(value);
-+            if (Array.isArray(stops) && stops.length >= 2 && stops.every(isValidStop)) return stops;
-+        } catch {}
-+        return null;
++            saved = JSON.parse(value);
++        } catch {
++            return null;
++        }
++        if (!Array.isArray(saved)) return null;
++        const stops = saved.filter(isUsableStop)
++            .map(stop => ({
++                pos: clampNumber(stop.pos, 0, 1),
++                color: stop.color.slice(0, 3).map(c => clampNumber(c, 0, 255))
++            }))
++            .sort((a, b) => a.pos - b.pos);
++        return stops.length >= 2 ? stops : null;
 +    }
 +
-     // Initialize gradient_colors widget
--    if (gradientColorsWidget) {
-+    if (gradientColorsWidget && !parseGradientColors(gradientColorsWidget.value)) {
-         gradientColorsWidget.value = JSON.stringify(gradientColors);
-     }
- 
 +    function loadFromWidget() {
-+        const stops = gradientColorsWidget && parseGradientColors(gradientColorsWidget.value);
-+        if (!stops) return;
-+        gradientColors = stops;
++        if (!gradientColorsWidget) return;
++        gradientColors = parseGradientColors(gradientColorsWidget.value) ?? defaultGradientColors();
 +        selectedStop = gradientColors[0];
-+        node.setDirtyCanvas(true);
++        updateColorOutput();
 +    }
 +
 +    loadFromWidget();
 +
-+    if (gradientColorsWidget) {
+     if (gradientColorsWidget) {
+-        gradientColorsWidget.value = JSON.stringify(gradientColors);
 +        const callback = gradientColorsWidget.callback;
 +        gradientColorsWidget.callback = function () {
 +            const result = callback?.apply(this, arguments);
 +            loadFromWidget();
 +            return result;
 +        };
-+    }
-+
+     }
+ 
 +    const onConfigure = node.onConfigure;
 +    node.onConfigure = function () {
 +        const result = onConfigure?.apply(this, arguments);
@@ -163,7 +191,7 @@ index cff0369..2244785 100644
      // Add custom widgets
      const addColorWidget = node.addWidget("button", "+", null, () => {
          const newPos = gradientColors.length > 0 ?
-@@ -110,10 +151,14 @@ function addGradientImageGenerator(node) {
+@@ -110,10 +161,14 @@ function addGradientImageGenerator(node) {
          });
      }
  
@@ -182,7 +210,7 @@ index cff0369..2244785 100644
  
              // Apply UI_OFFSET_X and UI_SCALE to all drawing operations
              ctx.save();
-@@ -141,21 +186,26 @@ function addGradientImageGenerator(node) {
+@@ -141,21 +196,28 @@ function addGradientImageGenerator(node) {
              });
  
              // Draw color editor
@@ -210,15 +238,17 @@ index cff0369..2244785 100644
 -        const localX = (event.canvasX - this.pos[0] - PADDING * UI_SCALE - UI_OFFSET_X) / UI_SCALE;
 -        const localY = (event.canvasY - this.pos[1] - gradientY) / UI_SCALE;
 +    function onMouseDown(localX, localY) {
++        isMoving = false;
++        movingType = null;
 +        const { width } = editorArea;
  
          if (localY >= 0 && localY <= GRADIENT_HEIGHT + 10) {
 -            const clickedPos = localX / width;
-+            const clickedPos = Math.max(0, Math.min(1, localX / width));
++            const clickedPos = clampNumber(localX / width, 0, 1);
              const clickedStop = gradientColors.find(stop =>
                  Math.abs(stop.pos - clickedPos) < 0.05
              );
-@@ -178,8 +228,7 @@ function addGradientImageGenerator(node) {
+@@ -178,10 +240,9 @@ function addGradientImageGenerator(node) {
              }
              updateColorOutput();
          } else if (localY >= GRADIENT_HEIGHT + MARGIN) {
@@ -226,9 +256,12 @@ index cff0369..2244785 100644
 -            const sliderSpacing = (editorHeight - COLOR_PREVIEW_SIZE - 20) / 3;
 +            const sliderSpacing = (COLOR_EDITOR_HEIGHT - COLOR_PREVIEW_SIZE - 20) / 3;
              const sliderY = localY - (GRADIENT_HEIGHT + MARGIN + COLOR_PREVIEW_SIZE + 20);
-             if (sliderY >= 0 && sliderY <= 3 * sliderSpacing && localX >= COLOR_PREVIEW_SIZE + 20 && localX <= width - 10) {
+-            if (sliderY >= 0 && sliderY <= 3 * sliderSpacing && localX >= COLOR_PREVIEW_SIZE + 20 && localX <= width - 10) {
++            if (sliderY >= 0 && sliderY < 3 * sliderSpacing && localX >= COLOR_PREVIEW_SIZE + 20 && localX <= width - 10) {
                  const clickedSliderIndex = Math.floor(sliderY / sliderSpacing);
-@@ -196,14 +245,12 @@ function addGradientImageGenerator(node) {
+                 if (isMoving && movingType === 'slider' && activeSliderIndex === clickedSliderIndex) {
+                     isMoving = false;
+@@ -196,14 +257,12 @@ function addGradientImageGenerator(node) {
              }
          }
  
@@ -247,7 +280,7 @@ index cff0369..2244785 100644
              if (movingType === 'marker') {
                  selectedStop.pos = Math.max(0, Math.min(1, localX / width));
                  gradientColors.sort((a, b) => a.pos - b.pos);
-@@ -212,19 +259,19 @@ function addGradientImageGenerator(node) {
+@@ -212,19 +271,19 @@ function addGradientImageGenerator(node) {
              }
              updateColorOutput();
          }
@@ -271,7 +304,7 @@ index cff0369..2244785 100644
          const sliderWidth = width - COLOR_PREVIEW_SIZE - 30;
          const sliderValue = Math.max(0, Math.min(255, Math.floor(((x - COLOR_PREVIEW_SIZE - 20) / sliderWidth) * 255)));
          selectedStop.color[activeSliderIndex] = sliderValue;
-@@ -236,5 +283,5 @@ function addGradientImageGenerator(node) {
+@@ -236,5 +295,5 @@ function addGradientImageGenerator(node) {
          this.setDirtyCanvas(true);
      };
  
