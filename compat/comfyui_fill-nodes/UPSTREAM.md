@@ -26,18 +26,20 @@ FL_ImageAdjuster needs no compat node: its fix is in Python, and core renders th
 FL_BulletHellGame and FL_TetrisGame have the same draw-hook problem. They are recorded as SKIP (games with no-op Python nodes), so the patch leaves them out.
 
 ## Evidence
-Frontend main d1983d5710 production build, Playwright project `nodes2-acceptance-packs`. "Preview" is the local `compat.fillNodes.spec.ts` check that runs LoadImage into FL_ImageAdjuster and looks for the red preview.
+Frontend main d1983d5710 production build, Playwright project `nodes2-acceptance-packs`.
+
+- `compat.fillNodes.spec.ts` (local) measures the editor and the folder tree at the widget's position. It runs on the compat types, or on the original types with `FILL_ORIGINAL_TYPES=1`. It checks: the gradient draws; click adds a stop, drag moves it and release drops it; a saved gradient survives a reload with `widgets_values` unchanged; a folder row is picked and removed and the tree resizes.
+- `packs.fillNodes.spec.ts` (updated) samples and clicks the gradient at the editor widget when the node has one, and at the pack's painted position otherwise. Its Image Adjuster check runs LoadImage into FL_ImageAdjuster and looks for the red preview.
 
 | Setup | Spec | Classic | Nodes 2.0 |
 |---|---|---|---|
-| Pinned original + compat pack | `compat.fillNodes.spec.ts`, compat nodes | 4/4 pass | 4/4 pass |
-| Patched HEAD, no compat pack | `packs.fillNodes.spec.ts` | 5/7 pass | 3/7 pass |
-| Patched HEAD, no compat pack | Preview | pass | pass |
+| Pinned original + compat pack | `compat.fillNodes.spec.ts`, compat types | 4/4 pass | 4/4 pass |
+| Patched HEAD, no compat pack | `compat.fillNodes.spec.ts`, original types | 4/4 pass | 4/4 pass |
+| Unpatched HEAD, no compat pack | `compat.fillNodes.spec.ts`, original types | 1/4 pass | 0/4 pass |
+| Patched HEAD, no compat pack | `packs.fillNodes.spec.ts` | 7/7 pass | 5/7 pass |
 | Unpatched HEAD, no compat pack | `packs.fillNodes.spec.ts` | 7/7 pass | 0/7 pass |
-| Unpatched HEAD, no compat pack | Preview | pass | fail |
 
-Patched HEAD failures, none of them a regression:
-- Bullet Hell and Tetris on Nodes 2.0: SKIP, not patched.
-- "Image Adjuster draws the adjusted image it receives" on both renderers: it dispatches the removed `fl_image_adjuster` event. The Preview check replaces it.
-- "Gradient Image Generator draws its gradient preview" on classic samples the bar at the old node-local y of 222. The bar now starts at 194, so the sample catches 12 of its 40 rows. The compat spec samples at the widget's position and passes.
-- "adds a stop on click" on Nodes 2.0 clicks at classic node-local x. The legacy-widget row is inset 3 px, so the stop lands at 0.24 instead of 0.25. The compat spec clicks relative to the widget canvas and passes.
+Notes:
+- The two patched-HEAD failures on Nodes 2.0 are Bullet Hell and Tetris, which are SKIPs and are not patched.
+- Unpatched HEAD on classic fails three widget checks for real reasons: the original drops the saved gradient on load, its drag does not move the stop, and it has no folder-tree widget to measure.
+- Before the pack spec was updated, patched HEAD gave 5/7 on classic and 3/7 on Nodes 2.0. The gradient preview check sampled the old y of 222, and the bar now starts at 194. The Nodes 2.0 click used classic x, and the widget row is inset 3 px, so the stop landed at 0.24. The Image Adjuster check dispatched the removed `fl_image_adjuster` event.
