@@ -1,0 +1,24 @@
+From f9c030af19b8bb354fab8aecd4bdc1b404408961 Mon Sep 17 00:00:00 2001
+From: Comfy Compatibility <compat@comfy.org>
+Date: Tue, 8 Dec 2026 02:58:09 -0800
+Subject: [PATCH] Stop slot and widget double-clicks opening the restrictions editor on Nodes 2.0
+
+---
+ js/ue_nodes2.js | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/js/ue_nodes2.js b/js/ue_nodes2.js
+index 709276f..d060485 100644
+--- a/js/ue_nodes2.js
++++ b/js/ue_nodes2.js
+@@ -42,6 +42,7 @@ export function addMouseEvents(node) {
+             .filter((c)=>(!c.classList.contains('lg-node-widgets')))
+             .forEach((elem)=>{
+                 elem.addEventListener("click", (e) => {
++                    if (e.target?.closest?.('.lg-slot, .lg-node-widget')) return
+                     if (e.detail==2 && node_can_broadcast(node)) edit_restrictions(node)
+                 })
+             }
+-- 
+2.50.1 (Apple Git-155)
+
