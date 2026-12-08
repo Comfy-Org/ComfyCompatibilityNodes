@@ -31,6 +31,8 @@ def commit(checkout, subject):
 
 @pytest.fixture
 def global_config(tmp_path, monkeypatch):
+    for name in git(tmp_path, "rev-parse", "--local-env-vars").split():
+        monkeypatch.delenv(name, raising=False)
     path = tmp_path / "developer-gitconfig"
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(path))
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
@@ -147,7 +149,9 @@ def test_files_the_developer_ignores_globally_are_not_refused(clone, tmp_path, g
     (clone / "node.js").write_text("fixed\n")
     patch = tmp_path / "upstream.patch"
     write_patch(clone, head(clone), "subject", patch)
-    assert ".DS_Store" not in patch.read_text()
+    text = patch.read_text()
+    assert "+fixed\n" in text
+    assert ".DS_Store" not in text
 
 
 def test_untracked_files_are_refused_with_the_clone_untouched(clone, tmp_path):
@@ -208,3 +212,14 @@ def test_a_clone_without_a_fix_is_refused(clone, tmp_path):
     with pytest.raises(ValueError, match="has no fix"):
         write_patch(clone, head(clone), "subject", tmp_path / "upstream.patch")
     assert not (tmp_path / "upstream.patch").exists()
+
+
+def test_a_linked_worktree_of_the_clone_is_patched(clone, tmp_path):
+    base = head(clone)
+    worktree = tmp_path / "worktree"
+    git(clone, "worktree", "add", "--quiet", "--detach", str(worktree))
+    (worktree / "node.js").write_text("fixed\n")
+    patch = tmp_path / "upstream.patch"
+    write_patch(worktree, base, "subject", patch)
+    assert "+fixed\n" in patch.read_text()
+    assert git(worktree, "status", "--porcelain") == ""

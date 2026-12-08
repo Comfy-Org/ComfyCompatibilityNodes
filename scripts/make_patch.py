@@ -2,7 +2,8 @@
 
 Usage: python scripts/make_patch.py <cnr_id> <clone> "<commit subject>"
 
-The clone must be at Upstream.base_commit, with any new file marked by `git add -N`; untracked files are refused.
+The clone must be a fresh clone at Upstream.base_commit, with any new file marked by `git add -N`;
+untracked files are refused.
 Afterwards it is back at that commit with a clean work tree; the fix lives in upstream.patch. Nothing is pushed.
 """
 import importlib

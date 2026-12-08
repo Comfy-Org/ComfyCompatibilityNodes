@@ -56,9 +56,10 @@ def test_upstream_refuses_any_other_state():
         Upstream(repo="r", base_commit="0" * 40, state="PR open")
 
 
-def test_upstream_refuses_an_abbreviated_base_commit():
+@pytest.mark.parametrize("base_commit", ["5ae6867a5b", "0" * 41, "A" * 40])
+def test_upstream_refuses_anything_but_a_full_lowercase_hash(base_commit):
     with pytest.raises(ValueError, match="full 40-character"):
-        Upstream(repo="r", base_commit="5ae6867a5b")
+        Upstream(repo="r", base_commit=base_commit)
 
 
 def test_a_compat_node_must_say_what_is_broken():

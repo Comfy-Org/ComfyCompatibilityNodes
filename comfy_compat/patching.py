@@ -1,9 +1,4 @@
-"""Export a fix made in a local clone of an original pack as the folder's upstream.patch.
-
-The commit is built with plumbing, so no commit hook runs and HEAD never moves. The identity comes from PATCH_AUTHOR and
-every format-patch setting that changes who wrote the patch, what it says or whether it applies is pinned by a flag,
-so the developer's git config only decides what counts as a change, exactly as it did when they made the fix.
-"""
+"""Export a fix made in a local clone of an original pack as the folder's upstream.patch."""
 from __future__ import annotations
 
 import os
@@ -38,7 +33,7 @@ def _git_for(checkout: Path) -> Git:
         index_env = {} if index is None else {"GIT_INDEX_FILE": str(index)}
         result = subprocess.run(["git", "-C", str(checkout), *args], capture_output=True, env=env | index_env)
         if result.returncode:
-            reason = (result.stderr or result.stdout).decode(errors="replace").strip()
+            reason = result.stderr.decode(errors="replace").strip()
             raise RuntimeError(f"git {' '.join(args)} failed: {reason}")
         return result.stdout
 
@@ -62,11 +57,7 @@ def _commit_the_fix(git: Git, checkout: Path, base_commit: str, subject: str) ->
 
 
 def write_patch(checkout: Path, base_commit: str, subject: str, destination: Path) -> None:
-    """Write the clone's fix as a PATCH_AUTHOR format-patch, then reset the clone to base_commit.
-
-    The fix is every change to a tracked file; mark a new file with `git add -N` to include it. Untracked files
-    are refused rather than guessed at. Until the patch is written, the clone is left exactly as it was.
-    """
+    """Write every tracked change in the clone as a PATCH_AUTHOR patch, then reset the clone to base_commit."""
     git = _git_for(checkout)
     if _line(git, "rev-parse", "--show-prefix"):
         raise ValueError(f"{checkout} must be the top folder of the clone")

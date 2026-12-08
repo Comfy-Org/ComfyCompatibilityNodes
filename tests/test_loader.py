@@ -1,6 +1,7 @@
 import pytest
 
 from ComfyCompatibilityNodes.comfy_compat.loader import compat_folders, load_pack, load_registration
+from ComfyCompatibilityNodes.comfy_compat.patch_index import load_packs
 
 from support import forget_package, pack_source, write_package
 
@@ -65,3 +66,9 @@ def test_only_folders_with_an_init_are_compat_folders(tmp_path, scratch_package)
     make_dirs(compat, "__pycache__", "notes")
     (compat / "README.md").write_text("")
     assert [folder.name for folder in compat_folders(compat)] == [KEPT]
+
+
+def test_the_patch_index_raises_on_a_broken_folder(scratch_package):
+    compat = scratch_package({"broken-pack": "raise RuntimeError('boom')\n", KEPT: pack_source(KEPT, "Kept")})
+    with pytest.raises(RuntimeError, match="boom"):
+        load_packs("ScratchCompatPack", compat)

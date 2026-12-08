@@ -106,8 +106,11 @@ def test_every_attribute_comfyui_reads_is_the_originals_on_the_class_and_the_ins
 def test_the_original_is_resolved_when_read_not_when_built():
     mappings = {}
     compat = delegate(mappings)
+    assert not hasattr(compat, "RETURN_TYPES")
     mappings["Original"] = Original
     assert compat.RETURN_TYPES == ("INT",)
+    mappings["Original"] = SuffixPacksOriginal
+    assert not hasattr(compat, "RETURN_TYPES")
 
 
 class OtherPacksOriginal(Original):

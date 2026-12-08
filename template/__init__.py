@@ -1,4 +1,4 @@
-# Copy this folder to compat/<pack id>/: the original pack's custom_nodes folder name, lowercase.
+# Copy this folder into compat/, named for the original pack's custom_nodes folder, lowercase.
 from ...comfy_compat.declarations import CompatNode, CompatPack, Upstream
 
 PACK = CompatPack(
@@ -19,5 +19,5 @@ PACK = CompatPack(
             issue="<What the user sees on Nodes 2.0, and why>",
         ),
     ],
-    # A folder with only an upstream patch: drop nodes and set issue="<what the patch fixes>".
+    # A folder with only an upstream patch: drop nodes and set issue to what the patch fixes.
 )
