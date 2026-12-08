@@ -10,10 +10,12 @@ const NODE_TYPE_FROM_HOOK_ARGS = new Map([
 
 /**
  * Named `Comfy.Compat.<pack>.<name>`; its hooks run only for nodes of a type in `types`.
- * Throws on any other hook, or unless `types` is a non-empty list of ` (Compat)` names.
+ * Throws on any other hook, a missing pack or name, or unless `types` lists ` (Compat)` names.
  */
 export function scopedExtension({ pack, name, types, ...hooks }) {
   const extensionName = `Comfy.Compat.${pack}.${name}`
+  if (typeof pack !== 'string' || !pack || typeof name !== 'string' || !name)
+    throw new Error(`${extensionName}: pack and name must be non-empty strings`)
   if (!Array.isArray(types) || !types.length || types.some((type) => typeof type !== 'string'))
     throw new Error(`${extensionName}: types must list this folder's stand-ins`)
   const own = new Set(types)
