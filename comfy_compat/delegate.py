@@ -69,7 +69,7 @@ def make_delegate_class(pack_id: str, node: CompatNode, mappings: NodeMappings) 
         cls = mappings().get(node.original_type)
         if cls is None:
             raise AttributeError(f"{node.original_type} is not registered; is its pack installed and loading?")
-        if getattr(cls, "RELATIVE_PYTHON_MODULE", "").lower() != module:
+        if (getattr(cls, "RELATIVE_PYTHON_MODULE", None) or "").lower() != module:
             raise AttributeError(f"{node.original_type} is registered by another pack, not {module}")
         if hasattr(cls, "GET_NODE_INFO_V1"):
             raise AttributeError(f"{node.original_type} is a V3 node; compat nodes support V1 originals only")

@@ -100,6 +100,10 @@ class OtherPacksOriginal(Original):
     RELATIVE_PYTHON_MODULE = "custom_nodes.another-pack"
 
 
+class UnstampedOriginal(Original):
+    RELATIVE_PYTHON_MODULE = None
+
+
 class SuffixPacksOriginal(Original):
     RELATIVE_PYTHON_MODULE = "custom_nodes.my-example-pack"
 
@@ -114,6 +118,7 @@ class V3Original(Original):
     pytest.param({}, "not registered", id="missing"),
     pytest.param({"Original": OtherPacksOriginal}, "registered by another pack", id="another-pack"),
     pytest.param({"Original": SuffixPacksOriginal}, "registered by another pack", id="name-ending-in-the-pack"),
+    pytest.param({"Original": UnstampedOriginal}, "registered by another pack", id="no-module"),
     pytest.param({"Original": V3Original}, "V3 node", id="v3"),
 ])
 def test_an_original_not_from_its_own_v1_pack_leaves_every_attribute_absent(mappings, reason):

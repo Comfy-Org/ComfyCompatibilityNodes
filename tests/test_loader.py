@@ -1,6 +1,6 @@
 import pytest
 
-from ComfyCompatibilityNodes.comfy_compat.loader import installed_pack_ids, load_pack, load_registration
+from ComfyCompatibilityNodes.comfy_compat.loader import compat_folders, installed_pack_ids, load_pack, load_registration
 
 from support import forget_package, pack_source, write_package
 
@@ -31,7 +31,7 @@ def test_only_packs_whose_original_is_installed_are_registered(tmp_path, scratch
     compat = scratch_package({KEPT: pack_source(KEPT, "Kept"),
                               "absent-pack": pack_source("absent-pack", "Dropped")})
     custom_nodes = make_dirs(tmp_path / "custom_nodes", "Good-Pack")
-    registration = load_registration("ScratchCompatPack", compat, [custom_nodes], lambda: {})
+    registration = load_registration("ScratchCompatPack", compat, [custom_nodes])
     assert [pack.cnr_id for pack in registration.packs] == [KEPT]
     assert list(registration.node_class_mappings) == ["Kept (Compat)"]
 
@@ -40,9 +40,9 @@ def test_a_broken_folder_is_logged_and_skipped(tmp_path, scratch_package, caplog
     compat = scratch_package({"broken-pack": "raise RuntimeError('boom')\n",
                               KEPT: pack_source(KEPT, "Kept")})
     custom_nodes = make_dirs(tmp_path / "custom_nodes", "broken-pack", "good-pack")
-    registration = load_registration("ScratchCompatPack", compat, [custom_nodes], lambda: {})
+    registration = load_registration("ScratchCompatPack", compat, [custom_nodes])
     assert [pack.cnr_id for pack in registration.packs] == [KEPT]
-    assert "Skipping compat/broken-pack" in caplog.text
+    assert "Skipping compat/broken-pack" in caplog.text and "RuntimeError: boom" in caplog.text
 
 
 @pytest.mark.parametrize("folder, source", [
@@ -55,3 +55,10 @@ def test_a_folder_must_declare_its_own_pack(scratch_package, folder, source):
     with pytest.raises(ValueError, match="must be named for"):
         load_pack("ScratchCompatPack", compat / folder)
 
+
+
+def test_only_folders_with_an_init_are_compat_folders(tmp_path, scratch_package):
+    compat = scratch_package({KEPT: pack_source(KEPT, "Kept")})
+    make_dirs(compat, "__pycache__", "notes")
+    (compat / "README.md").write_text("")
+    assert [folder.name for folder in compat_folders(compat)] == [KEPT]

@@ -48,9 +48,19 @@ def test_a_patch_only_pack_keeps_its_issue():
 
 @pytest.mark.parametrize("state", [None, "prepared", "fixed upstream"])
 def test_upstream_accepts_no_state_or_a_patch_state(state):
-    assert Upstream(repo="r", base_commit="c", state=state).state == state
+    assert Upstream(repo="r", base_commit="0" * 40, state=state).state == state
 
 
 def test_upstream_refuses_any_other_state():
     with pytest.raises(ValueError, match="one of"):
-        Upstream(repo="r", base_commit="c", state="PR open")
+        Upstream(repo="r", base_commit="0" * 40, state="PR open")
+
+
+def test_upstream_refuses_an_abbreviated_base_commit():
+    with pytest.raises(ValueError, match="full 40-character"):
+        Upstream(repo="r", base_commit="5ae6867a5b")
+
+
+def test_a_compat_node_must_say_what_is_broken():
+    with pytest.raises(ValueError, match="issue must say"):
+        CompatNode(original_type="Original", compat_type="Original (Compat)", issue="")

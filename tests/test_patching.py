@@ -11,10 +11,13 @@ def git(checkout, *args):
 
 
 @pytest.fixture
-def clone(tmp_path):
+def clone(tmp_path, monkeypatch):
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(tmp_path / "no-global-gitconfig"))
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
     checkout = tmp_path / "original"
     checkout.mkdir()
     git(checkout, "init", "--quiet")
+    git(checkout, "config", "user.useConfigOnly", "true")
     (checkout / "node.js").write_text("node.onDrawForeground = draw\n")
     git(checkout, "add", "-A")
     git(checkout, "-c", "user.name=Upstream", "-c", "user.email=upstream@example.invalid",
@@ -29,7 +32,12 @@ def head(checkout):
 def test_the_fix_is_written_as_the_compat_author_and_the_clone_is_left_clean(clone, tmp_path, monkeypatch):
     monkeypatch.setenv("GIT_AUTHOR_NAME", "Developer")
     monkeypatch.setenv("GIT_AUTHOR_EMAIL", "developer@example.invalid")
-    git(clone, "config", "format.from", "Developer <developer@example.invalid>")
+    for key, value in [("format.from", "Developer <developer@example.invalid>"), ("format.signOff", "true"),
+                       ("format.thread", "shallow"), ("format.cc", "developer@example.invalid"),
+                       ("format.to", "developer@example.invalid"),
+                       ("format.headers", "X-Developer: developer@example.invalid"),
+                       ("commit.gpgsign", "true"), ("gpg.program", "false")]:
+        git(clone, "config", key, value)
     base = head(clone)
     (clone / "node.js").write_text("node.addDOMWidget('slider', 'div', slider)\n")
     (clone / "slider.js").write_text("export const slider = 1\n")
@@ -37,7 +45,8 @@ def test_the_fix_is_written_as_the_compat_author_and_the_clone_is_left_clean(clo
     write_patch(clone, base, "Draw the slider as a DOM widget", patch)
     text = patch.read_text()
     assert text.splitlines()[1] == f"From: {PATCH_AUTHOR}"
-    assert "Developer" not in text
+    assert "eveloper" not in text
+    assert text.endswith("+export const slider = 1\n")
     assert "Subject: [PATCH] Draw the slider as a DOM widget" in text
     assert "+node.addDOMWidget('slider', 'div', slider)" in text and "slider.js" in text
     assert head(clone) == base
@@ -87,3 +96,9 @@ def test_a_fix_that_cannot_be_committed_is_left_unstaged_in_the_clone(clone, tmp
     assert head(clone) == base
     assert (clone / "node.js").read_text() == "fixed\n"
     assert git(clone, "diff", "--cached") == ""
+
+
+def test_a_clone_without_a_fix_is_refused_with_gits_reason(clone, tmp_path):
+    with pytest.raises(RuntimeError, match="nothing to commit"):
+        write_patch(clone, head(clone), "subject", tmp_path / "upstream.patch")
+    assert not (tmp_path / "upstream.patch").exists()

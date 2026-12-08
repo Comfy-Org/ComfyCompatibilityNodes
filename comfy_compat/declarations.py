@@ -1,6 +1,7 @@
 """What a compat/<pack id>/ folder declares in PACK."""
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 PATCH_AUTHOR = "Comfy Compatibility <compat@comfy.org>"
@@ -18,6 +19,8 @@ class CompatNode:
     display_name: str | None = None
 
     def __post_init__(self):
+        if not self.issue:
+            raise ValueError(f"{self.original_type}: issue must say what is broken")
         if self.compat_type == self.original_type:
             raise ValueError(f"compat_type must differ from {self.original_type!r}")
 
@@ -31,6 +34,8 @@ class Upstream:
     state: str | None = None
 
     def __post_init__(self):
+        if not re.fullmatch(r"[0-9a-f]{40}", self.base_commit):
+            raise ValueError(f"base_commit must be a full 40-character commit hash, not {self.base_commit!r}")
         if self.state is not None and self.state not in PATCH_STATES:
             raise ValueError(f"Upstream state must be one of {PATCH_STATES}, not {self.state!r}")
 

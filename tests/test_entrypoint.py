@@ -9,7 +9,7 @@ from ComfyCompatibilityNodes.comfy_compat.patch_index import load_packs
 from _package import PACKAGE, ROOT
 from support import Original, forget_package
 
-ENTRY = "CompatEntryUnderTest"
+ENTRY = "/opt/ComfyUI_x_v2/custom_nodes/ComfyCompatibilityNodes"
 
 
 class MxSlider(Original):

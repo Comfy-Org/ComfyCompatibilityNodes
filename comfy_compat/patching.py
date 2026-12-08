@@ -6,11 +6,14 @@ from pathlib import Path
 
 from .declarations import PATCH_AUTHOR
 
+FORMAT_ONLY_THE_FIX = ("--no-from", "--no-signature", "--no-signoff", "--no-thread", "--no-add-header")
+
 
 def _git(checkout: Path, *args: str) -> bytes:
     result = subprocess.run(["git", "-C", str(checkout), *args], capture_output=True)
     if result.returncode:
-        raise RuntimeError(f"git {' '.join(args)} failed: {result.stderr.decode(errors='replace').strip()}")
+        reason = (result.stderr or result.stdout).decode(errors="replace").strip()
+        raise RuntimeError(f"git {' '.join(args)} failed: {reason}")
     return result.stdout
 
 
@@ -23,7 +26,7 @@ def write_patch(checkout: Path, base_commit: str, subject: str, destination: Pat
         _git(checkout, "add", "-A")
         identity = ("-c", f"user.name={name}", "-c", f"user.email={email}", "-c", "commit.gpgsign=false")
         _git(checkout, *identity, "commit", "--quiet", f"--author={PATCH_AUTHOR}", "-m", subject)
-        destination.write_bytes(_git(checkout, "format-patch", "--stdout", "--no-from", "--no-signature", base_commit))
+        destination.write_bytes(_git(checkout, "format-patch", "--stdout", *FORMAT_ONLY_THE_FIX, base_commit))
     except BaseException:
         _git(checkout, "reset", "--quiet", "--mixed", base_commit)
         raise
