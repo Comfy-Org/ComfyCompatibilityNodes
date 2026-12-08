@@ -41,6 +41,19 @@ def test_the_fix_is_written_as_the_compat_author_and_the_clone_is_left_clean(clo
     assert (clone / "node.js").read_text() == "node.onDrawForeground = draw\n"
 
 
+def test_a_fix_to_a_crlf_file_keeps_its_carriage_returns_and_applies(clone, tmp_path):
+    (clone / "node.py").write_bytes(b"x = 1\r\n")
+    git(clone, "add", "-A")
+    git(clone, "-c", "user.name=Upstream", "-c", "user.email=upstream@example.invalid",
+        "commit", "--quiet", "-m", "crlf")
+    base = head(clone)
+    (clone / "node.py").write_bytes(b"x = 2\r\n")
+    patch = tmp_path / "upstream.patch"
+    write_patch(clone, base, "Fix x", patch)
+    git(clone, "apply", str(patch))
+    assert (clone / "node.py").read_bytes() == b"x = 2\r\n"
+
+
 def test_a_clone_not_at_the_base_commit_is_refused_untouched(clone, tmp_path):
     (clone / "node.js").write_text("fixed\n")
     with pytest.raises(ValueError, match="must be checked out at"):

@@ -73,7 +73,7 @@ PACK = CompatPack(
 
 ## Adding a replacement
 1. Copy `template/` to `compat/<pack id>/` and fill in `PACK`.
-2. Write the fix in a clone of the original at `base_commit`, then run `python scripts/make_patch.py <pack id> <clone> "<commit subject>"`. That commits the fix as `Comfy Compatibility <compat@comfy.org>`, writes `upstream.patch`, and puts the clone back at `base_commit` with a clean work tree. Nothing is pushed. Set `Upstream.state="prepared"`.
+2. Write the fix in a clone of the original at `base_commit`, then run `python scripts/make_patch.py <pack id> <clone> "<commit subject>"`. That commits the fix as `Comfy Compatibility <compat@comfy.org>`, writes `upstream.patch`, and puts the clone back at `base_commit` with a clean work tree. Nothing is pushed. Set `Upstream.state="prepared"`. The patch keeps carriage returns, so apply it with `git am --keep-cr` (or `git apply`); plain `git am` fails on CRLF files.
 3. Fill in `UPSTREAM.md`, then run `python scripts/generate.py` to update `PATCHES.md`.
 4. Run `python -m pytest`. The generated files must be up to date, and a folder with a `state` must have its patch.
 
