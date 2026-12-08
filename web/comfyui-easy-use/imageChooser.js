@@ -6,7 +6,11 @@ const COMPAT_TYPE = 'easy imageChooser (Compat)'
 const MESSAGE_ROUTE = '/easyuse/image_chooser_message'
 const MODES_THAT_WAIT = ['Always Pause', 'Keep Last Selection']
 
+const GALLERY_MIN_HEIGHT = 200
+
 const isChooser = (node) => node?.comfyClass === COMPAT_TYPE
+const galleryMinHeight = (node) =>
+  node.imageData?.length ? GALLERY_MIN_HEIGHT : 0
 
 function viewUrl({ filename, subfolder, type }) {
   const query = new URLSearchParams({ filename, subfolder, type })
@@ -29,6 +33,7 @@ function gridColumns(count) {
 function renderGallery(node) {
   const gallery = node.chooserGallery
   const images = node.imageData ?? []
+  gallery.style.minHeight = `${galleryMinHeight(node)}px`
   gallery.style.gridTemplateColumns = `repeat(${gridColumns(images.length)}, minmax(0, 1fr))`
   gallery.replaceChildren(
     ...images.map((image, index) => {
@@ -103,6 +108,12 @@ function showImages(node, urls) {
     type
   }))
   refresh(node)
+  growToFit(node)
+}
+
+function growToFit(node) {
+  const [width, height] = node.computeSize()
+  if (node.size[1] < height) node.setSize([Math.max(node.size[0], width), height])
 }
 
 function setUpChooser(node) {
@@ -124,11 +135,11 @@ function setUpChooser(node) {
 
   node.chooserGallery = document.createElement('div')
   node.chooserGallery.style.cssText =
-    'display:grid;gap:4px;width:100%;height:100%;min-height:200px;grid-auto-rows:minmax(0,1fr)'
+    'display:grid;gap:4px;width:100%;height:100%;grid-auto-rows:minmax(0,1fr)'
   const galleryWidget = node.addDOMWidget('chooser', 'easyuse_chooser', node.chooserGallery, {
     serialize: false,
     hideOnZoom: false,
-    getMinHeight: () => 200
+    getMinHeight: () => galleryMinHeight(node)
   })
   galleryWidget.serialize = false
 
