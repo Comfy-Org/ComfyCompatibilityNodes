@@ -19,7 +19,8 @@ SCRIPTS = ("*.js", "*.mjs")
 def web_problems(web, stand_ins):
     """What breaks the web/ contract; stand_ins maps each pack id to its compat types."""
     problems = [f"{script.name}: only {HELPER} may sit at the top of web/"
-                for pattern in SCRIPTS for script in sorted(web.glob(pattern)) if script.name != HELPER]
+                for script in sorted(script for pattern in SCRIPTS for script in web.glob(pattern))
+                if script.name != HELPER]
     for folder in sorted(path for path in web.iterdir() if path.is_dir()):
         if folder.name not in stand_ins:
             problems.append(f"{folder.name}: no compat/{folder.name}/ folder")
@@ -49,6 +50,7 @@ def test_web_code_reaching_past_its_own_stand_ins_is_reported(tmp_path):
     (tmp_path / "global.js").write_text("", encoding="utf-8")
     (tmp_path / "global.mjs").write_text("", encoding="utf-8")
     (tmp_path / "unknown-pack").mkdir()
+    (tmp_path / "unknown-pack" / "stray.js").write_text("const type = 'A (Compat)'\n", encoding="utf-8")
     own = tmp_path / "pack-a"
     (own / "nested").mkdir(parents=True)
     (own / "good.js").write_text(

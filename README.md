@@ -55,7 +55,7 @@ app.registerExtension(
 - A stand-in is registered only when its original pack is installed, so code for a folder whose original is missing matches nothing and does nothing.
 - Import everything relatively, as above. `compatExtension.js` sits under this pack's install folder, whose name varies, and ComfyUI may be served under a path prefix. A file in a nested folder needs one more `../`.
 - Nothing else global either: no patching of LiteGraph or app prototypes, and no listeners outside the node's own widgets.
-- `tests/test_web.py` checks every `.js` and `.mjs` file in `web/`: its folder must match a `compat/<pack id>/`, every extension it registers must be written as `registerExtension(scopedExtension({ pack: '<its folder>', ...` , every `(Compat)` type it names must be one of that folder's stand-ins, and every import must be relative. A module that only exports helpers for the folder's other files registers nothing and is allowed. These are text checks that catch mistakes, not a sandbox; review still decides.
+- `tests/test_web.py` checks every `.js` and `.mjs` file in `web/`: its folder must match a `compat/<pack id>/`, every extension it registers must be written as `registerExtension(scopedExtension({ pack: '<its folder>', ...`, every `(Compat)` type it names must be one of that folder's stand-ins, and every import must be relative. A module that only exports helpers for the folder's other files registers nothing and is allowed. These are text checks that catch mistakes, not a sandbox; review still decides.
 
 ## The contract for a compat folder
 ```python
