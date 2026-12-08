@@ -74,6 +74,7 @@ test('refuses app-wide hooks and types not named as stand-ins', () => {
   assert.throws(scoped({ setup() {} }), /setup is not a per-node hook/)
   assert.throws(scoped({ constructor() {} }), /not a per-node hook/)
   assert.throws(scoped({ types: ['KSampler'] }), /KSampler is not a compat type/)
+  assert.throws(scoped({ types: ['A (Compat)', 'KSampler'] }), /KSampler is not a compat type/)
   assert.throws(scoped({ types: ['A (Compat) x'] }), /is not a compat type/)
   assert.throws(scoped({ types: ['A(Compat)'] }), /is not a compat type/)
   assert.throws(scoped({ types: [3] }), /Comfy\.Compat\.p\.n: types must list/)
