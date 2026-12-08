@@ -103,7 +103,7 @@ def test_web_code_reaching_past_its_own_stand_ins_is_reported(tmp_path):
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
-def test_a_scoped_extension_acts_only_on_the_types_it_lists():
+def test_the_web_helper_tests_pass_under_node():
     tests = sorted(str(path) for path in (ROOT / "tests" / "web").glob("*.test.mjs"))
     result = subprocess.run(["node", "--no-experimental-detect-module", "--test", *tests],
                             capture_output=True, text=True, cwd=ROOT)
