@@ -1,6 +1,6 @@
-From 482fd820ad6c8a0e37afb52311cfc3ed551c509a Mon Sep 17 00:00:00 2001
+From 3fe809acf44ee2acaf73a876d65c12c554fe5f08 Mon Sep 17 00:00:00 2001
 From: Comfy Compatibility <compat@comfy.org>
-Date: Tue, 8 Dec 2026 06:19:22 -0800
+Date: Tue, 8 Dec 2026 07:24:31 -0800
 Subject: [PATCH] Make FL_GradGenerator, FL_SaveImages, FL_ImageAdjuster work
  on Nodes 2.0
 
@@ -23,27 +23,33 @@ at the last folder row instead of the node's bottom edge.
 Fixes found on the way:
 - On load the saved gradient_colors value was kept, but the editor
   showed the default stops, and the first edit discarded the saved
-  stops. The editor now reads the widget on create, on load and on
-  edit. It repairs the value (positions clamped to 0..1, channels to
-  0..255, extra channels dropped, stops sorted) and writes it back,
-  and falls back to the default stops only when the value is not a
-  JSON array with at least 2 usable stops.
+  stops. The editor now reads the value on create and on load, repairs
+  it (positions clamped to 0..1, channels rounded and clamped to
+  0..255, extra channels dropped, stops sorted) and writes it back. The
+  default stops are used only when the value is not a JSON array with
+  at least 2 usable stops.
+- Typing into gradient_colors updates the editor once the text parses,
+  and never replaces a half-typed value.
 - A click in the editor's margin no longer adds a stop outside 0..1,
   which made the gradient fail to draw.
 - A click on the bottom edge of the slider area no longer writes a
   fourth colour channel.
-- A press no longer continues a drag whose release was missed.
+- A press no longer continues a drag whose release was missed, and a
+  cancelled pointer or a move with no button held ends the drag. Only
+  the primary button presses.
 - On load the folder tree showed no folders, and "Add Subfolder" then
-  discarded the saved ones. The tree now reloads on load, ignores a
-  malformed folder_structure, and only ever grows the node, so a
-  widened node keeps its size.
+  discarded the saved ones. The tree now reloads on load and repairs
+  folder_structure: entries with a string name are kept, a missing
+  children list becomes empty, and anything else is dropped. The
+  repaired value is written back, so the Python node gets a valid
+  structure. The node only ever grows, so a widened node keeps its size.
 
 ---
  nodes/image/FL_ImageAdjuster.py               |  20 +--
- .../experiments/GradientImageGenerator.js     | 131 +++++++++++++-----
- web/nodes/image/FL_ImageAdjuster.js           |  58 +-------
- web/nodes/image/FL_SaveImages.js              |  54 +++++---
- 4 files changed, 130 insertions(+), 133 deletions(-)
+ .../experiments/GradientImageGenerator.js     | 150 +++++++++++++-----
+ web/nodes/image/FL_ImageAdjuster.js           |  58 +------
+ web/nodes/image/FL_SaveImages.js              |  60 ++++---
+ 4 files changed, 153 insertions(+), 135 deletions(-)
 
 diff --git a/nodes/image/FL_ImageAdjuster.py b/nodes/image/FL_ImageAdjuster.py
 index bc0f7ec..c9f7ffa 100644
@@ -89,10 +95,10 @@ index bc0f7ec..c9f7ffa 100644
 -        return f"data:image/png;base64,{img_str}"
 \ No newline at end of file
 diff --git a/web/nodes/experiments/GradientImageGenerator.js b/web/nodes/experiments/GradientImageGenerator.js
-index cff0369..6c19fe2 100644
+index cff0369..6efdecc 100644
 --- a/web/nodes/experiments/GradientImageGenerator.js
 +++ b/web/nodes/experiments/GradientImageGenerator.js
-@@ -12,26 +12,31 @@ app.registerExtension({
+@@ -12,26 +12,32 @@ app.registerExtension({
  function addGradientImageGenerator(node) {
      // New constants for UI adjustment
      const UI_OFFSET_X = 0;  // Adjust this to move UI elements horizontally
@@ -127,15 +133,17 @@ index cff0369..6c19fe2 100644
      let isMoving = false;
      let movingType = null; // 'marker' or 'slider'
      let activeSliderIndex = -1;
-+    let editorArea = null;
++    let editorY = null;
++    let editorWidth = 0;
  
      // Find existing widgets
      const widthWidget = node.widgets.find(w => w.name === "width");
-@@ -40,11 +45,57 @@ function addGradientImageGenerator(node) {
+@@ -40,11 +46,67 @@ function addGradientImageGenerator(node) {
      const interpolationWidget = node.widgets.find(w => w.name === "interpolation");
      const gradientColorsWidget = node.widgets.find(w => w.name === "gradient_colors");
  
 -    // Initialize gradient_colors widget
+-    if (gradientColorsWidget) {
 +    function clampNumber(value, min, max) {
 +        return Math.max(min, Math.min(max, value));
 +    }
@@ -156,31 +164,40 @@ index cff0369..6c19fe2 100644
 +        const stops = saved.filter(isUsableStop)
 +            .map(stop => ({
 +                pos: clampNumber(stop.pos, 0, 1),
-+                color: stop.color.slice(0, 3).map(c => clampNumber(c, 0, 255))
++                color: stop.color.slice(0, 3).map(c => clampNumber(Math.round(c), 0, 255))
 +            }))
 +            .sort((a, b) => a.pos - b.pos);
 +        return stops.length >= 2 ? stops : null;
 +    }
 +
++    function showGradientColors(stops) {
++        gradientColors = stops;
++        selectedStop = gradientColors[0];
++        node.setDirtyCanvas(true);
++    }
++
 +    function loadFromWidget() {
 +        if (!gradientColorsWidget) return;
-+        gradientColors = parseGradientColors(gradientColorsWidget.value) ?? defaultGradientColors();
-+        selectedStop = gradientColors[0];
-+        updateColorOutput();
++        showGradientColors(parseGradientColors(gradientColorsWidget.value) ?? defaultGradientColors());
+         gradientColorsWidget.value = JSON.stringify(gradientColors);
+     }
+ 
++    function showTypedGradientColors() {
++        const stops = parseGradientColors(gradientColorsWidget.value);
++        if (stops) showGradientColors(stops);
 +    }
 +
 +    loadFromWidget();
 +
-     if (gradientColorsWidget) {
--        gradientColorsWidget.value = JSON.stringify(gradientColors);
++    if (gradientColorsWidget) {
 +        const callback = gradientColorsWidget.callback;
 +        gradientColorsWidget.callback = function () {
 +            const result = callback?.apply(this, arguments);
-+            loadFromWidget();
++            showTypedGradientColors();
 +            return result;
 +        };
-     }
- 
++    }
++
 +    const onConfigure = node.onConfigure;
 +    node.onConfigure = function () {
 +        const result = onConfigure?.apply(this, arguments);
@@ -191,7 +208,7 @@ index cff0369..6c19fe2 100644
      // Add custom widgets
      const addColorWidget = node.addWidget("button", "+", null, () => {
          const newPos = gradientColors.length > 0 ?
-@@ -110,10 +161,14 @@ function addGradientImageGenerator(node) {
+@@ -110,10 +172,15 @@ function addGradientImageGenerator(node) {
          });
      }
  
@@ -206,11 +223,12 @@ index cff0369..6c19fe2 100644
 +        computeSize: (width) => [width, EDITOR_HEIGHT],
 +        draw(ctx, node, widgetWidth, y) {
 +            const width = (widgetWidth - PADDING * 2) * UI_SCALE;
-+            editorArea = { y, width };
++            editorY = y;
++            editorWidth = width;
  
              // Apply UI_OFFSET_X and UI_SCALE to all drawing operations
              ctx.save();
-@@ -141,21 +196,28 @@ function addGradientImageGenerator(node) {
+@@ -141,21 +208,35 @@ function addGradientImageGenerator(node) {
              });
  
              // Draw color editor
@@ -221,12 +239,19 @@ index cff0369..6c19fe2 100644
              ctx.restore();
 +        },
 +        mouse(event, pos) {
-+            if (!editorArea) return false;
++            if (editorY === null) return false;
 +            const localX = (pos[0] - PADDING * UI_SCALE - UI_OFFSET_X) / UI_SCALE;
-+            const localY = (pos[1] - editorArea.y) / UI_SCALE;
-+            if (event.type === "pointerdown") onMouseDown(localX, localY);
-+            else if (event.type === "pointermove") onMouseMove(localX);
-+            else if (event.type === "pointerup") onMouseUp();
++            const localY = (pos[1] - editorY) / UI_SCALE;
++            const released = event.type === "pointerup" || event.type === "pointercancel" ||
++                (event.type === "pointermove" && event.buttons === 0);
++            if (released) {
++                onMouseUp();
++            } else if (event.type === "pointerdown") {
++                if (event.button !== 0) return false;
++                onMouseDown(localX, localY);
++            } else if (event.type === "pointermove") {
++                onMouseMove(localX);
++            }
 +            return true;
          }
 -    };
@@ -240,7 +265,7 @@ index cff0369..6c19fe2 100644
 +    function onMouseDown(localX, localY) {
 +        isMoving = false;
 +        movingType = null;
-+        const { width } = editorArea;
++        const width = editorWidth;
  
          if (localY >= 0 && localY <= GRADIENT_HEIGHT + 10) {
 -            const clickedPos = localX / width;
@@ -248,7 +273,7 @@ index cff0369..6c19fe2 100644
              const clickedStop = gradientColors.find(stop =>
                  Math.abs(stop.pos - clickedPos) < 0.05
              );
-@@ -178,10 +240,9 @@ function addGradientImageGenerator(node) {
+@@ -178,10 +259,9 @@ function addGradientImageGenerator(node) {
              }
              updateColorOutput();
          } else if (localY >= GRADIENT_HEIGHT + MARGIN) {
@@ -261,7 +286,7 @@ index cff0369..6c19fe2 100644
                  const clickedSliderIndex = Math.floor(sliderY / sliderSpacing);
                  if (isMoving && movingType === 'slider' && activeSliderIndex === clickedSliderIndex) {
                      isMoving = false;
-@@ -196,14 +257,12 @@ function addGradientImageGenerator(node) {
+@@ -196,14 +276,12 @@ function addGradientImageGenerator(node) {
              }
          }
  
@@ -276,11 +301,11 @@ index cff0369..6c19fe2 100644
          if (isMoving) {
 -            const width = (this.size[0] - PADDING * 2) * UI_SCALE;
 -            const localX = (event.canvasX - this.pos[0] - PADDING * UI_SCALE - UI_OFFSET_X) / UI_SCALE;
-+            const { width } = editorArea;
++            const width = editorWidth;
              if (movingType === 'marker') {
                  selectedStop.pos = Math.max(0, Math.min(1, localX / width));
                  gradientColors.sort((a, b) => a.pos - b.pos);
-@@ -212,19 +271,19 @@ function addGradientImageGenerator(node) {
+@@ -212,19 +290,19 @@ function addGradientImageGenerator(node) {
              }
              updateColorOutput();
          }
@@ -300,16 +325,16 @@ index cff0369..6c19fe2 100644
  
      function updateSliderValue(x) {
 -        const width = (node.size[0] - PADDING * 2) * UI_SCALE;
-+        const { width } = editorArea;
++        const width = editorWidth;
          const sliderWidth = width - COLOR_PREVIEW_SIZE - 30;
          const sliderValue = Math.max(0, Math.min(255, Math.floor(((x - COLOR_PREVIEW_SIZE - 20) / sliderWidth) * 255)));
          selectedStop.color[activeSliderIndex] = sliderValue;
-@@ -236,5 +295,5 @@ function addGradientImageGenerator(node) {
+@@ -236,5 +314,5 @@ function addGradientImageGenerator(node) {
          this.setDirtyCanvas(true);
      };
  
 -    node.setSize([280, 400]); // Adjusted initial size
-+    node.setSize([280, Math.max(400, node.computeSize()[1])]); // Adjusted initial size
++    node.setSize([280, Math.max(400, node.computeSize()[1])]);
  }
 \ No newline at end of file
 diff --git a/web/nodes/image/FL_ImageAdjuster.js b/web/nodes/image/FL_ImageAdjuster.js
@@ -401,10 +426,10 @@ index e622aeb..48eddb9 100644
          node.size[0] = Math.max(MIN_WIDTH, node.size[0]);
          node.size[1] = Math.max(MIN_HEIGHT, node.size[1]);
 diff --git a/web/nodes/image/FL_SaveImages.js b/web/nodes/image/FL_SaveImages.js
-index 9798bca..136fadf 100644
+index 9798bca..ecb972d 100644
 --- a/web/nodes/image/FL_SaveImages.js
 +++ b/web/nodes/image/FL_SaveImages.js
-@@ -19,19 +19,23 @@ function addFolderStructureUI(node) {
+@@ -19,27 +19,32 @@ function addFolderStructureUI(node) {
      }
  
      const MIN_WIDTH = 350;
@@ -417,25 +442,37 @@ index 9798bca..136fadf 100644
      let folderStructure = { name: "root", children: [] };
      let selectedFolder = folderStructure;
 +    let treeY = null;
++    let treeHeight = FOLDER_HEIGHT + BOTTOM_PADDING;
 +
-+    function isFolderList(value) {
-+        return Array.isArray(value) &&
-+            value.every(folder => typeof folder?.name === "string" && isFolderList(folder.children));
++    function repairFolderList(value) {
++        if (!Array.isArray(value)) return [];
++        return value.filter(folder => typeof folder?.name === "string")
++            .map(folder => ({ name: folder.name, children: repairFolderList(folder.children) }));
 +    }
  
      function refreshFolderStructure() {
          try {
              const savedStructure = JSON.parse(folderStructureWidget.value);
 -            folderStructure = { name: "root", children: savedStructure };
-+            folderStructure = { name: "root", children: isFolderList(savedStructure) ? savedStructure : [] };
++            folderStructure = { name: "root", children: repairFolderList(savedStructure) };
              selectedFolder = folderStructure;
          } catch (e) {
              console.error("Error parsing saved folder structure:", e);
-@@ -49,12 +53,9 @@ function addFolderStructureUI(node) {
+             folderStructure = { name: "root", children: [] };
+             selectedFolder = folderStructure;
+         }
+-        updateNodeSize();
+-        node.setDirtyCanvas(true);
++        updateFolderStructure();
+     }
+ 
+     function updateFolderStructure() {
+@@ -49,12 +54,10 @@ function addFolderStructureUI(node) {
      }
  
      function updateNodeSize() {
 -        const totalFolders = countTotalFolders(folderStructure);
++        treeHeight = countTotalFolders(folderStructure) * FOLDER_HEIGHT + BOTTOM_PADDING;
          const maxDepth = getMaxDepth(folderStructure);
 -        const height = Math.max(MIN_HEIGHT, TOP_PADDING + (totalFolders * FOLDER_HEIGHT) + BOTTOM_PADDING);
          const width = Math.max(MIN_WIDTH, 200 + (maxDepth * INDENT_WIDTH));
@@ -445,7 +482,7 @@ index 9798bca..136fadf 100644
      }
  
      function countTotalFolders(folder) {
-@@ -160,29 +161,29 @@ function addFolderStructureUI(node) {
+@@ -160,29 +163,29 @@ function addFolderStructureUI(node) {
          return y;
      }
  
@@ -456,7 +493,7 @@ index 9798bca..136fadf 100644
 +        name: "folder_tree",
 +        type: "fl_folder_tree",
 +        serialize: false,
-+        computeSize: (width) => [width, countTotalFolders(folderStructure) * FOLDER_HEIGHT + BOTTOM_PADDING],
++        computeSize: (width) => [width, treeHeight],
 +        draw(ctx, node, width, y) {
 +            treeY = y;
              ctx.fillStyle = "#2A2A2A";
@@ -465,7 +502,7 @@ index 9798bca..136fadf 100644
 -            drawFolderStructure(ctx, 10, pos + 20, folderStructure);
 -        }
 -    };
-+            ctx.fillRect(0, y, width, this.computeSize(width)[1]);
++            ctx.fillRect(0, y, width, treeHeight);
  
 -    // Handle clicks on the node
 -    node.onMouseDown = function(event) {
@@ -475,7 +512,7 @@ index 9798bca..136fadf 100644
 +            drawFolderStructure(ctx, 10, y + 20, folderStructure);
 +        },
 +        mouse(event, pos) {
-+            if (event.type !== "pointerdown" || treeY === null) return false;
++            if (event.type !== "pointerdown" || event.button !== 0 || treeY === null) return false;
 +            const localY = pos[1] - treeY - 20 + DEBUG_CURSOR_OFFSET;
              const clickedFolder = findClickedFolder(folderStructure, localY, 0);
              if (clickedFolder) {
@@ -491,7 +528,7 @@ index 9798bca..136fadf 100644
  
      function findClickedFolder(folder, y, currentY) {
          if (y >= currentY && y < currentY + FOLDER_HEIGHT) {
-@@ -201,6 +202,13 @@ function addFolderStructureUI(node) {
+@@ -201,6 +204,13 @@ function addFolderStructureUI(node) {
          this.setDirtyCanvas(true);
      };
  

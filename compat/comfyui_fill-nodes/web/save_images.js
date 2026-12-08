@@ -21,20 +21,23 @@ function addFolderStructureUI(node) {
     const FOLDER_HEIGHT = 20;
     const BOTTOM_PADDING = 20;
     const INDENT_WIDTH = 20;
+    const FIRST_ROW_BASELINE = 20;
+    const ROW_ASCENT = 14;
 
     let folderStructure = { name: "root", children: [] };
     let selectedFolder = folderStructure;
     let treeY = null;
+    let treeHeight = FOLDER_HEIGHT + BOTTOM_PADDING;
 
-    function isFolderList(value) {
-        return Array.isArray(value) &&
-            value.every(folder => typeof folder?.name === "string" && isFolderList(folder.children));
+    function repairFolderList(value) {
+        if (!Array.isArray(value)) return [];
+        return value.filter(folder => typeof folder?.name === "string")
+            .map(folder => ({ name: folder.name, children: repairFolderList(folder.children) }));
     }
 
     function parseFolderList(value) {
         try {
-            const folders = JSON.parse(value);
-            return isFolderList(folders) ? folders : [];
+            return repairFolderList(JSON.parse(value));
         } catch {
             return [];
         }
@@ -43,8 +46,7 @@ function addFolderStructureUI(node) {
     function refreshFolderStructure() {
         folderStructure = { name: "root", children: parseFolderList(folderStructureWidget.value) };
         selectedFolder = folderStructure;
-        updateNodeSize();
-        node.setDirtyCanvas(true);
+        updateFolderStructure();
     }
 
     function updateFolderStructure() {
@@ -54,6 +56,7 @@ function addFolderStructureUI(node) {
     }
 
     function updateNodeSize() {
+        treeHeight = countTotalFolders(folderStructure) * FOLDER_HEIGHT + BOTTOM_PADDING;
         const maxDepth = getMaxDepth(folderStructure);
         const width = Math.max(MIN_WIDTH, 200 + (maxDepth * INDENT_WIDTH));
         node.setSize([Math.max(node.size[0], width), Math.max(node.size[1], node.computeSize()[1])]);
@@ -62,8 +65,6 @@ function addFolderStructureUI(node) {
     function countTotalFolders(folder) {
         return 1 + folder.children.reduce((sum, child) => sum + countTotalFolders(child), 0);
     }
-
-    const treeHeight = () => countTotalFolders(folderStructure) * FOLDER_HEIGHT + BOTTOM_PADDING;
 
     function getMaxDepth(folder, depth = 0) {
         if (folder.children.length === 0) return depth;
@@ -107,7 +108,7 @@ function addFolderStructureUI(node) {
         ctx.fillStyle = "#ffffff";
 
         if (level === 0) {
-            ctx.fillText(`${folderIcon} ${baseDirectoryWidget.value || "(default)"}`, x, y);
+            ctx.fillText(`${folderIcon} ${baseDirectoryWidget?.value || "(default)"}`, x, y);
             y += FOLDER_HEIGHT;
         }
 
@@ -123,7 +124,7 @@ function addFolderStructureUI(node) {
 
             if (folder === selectedFolder) {
                 ctx.fillStyle = "#4a90e2";
-                ctx.fillRect(xPos - 2, y - 14, ctx.measureText(folder.name).width + 24, 18);
+                ctx.fillRect(xPos - 2, y - ROW_ASCENT, ctx.measureText(folder.name).width + 24, 18);
                 ctx.fillStyle = "#ffffff";
             }
 
@@ -140,17 +141,17 @@ function addFolderStructureUI(node) {
         name: "folder_tree",
         type: "fl_folder_tree",
         serialize: false,
-        computeSize: (width) => [width, treeHeight()],
+        computeSize: (width) => [width, treeHeight],
         draw(ctx, _node, width, y) {
             treeY = y;
             ctx.fillStyle = "#2A2A2A";
-            ctx.fillRect(0, y, width, treeHeight());
+            ctx.fillRect(0, y, width, treeHeight);
 
-            drawFolderStructure(ctx, 10, y + 20, folderStructure);
+            drawFolderStructure(ctx, 10, y + FIRST_ROW_BASELINE, folderStructure);
         },
         mouse(event, pos) {
-            if (event.type !== "pointerdown" || treeY === null) return false;
-            const localY = pos[1] - treeY - 6;
+            if (event.type !== "pointerdown" || event.button !== 0 || treeY === null) return false;
+            const localY = pos[1] - treeY - (FIRST_ROW_BASELINE - ROW_ASCENT);
             const clickedFolder = findClickedFolder(folderStructure, localY, 0);
             if (clickedFolder) {
                 selectedFolder = clickedFolder;

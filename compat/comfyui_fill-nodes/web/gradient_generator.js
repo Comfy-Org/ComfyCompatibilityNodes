@@ -29,9 +29,17 @@ const CHANNELS = [
     { label: "Blue", color: "#0000FF" }
 ];
 
-const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
-const byPos = (a, b) => a.pos - b.pos;
-const sliderWidth = (width) => width - SLIDER_X - 10;
+function clamp(value, min, max) {
+    return Math.max(min, Math.min(max, value));
+}
+
+function byPos(a, b) {
+    return a.pos - b.pos;
+}
+
+function sliderWidth(width) {
+    return width - SLIDER_X - 10;
+}
 
 function defaultGradientColors() {
     return [
@@ -57,7 +65,7 @@ function parseGradientColors(value) {
     const stops = saved.filter(isUsableStop)
         .map(stop => ({
             pos: clamp(stop.pos, 0, 1),
-            color: stop.color.slice(0, 3).map(c => clamp(c, 0, 255))
+            color: stop.color.slice(0, 3).map(c => clamp(Math.round(c), 0, 255))
         }))
         .sort(byPos);
     return stops.length >= 2 ? stops : null;
@@ -74,21 +82,32 @@ function addGradientImageGenerator(node) {
     let gradientColors;
     let selectedStop;
     let drag = null;
-    let editorArea = null;
+    let editorY = null;
+    let editorWidth = 0;
 
     function updateColorOutput() {
         gradientColorsWidget.value = JSON.stringify(gradientColors);
         node.setDirtyCanvas(true);
     }
 
-    function loadFromWidget() {
-        gradientColors = parseGradientColors(gradientColorsWidget.value) ?? defaultGradientColors();
+    function showGradientColors(stops) {
+        gradientColors = stops;
         selectedStop = gradientColors[0];
-        updateColorOutput();
+        node.setDirtyCanvas(true);
+    }
+
+    function loadFromWidget() {
+        showGradientColors(parseGradientColors(gradientColorsWidget.value) ?? defaultGradientColors());
+        gradientColorsWidget.value = JSON.stringify(gradientColors);
+    }
+
+    function showTypedGradientColors() {
+        const stops = parseGradientColors(gradientColorsWidget.value);
+        if (stops) showGradientColors(stops);
     }
 
     loadFromWidget();
-    gradientColorsWidget.callback = chain(gradientColorsWidget.callback, loadFromWidget);
+    gradientColorsWidget.callback = chain(gradientColorsWidget.callback, showTypedGradientColors);
     node.onConfigure = chain(node.onConfigure, loadFromWidget);
 
     node.addWidget("button", "+", null, () => {
@@ -163,7 +182,8 @@ function addGradientImageGenerator(node) {
         computeSize: (width) => [width, EDITOR_HEIGHT],
         draw(ctx, _node, widgetWidth, y) {
             const width = widgetWidth - PADDING * 2;
-            editorArea = { y, width };
+            editorY = y;
+            editorWidth = width;
 
             ctx.save();
             ctx.translate(PADDING, y);
@@ -173,24 +193,30 @@ function addGradientImageGenerator(node) {
             ctx.restore();
         },
         mouse(event, pos) {
-            if (!editorArea) return false;
+            if (editorY === null) return false;
             const localX = pos[0] - PADDING;
-            const localY = pos[1] - editorArea.y;
-            if (event.type === "pointerdown") press(localX, localY);
-            else if (event.type === "pointermove") dragTo(localX);
-            else if (event.type === "pointerup") release();
+            const released = event.type === "pointerup" || event.type === "pointercancel" ||
+                (event.type === "pointermove" && event.buttons === 0);
+            if (released) {
+                release();
+            } else if (event.type === "pointerdown") {
+                if (event.button !== 0) return false;
+                press(localX, pos[1] - editorY);
+            } else if (event.type === "pointermove") {
+                dragTo(localX);
+            }
             return true;
         }
     });
 
     function setChannel(channel, x) {
-        const value = Math.floor(((x - SLIDER_X) / sliderWidth(editorArea.width)) * 255);
+        const value = Math.floor(((x - SLIDER_X) / sliderWidth(editorWidth)) * 255);
         selectedStop.color[channel] = clamp(value, 0, 255);
     }
 
     function press(localX, localY) {
         drag = null;
-        const { width } = editorArea;
+        const width = editorWidth;
 
         if (localY >= 0 && localY <= GRADIENT_HEIGHT + MARKER_HEIGHT) {
             const clickedPos = clamp(localX / width, 0, 1);
@@ -219,7 +245,7 @@ function addGradientImageGenerator(node) {
     function dragTo(localX) {
         if (!drag) return;
         if (drag.kind === "marker") {
-            selectedStop.pos = clamp(localX / editorArea.width, 0, 1);
+            selectedStop.pos = clamp(localX / editorWidth, 0, 1);
             gradientColors.sort(byPos);
         } else {
             setChannel(drag.channel, localX);
