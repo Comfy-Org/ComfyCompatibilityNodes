@@ -83,7 +83,9 @@ test('refuses app-wide hooks and types not named as stand-ins', () => {
     scoped({ types: ['A (Compat)', , 'B (Compat)'] }),
     /Comfy\.Compat\.p\.n: types must list/
   )
-  assert.throws(scoped({ name: undefined }), /Comfy\.Compat\.p\.undefined: pack and name must be/)
+  assert.throws(scoped({ name: undefined }), /pack and name must be non-empty strings/)
+  assert.throws(scoped({ pack: 3 }), /pack and name must be non-empty strings/)
+  assert.throws(scoped({ name: Symbol('n') }), /pack and name must be non-empty strings/)
   assert.throws(scoped({ pack: '' }), /pack and name must be non-empty strings/)
   assert.throws(scoped({ types: undefined }), /types must list/)
   assert.throws(scoped({ types: [] }), /types must list/)
