@@ -20,6 +20,7 @@ Both files use CRLF line endings, so apply the patch with `git am --keep-cr` or 
 The frontend then shows animated WebP as an `<img>` and video formats as a `<video>` inside the node, on the classic canvas and on Nodes 2.0. **GIF does not show on either renderer yet.** The frontend's `isVideoOutput` counts any animated output that is not `.webp` or `.png` as video, so a `.gif` goes to the video player on the classic canvas and is filtered out on Nodes 2.0. That is a frontend fix (treat `.gif` like `.webp` and `.png`). It also affects AnimateDiff-Evolved's own combine node.
 
 ## SKIPs
+- **KSampler (Efficient) GIF preview row**: SKIP, punted: preview output is unreachable at upstream HEAD (AnimateDiff Script disabled since 81dc375). The patch stays prepared for when the script returns. GIF output also needs the frontend `isVideoOutput` fix, which DIRK3 owns.
 - **Compat node**: SKIP. The broken code is the pack's output shape and a global extension, and the preview path is unreachable on a stock install.
 
 ## Evidence
