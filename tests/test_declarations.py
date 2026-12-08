@@ -15,7 +15,7 @@ def test_a_pack_keeps_its_nodes_as_a_tuple():
 
 def test_a_compat_type_must_differ_from_its_original():
     with pytest.raises(ValueError, match="must differ"):
-        node(compat="Original")
+        node(original="Original (Compat)", compat="Original (Compat)")
 
 
 @pytest.mark.parametrize("second", [
