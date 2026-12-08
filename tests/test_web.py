@@ -12,7 +12,7 @@ HELPER = "compatExtension.js"
 SCOPED_REGISTRATION = re.compile(r"""registerExtension\(\s*scopedExtension\(\{\s*pack:\s*['"]([^'"]*)['"]""")
 COMPAT_TYPE = re.compile(r"""['"`]([^'"`\n]* \(Compat\))['"`]""")
 UNSCOPED = "registers an extension not written as registerExtension(scopedExtension({ pack: ..."
-NON_RELATIVE_IMPORT = re.compile(r"""(?<!\.)\b(?:from|import\s*\(?)\s*['"`](?!\.\.?/)""")
+NON_RELATIVE_IMPORT = re.compile(r"""(?<![^.]\.)\b(?:from|import\s*\(?)\s*['"`](?!\.\.?/)""")
 SCRIPTS = ("*.js", "*.mjs")
 
 
@@ -66,7 +66,8 @@ def test_web_code_reaching_past_its_own_stand_ins_is_reported(tmp_path):
     )
     (own / "imports.js").write_text("await import(`/scripts/app.js`)\n", encoding="utf-8")
     (own / "remote.js").write_text("import 'https://cdn.example/x.js'\n", encoding="utf-8")
-    (own / "array.js").write_text("const letters = Array.from('abc')\n", encoding="utf-8")
+    (own / "calls.js").write_text("Array.from('abc')\nfrom('abc')\nloader.import('lib')\n", encoding="utf-8")
+    (own / "spread.js").write_text("const module = {...import('/x.js')}\n", encoding="utf-8")
     (own / "neighbour.js").write_text("const types = [\"B (Compat)\", `${a} (Compat)`]\n", encoding="utf-8")
     (own / "absolute.js").write_text(
         "import { app } from '/scripts/app.js'\n"
@@ -94,6 +95,7 @@ def test_web_code_reaching_past_its_own_stand_ins_is_reported(tmp_path):
         "pack-a/neighbour.js: ${a} (Compat) is not one of pack-a's stand-ins",
         f"pack-a/nested/unscoped.js: {UNSCOPED}",
         "pack-a/remote.js: imports by a non-relative path",
+        "pack-a/spread.js: imports by a non-relative path",
         f"pack-a/unscoped.js: {UNSCOPED}",
         "unknown-pack: no compat/unknown-pack/ folder",
     ]
