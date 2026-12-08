@@ -23,7 +23,7 @@ REQUIRED = os.environ.get("COMFY_COMPAT_REQUIRE_PINNED") == "1"
 pytestmark = pytest.mark.skipif(not PINNED and not REQUIRED, reason="set COMFY_COMPAT_PACKS_DIR to the pinned originals")
 
 PACKS = load_packs(PACKAGE, ROOT / "compat")
-NODES = [(pack, node) for pack in PACKS for node in pack.nodes]
+NODES = [(pack, item) for pack in PACKS for item in pack.items]
 
 
 def pinned_original(pack):
@@ -33,14 +33,14 @@ def pinned_original(pack):
     return installed.path
 
 
-@pytest.mark.parametrize("pack, node", NODES, ids=lambda value: getattr(value, "original_type", ""))
+@pytest.mark.parametrize("pack, node", NODES, ids=lambda value: getattr(value, "key", ""))
 def test_signature_reads_broken_on_the_pinned_original(pack, node):
     if node.broken_signature is None:
         pytest.skip("no broken_signature: retires by version or marker only")
     assert is_signature_fixed(node.broken_signature, pinned_original(pack)) is False
 
 
-@pytest.mark.parametrize("pack, node", NODES, ids=lambda value: getattr(value, "original_type", ""))
+@pytest.mark.parametrize("pack, node", NODES, ids=lambda value: getattr(value, "key", ""))
 def test_signature_reads_fixed_with_the_upstream_patch(pack, node, tmp_path):
     if node.broken_signature is None:
         pytest.skip("no broken_signature: retires by version or marker only")

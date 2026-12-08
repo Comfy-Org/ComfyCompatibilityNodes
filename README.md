@@ -60,6 +60,11 @@ PACK = CompatPack(
 ```
 - `compat_node` is for Python originals. The class looks the original up in `NODE_CLASS_MAPPINGS` when it is first used, so it takes its schema and execution from the original and doesn't depend on load order. Only V1 originals are supported.
 - `frontend_compat_node(original, compat, issue=..., broken_signature=...)` is for frontend-only originals. Your `web/` JS registers the compat type.
+- `CompatPack(..., extensions=[compat_extension("<name>", issue=..., broken_signature=...)])` is for a fix that is not a node, e.g. a guard or an autocomplete hook in `web/`. It is listed in PATCHES.md and gets the same signature tests and retirement rule; the marker lists it by name. Its JS loads whatever the server decides, so it must switch itself off unless `GET /comfy_compat/status` reports it active:
+  ```json
+  { "<cnr_id>": { "installed": true, "version": "1.2.0",
+                  "items": { "<node type or extension name>": { "fixed": false, "active": true } } } }
+  ```
 - The node id, links, widget values and `properties` are kept on swap. The frontend checks that the two schemas are identical before it offers the swap.
 
 ## When a compat node retires

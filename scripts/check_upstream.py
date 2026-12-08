@@ -35,13 +35,13 @@ def main() -> int:
                 if pack.cnr_id in status:
                     updated[pack.cnr_id] = status[pack.cnr_id]
                 continue
-            for node in pack.nodes:
-                fixed = signature.is_signature_fixed(node.broken_signature, Path(tmp) / "pack")
-                previous = status.get(pack.cnr_id, {}).get(node.original_type)
+            for item in pack.items:
+                fixed = signature.is_signature_fixed(item.broken_signature, Path(tmp) / "pack")
+                previous = status.get(pack.cnr_id, {}).get(item.key)
                 if fixed:
-                    updated.setdefault(pack.cnr_id, {})[node.original_type] = previous or {"fixed_at": sha}
+                    updated.setdefault(pack.cnr_id, {})[item.key] = previous or {"fixed_at": sha}
                 if fixed != bool(previous):
-                    print(f"FLIP {pack.cnr_id} {node.original_type} {'fixed' if fixed else 'broken'} {sha}")
+                    print(f"FLIP {pack.cnr_id} {item.key} {'fixed' if fixed else 'broken'} {sha}")
     (ROOT / catalog.UPSTREAM_STATUS).write_text(json.dumps(updated, indent=2, sort_keys=True) + "\n")
     catalog.write_generated(ROOT, packs)
     return 0

@@ -5,6 +5,7 @@ import importlib
 import json
 from pathlib import Path
 
+from .nodes import CompatNode
 from .registration import COMPAT_PACK_ID, CompatPack
 
 MANIFEST = "node_replacements.json"
@@ -65,19 +66,18 @@ def render_patches(packs: list[CompatPack], upstream_status: dict) -> str:
         "Generated from the `PACK` declarations in `compat/*/__init__.py` and from `upstream_status.json`",
         "(written by the nightly signature job). Regenerate with `python scripts/generate.py`.",
         "",
-        "| Pack | Node | Issue | Patch | Upstream base | State |",
+        "| Pack | Node or extension | Issue | Patch | Upstream base | State |",
         "| --- | --- | --- | --- | --- | --- |",
     ]
     for pack in packs:
         upstream = pack.upstream
         base = f"[`{upstream.base_commit[:10]}`]({upstream.repo}/commit/{upstream.base_commit})"
         patch = f"[`{upstream.patch}`](compat/{pack.cnr_id}/{upstream.patch})"
-        for node in pack.nodes:
-            fixed_at = upstream_status.get(pack.cnr_id, {}).get(node.original_type, {}).get("fixed_at")
+        for item in pack.items:
+            fixed_at = upstream_status.get(pack.cnr_id, {}).get(item.key, {}).get("fixed_at")
             state = f"fixed upstream at `{fixed_at[:10]}`" if fixed_at else (upstream.state or "not prepared yet")
-            lines.append(
-                f"| {_cell(pack.cnr_id)} | `{_cell(node.original_type)}` | {_cell(node.issue)} | {patch} | {base} | {state} |"
-            )
+            label = f"`{_cell(item.key)}`" if isinstance(item, CompatNode) else f"{_cell(item.key)} (extension)"
+            lines.append(f"| {_cell(pack.cnr_id)} | {label} | {_cell(item.issue)} | {patch} | {base} | {state} |")
     return "\n".join(lines) + "\n"
 
 

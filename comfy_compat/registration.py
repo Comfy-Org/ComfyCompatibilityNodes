@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Iterable, Mapping
 
-from .nodes import CompatNode, _node_class_mappings, make_delegate_class
+from .nodes import CompatExtension, CompatNode, _node_class_mappings, make_delegate_class
 from .signature import is_signature_fixed
 from .versions import InstalledPack, find_installed_pack, is_fixed
 
@@ -53,21 +53,37 @@ class CompatPack:
     cnr_id: str
     upstream: Upstream
     nodes: tuple[CompatNode, ...]
+    extensions: tuple[CompatExtension, ...]
     fixed_in: str | None = None
 
-    def __init__(self, cnr_id: str, upstream: Upstream, nodes: Iterable[CompatNode], fixed_in: str | None = None):
+    def __init__(
+        self,
+        cnr_id: str,
+        upstream: Upstream,
+        nodes: Iterable[CompatNode] = (),
+        fixed_in: str | None = None,
+        extensions: Iterable[CompatExtension] = (),
+    ):
         object.__setattr__(self, "cnr_id", cnr_id.lower())
         object.__setattr__(self, "upstream", upstream)
         object.__setattr__(self, "nodes", tuple(nodes))
+        object.__setattr__(self, "extensions", tuple(extensions))
         object.__setattr__(self, "fixed_in", fixed_in)
 
+    @property
+    def items(self) -> tuple[CompatNode | CompatExtension, ...]:
+        return self.nodes + self.extensions
 
-def is_node_fixed(pack: CompatPack, node: CompatNode, installed: InstalledPack) -> bool:
-    """Any one signal is enough: the release version, the declared marker, or the broken code gone."""
+
+def is_node_fixed(pack: CompatPack, item: CompatNode | CompatExtension, installed: InstalledPack) -> bool:
+    """Any one signal is enough: the release version, the declared marker, or the broken code gone.
+
+    The marker lists node types, or extension names for compat extensions.
+    """
     return (
         is_fixed(installed.version, pack.fixed_in)
-        or node.original_type in installed.nodes2_compatible
-        or is_signature_fixed(node.broken_signature, installed.path)
+        or item.key in installed.nodes2_compatible
+        or is_signature_fixed(item.broken_signature, installed.path)
     )
 
 
@@ -94,11 +110,16 @@ class Registration:
     node_class_mappings: dict[str, type] = field(default_factory=dict)
     node_display_name_mappings: dict[str, str] = field(default_factory=dict)
     replacements: list[Replacement] = field(default_factory=list)
+    status: dict[str, dict] = field(default_factory=dict)
+    """Served at GET /comfy_compat/status: per cnr_id, whether the original is installed, its
+    version, and per node type or extension name whether it is fixed and whether the compat
+    item is active (installed and not fixed)."""
 
     def extend(self, other: "Registration") -> None:
         self.node_class_mappings.update(other.node_class_mappings)
         self.node_display_name_mappings.update(other.node_display_name_mappings)
         self.replacements.extend(other.replacements)
+        self.status.update(other.status)
 
 
 def build_registration(
@@ -116,9 +137,20 @@ def build_registration(
     installed = find_installed_pack(pack.cnr_id, custom_nodes_dirs)
     if installed is None:
         logging.info("[ComfyCompatibilityNodes] %s is not installed; its replacements are off.", pack.cnr_id)
+        registration.status[pack.cnr_id] = {
+            "installed": False,
+            "version": None,
+            "items": {item.key: {"fixed": False, "active": False} for item in pack.items},
+        }
         return registration
+    fixed_items = {item.key: is_node_fixed(pack, item, installed) for item in pack.items}
+    registration.status[pack.cnr_id] = {
+        "installed": True,
+        "version": installed.version,
+        "items": {key: {"fixed": fixed, "active": not fixed} for key, fixed in fixed_items.items()},
+    }
     for node in pack.nodes:
-        fixed = is_node_fixed(pack, node, installed)
+        fixed = fixed_items[node.key]
         if node.python:
             registration.node_class_mappings[node.compat_type] = make_delegate_class(node, fixed, mappings)
             if node.display_name:

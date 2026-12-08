@@ -16,3 +16,8 @@ app.registerExtension({
     }
   }
 })
+
+// A compat extension (CompatExtension in __init__.py) must switch itself off unless active:
+//   const status = await (await api.fetchApi('/comfy_compat/status')).json()
+//   if (!status['<cnr_id>']?.items['<extension name>']?.active) return
+// (import { api } from '../../../../scripts/api.js')

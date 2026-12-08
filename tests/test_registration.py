@@ -5,6 +5,7 @@ from ComfyCompatibilityNodes.comfy_compat import (
     Replacement,
     Upstream,
     build_registration,
+    compat_extension,
     compat_node,
     frontend_compat_node,
     signature,
@@ -92,3 +93,25 @@ def test_entries_are_valid_node_replace_arguments(custom_nodes):
     install(custom_nodes)
     for replacement in build(custom_nodes).replacements:
         io.NodeReplace(**replacement.as_kwargs())
+
+
+def test_status_reports_each_item_for_the_frontend(custom_nodes):
+    pack = CompatPack(
+        cnr_id="example-pack",
+        upstream=PACK.upstream,
+        nodes=PACK.nodes,
+        extensions=[compat_extension("Double-click guard", issue="NC-18", broken_signature=BROKEN)],
+    )
+    assert build_registration(pack, [custom_nodes]).status == {
+        "example-pack": {
+            "installed": False,
+            "version": None,
+            "items": {key: {"fixed": False, "active": False}
+                      for key in ("Original", "Frontend Only", "Double-click guard")},
+        }
+    }
+    install(custom_nodes, marker=["Double-click guard"])
+    status = build_registration(pack, [custom_nodes], lambda: {"Original": Original}).status["example-pack"]
+    assert status["installed"] is True and status["version"] == "1.9"
+    assert status["items"]["Original"] == {"fixed": False, "active": True}
+    assert status["items"]["Double-click guard"] == {"fixed": True, "active": False}

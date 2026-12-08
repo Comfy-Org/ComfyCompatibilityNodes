@@ -32,6 +32,32 @@ class CompatNode:
     display_name: str | None = None
     python: bool = True
 
+    @property
+    def key(self) -> str:
+        return self.original_type
+
+
+@dataclass(frozen=True)
+class CompatExtension:
+    """A frontend-only fix that is not a node, e.g. a guard or an autocomplete hook in web/.
+
+    Its JS must switch itself off unless GET /comfy_compat/status reports it active.
+    """
+
+    name: str
+    issue: str
+    broken_signature: tuple[SignatureCheck, ...] | None
+
+    @property
+    def key(self) -> str:
+        return self.name
+
+
+def compat_extension(
+    name: str, *, issue: str, broken_signature: tuple[SignatureCheck, ...] | None
+) -> CompatExtension:
+    return CompatExtension(name, issue, broken_signature)
+
 
 def compat_node(
     original_type: str,
