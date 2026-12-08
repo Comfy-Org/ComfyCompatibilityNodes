@@ -41,4 +41,4 @@ def render_patches(packs: list[CompatPack]) -> str:
 
 
 def write_patches(root: Path, packs: list[CompatPack]) -> None:
-    (root / PATCHES).write_text(render_patches(packs))
+    (root / PATCHES).write_text(render_patches(packs), encoding="utf-8")

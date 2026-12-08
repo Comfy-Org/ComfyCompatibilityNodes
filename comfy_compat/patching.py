@@ -1,6 +1,6 @@
 """Export a fix made in a local clone of an original pack as the folder's upstream.patch.
 
-The commit is built with plumbing, so no hook runs and HEAD never moves. The identity comes from PATCH_AUTHOR and
+The commit is built with plumbing, so no commit hook runs and HEAD never moves. The identity comes from PATCH_AUTHOR and
 every format-patch setting that changes who wrote the patch, what it says or whether it applies is pinned by a flag,
 so the developer's git config only decides what counts as a change, exactly as it did when they made the fix.
 """
@@ -68,6 +68,8 @@ def write_patch(checkout: Path, base_commit: str, subject: str, destination: Pat
     are refused rather than guessed at. Until the patch is written, the clone is left exactly as it was.
     """
     git = _git_for(checkout)
+    if _line(git, "rev-parse", "--show-prefix"):
+        raise ValueError(f"{checkout} must be the top folder of the clone")
     if _line(git, "rev-parse", "HEAD") != base_commit:
         raise ValueError(f"{checkout} must be checked out at {base_commit}")
     untracked = git("ls-files", "--others", "--exclude-standard").decode().splitlines()

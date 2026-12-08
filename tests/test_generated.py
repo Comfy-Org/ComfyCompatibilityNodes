@@ -1,3 +1,5 @@
+import re
+
 import pytest
 
 from ComfyCompatibilityNodes.comfy_compat.patch_index import PATCHES, load_packs, render_patches
@@ -9,7 +11,7 @@ PACKS = load_packs(PACKAGE, ROOT / "compat")
 
 
 def test_patches_index_is_up_to_date():
-    assert (ROOT / PATCHES).read_text() == render_patches(PACKS), "run python scripts/generate.py"
+    assert (ROOT / PATCHES).read_text(encoding="utf-8") == render_patches(PACKS), "run python scripts/generate.py"
 
 
 def example(state):
@@ -49,7 +51,16 @@ def test_prepared_patches_exist_and_name_the_compat_author(pack):
         assert patch.read_text().splitlines()[1] == f"From: {PATCH_AUTHOR}"
 
 
+TEMPLATE_FILES = ("__init__.py", "UPSTREAM.md")
+PLACEHOLDERS = {
+    placeholder
+    for name in TEMPLATE_FILES
+    for placeholder in re.findall(r"<[^<>\n]+>", (ROOT / "template" / name).read_text(encoding="utf-8"))
+}
+
+
 @pytest.mark.parametrize("pack", PACKS, ids=lambda pack: pack.cnr_id)
-def test_folder_documents_its_upstream_fix(pack):
-    assert (ROOT / "compat" / pack.cnr_id / "UPSTREAM.md").is_file()
+def test_folder_documents_its_upstream_fix_with_the_template_filled_in(pack):
+    texts = [(ROOT / "compat" / pack.cnr_id / name).read_text(encoding="utf-8") for name in TEMPLATE_FILES]
+    assert [placeholder for placeholder in sorted(PLACEHOLDERS) if any(placeholder in text for text in texts)] == []
 

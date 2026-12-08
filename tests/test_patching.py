@@ -74,7 +74,7 @@ def test_the_fix_is_written_as_the_compat_author_and_the_clone_is_left_clean(
     patch = tmp_path / "upstream.patch"
     write_patch(clone, base, "Draw the slider as a DOM widget", patch)
     text = patch.read_text()
-    assert text.splitlines()[1] == f"From: {PATCH_AUTHOR}"
+    assert text.splitlines()[1] == f"From: {PATCH_AUTHOR}" == "From: Comfy Compatibility <compat@comfy.org>"
     assert text.count("\nSubject: ") == 1 and "Subject: [PATCH] Draw the slider as a DOM widget\n" in text
     assert "eveloper" not in text and "base-commit" not in text and "Signed-off-by" not in text
     assert "diff --git a/node.js b/node.js\n" in text
@@ -156,6 +156,29 @@ def test_untracked_files_are_refused_with_the_clone_untouched(clone, tmp_path):
     (clone / "__pycache__" / "node.pyc").write_text("junk\n")
     with pytest.raises(ValueError, match=r"git add -N: \['__pycache__/node.pyc'\]"):
         write_patch(clone, head(clone), "subject", tmp_path / "upstream.patch")
+    assert (clone / "node.js").read_text() == "fixed\n"
+    assert not (tmp_path / "upstream.patch").exists()
+
+
+def test_a_subfolder_of_the_clone_is_refused(clone, tmp_path):
+    (clone / "sub").mkdir()
+    (clone / "sub" / "kept.js").write_text("x\n")
+    commit(clone, "sub")
+    (clone / "node.js").write_text("fixed\n")
+    with pytest.raises(ValueError, match="must be the top folder"):
+        write_patch(clone / "sub", head(clone), "subject", tmp_path / "upstream.patch")
+    assert (clone / "node.js").read_text() == "fixed\n"
+
+
+def test_a_failing_git_command_is_reported_and_the_clone_is_left_as_it_was(clone, tmp_path):
+    base = head(clone)
+    (clone / "node.js").write_text("fixed\n")
+    (clone / "node.js").chmod(0)
+    try:
+        with pytest.raises(RuntimeError, match="git add --update failed: .*node.js"):
+            write_patch(clone, base, "subject", tmp_path / "upstream.patch")
+    finally:
+        (clone / "node.js").chmod(0o644)
     assert (clone / "node.js").read_text() == "fixed\n"
     assert not (tmp_path / "upstream.patch").exists()
 
