@@ -7,6 +7,13 @@
       "new_node_id": "mxSlider (Compat)",
       "kind": "compatibility",
       "fixed_in": null
+    },
+    {
+      "old_pack": "crt-nodes",
+      "old_node_id": "YuEMusicGenerator",
+      "new_node_id": "YuEMusicGenerator (Compat)",
+      "kind": "compatibility",
+      "fixed_in": null
     }
   ]
 }
