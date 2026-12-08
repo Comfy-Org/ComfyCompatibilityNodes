@@ -7,6 +7,13 @@
       "new_node_id": "mxSlider (Compat)",
       "kind": "compatibility",
       "fixed_in": null
+    },
+    {
+      "old_pack": "comfyui_ttp_toolset",
+      "old_node_id": "TTP_Smart_Tile_Interactive_Crop_Experimental",
+      "new_node_id": "TTP_Smart_Tile_Interactive_Crop_Experimental (Compat)",
+      "kind": "compatibility",
+      "fixed_in": null
     }
   ]
 }
