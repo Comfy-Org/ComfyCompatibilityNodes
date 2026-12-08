@@ -38,10 +38,33 @@ test('runs its hooks for its own types', async () => {
   ])
 })
 
-test('refuses app-wide hooks and types that are not stand-ins', () => {
+test('passes on the host arguments, this and the hook result', async () => {
+  const app = {}
+  const node = { comfyClass: 'A (Compat)' }
+  let seen
+  const scoped = scopedExtension({
+    pack: 'p',
+    name: 'n',
+    types: ['A (Compat)'],
+    async nodeCreated(...args) {
+      await null
+      seen = [this, ...args]
+      return 'done'
+    }
+  })
+  assert.equal(await scoped.nodeCreated.call(scoped, node, app), 'done')
+  assert.deepEqual(seen, [scoped, node, app])
+})
+
+test('refuses app-wide hooks and types not named as stand-ins', () => {
   const scoped = (options) => () =>
     scopedExtension({ pack: 'p', name: 'n', types: ['A (Compat)'], ...options })
   assert.throws(scoped({ setup() {} }), /setup is not a per-node hook/)
   assert.throws(scoped({ constructor() {} }), /not a per-node hook/)
   assert.throws(scoped({ types: ['KSampler'] }), /KSampler is not a compat type/)
+  assert.throws(scoped({ types: ['A (Compat) x'] }), /is not a compat type/)
+  assert.throws(scoped({ types: ['A(Compat)'] }), /is not a compat type/)
+  assert.throws(scoped({ types: undefined }), /types must list/)
+  assert.throws(scoped({ types: [] }), /types must list/)
+  assert.throws(scoped({ types: 'A (Compat)' }), /types must list/)
 })
