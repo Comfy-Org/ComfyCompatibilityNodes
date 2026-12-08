@@ -5,9 +5,8 @@ const TYPE_OF_HOOK = new Map([
 ])
 
 /**
- * The extension a web/<pack id>/ file registers: named `Comfy.Compat.<pack>.<name>`,
- * with per-node hooks that run only for nodes whose type is in `types`. Throws on any
- * other hook, or on a type that doesn't end in ` (Compat)`.
+ * Named `Comfy.Compat.<pack>.<name>`; its hooks run only for nodes of a type in `types`.
+ * Throws on any other hook, or unless `types` is a non-empty list of ` (Compat)` names.
  */
 export function scopedExtension({ pack, name, types, ...hooks }) {
   const extensionName = `Comfy.Compat.${pack}.${name}`
