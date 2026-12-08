@@ -1,0 +1,45 @@
+From 21088b2a48a548cff2994630a745643c80e97bb8 Mon Sep 17 00:00:00 2001
+From: Comfy Compatibility <compat@comfy.org>
+Date: Tue, 8 Dec 2026 03:10:30 -0800
+Subject: [PATCH] Make YuEMusicGenerator work on Nodes 2.0
+
+---
+ js/YuE2_Music_Generator.js | 17 ++---------------
+ 1 file changed, 2 insertions(+), 15 deletions(-)
+
+diff --git a/js/YuE2_Music_Generator.js b/js/YuE2_Music_Generator.js
+index 6ed5559..5220bf2 100644
+--- a/js/YuE2_Music_Generator.js
++++ b/js/YuE2_Music_Generator.js
+@@ -1303,26 +1303,13 @@ app.registerExtension({
+ 
+         // node.onExecuted only fires for the workflow that is currently on
+         // screen, so a run that finishes while another workflow tab is open
+-        // never reaches this node. Listen to the raw event and replay the
+-        // output on the next draw, i.e. once this node is visible again.
+-        let pendingOutput = null;
++        // never reaches this node. Listen to the raw event instead.
+         const onExecuted = ({ detail }) => {
+             if (!detail || String(detail.node) !== String(node.id)) return;
+-            pendingOutput = detail.output;
+-            node.setDirtyCanvas?.(true, false);
++            applyOutput(detail.output);
+         };
+         api.addEventListener("executed", onExecuted);
+ 
+-        const origDraw = node.onDrawForeground;
+-        node.onDrawForeground = function () {
+-            if (pendingOutput) {
+-                const out = pendingOutput;
+-                pendingOutput = null;
+-                applyOutput(out);
+-            }
+-            return origDraw?.apply(this, arguments);
+-        };
+-
+         const onRemoved = node.onRemoved;
+         node.onRemoved = function () {
+             if (api.removeEventListener) api.removeEventListener("executed", onExecuted);
+-- 
+2.50.1 (Apple Git-155)
+
