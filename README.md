@@ -28,11 +28,12 @@ compat/<pack id>/        one folder per original pack: its custom_nodes folder n
   upstream.patch         the fix for the original pack, against Upstream.base_commit
   UPSTREAM.md            what the author should change, in plain words
 web/compatExtension.js   scopedExtension(): the only way a web/<pack id>/ file registers an extension
+web/package.json         marks web/ as ES modules for Node.js, which runs the tests/web/ tests
 web/<pack id>/           frontend code for that pack's stand-ins, if they need any
 PATCHES.md               generated: every node's issue, patch, base commit and state
 scripts/                 generate.py, make_patch.py
 template/                copy this folder to start a new compat/<pack id>/
-tests/                   pytest; tests/web/*.test.mjs run under Node.js when it is installed
+tests/                   pytest; tests/web/*.test.mjs run under Node.js 20.10 or later when it is installed
 ```
 
 ## Frontend code for a stand-in
