@@ -10,8 +10,7 @@ const NODE_TYPE_FROM_HOOK_ARGS = new Map([
 
 /**
  * Named `Comfy.Compat.<pack>.<name>`; its hooks run only for nodes of a type in `types`.
- * Throws on any other hook, on a pack or name that isn't a non-empty string,
- * or unless `types` lists only ` (Compat)` names.
+ * Throws on any other hook, an empty or non-string pack or name, or unless `types` lists ` (Compat)` names.
  */
 export function scopedExtension({ pack, name, types, ...hooks }) {
   if (typeof pack !== 'string' || !pack || typeof name !== 'string' || !name)
