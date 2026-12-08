@@ -8,9 +8,15 @@ const extension = scopedExtension({
   pack: 'comfyui-mxtoolkit',
   name: 'titleButtons',
   types: ['mxSeed (Compat)'],
-  beforeRegisterNodeDef: (nodeType, nodeData) => calls.push(nodeData.name),
-  nodeCreated: (node) => calls.push(node.comfyClass),
-  loadedGraphNode: (node) => calls.push(`loaded ${node.comfyClass}`)
+  beforeRegisterNodeDef(nodeType, nodeData) {
+    calls.push(nodeData.name)
+  },
+  nodeCreated(node) {
+    calls.push(node.comfyClass)
+  },
+  loadedGraphNode(node) {
+    calls.push(`loaded ${node.comfyClass}`)
+  }
 })
 
 test('is named for its pack', () => {
@@ -61,8 +67,10 @@ test('passes on the host arguments, this and the hook result', async () => {
 })
 
 test('refuses app-wide hooks and types not named as stand-ins', () => {
-  const scoped = (options) => () =>
-    scopedExtension({ pack: 'p', name: 'n', types: ['A (Compat)'], ...options })
+  function scoped(options) {
+    return () =>
+      scopedExtension({ pack: 'p', name: 'n', types: ['A (Compat)'], ...options })
+  }
   assert.throws(scoped({ setup() {} }), /setup is not a per-node hook/)
   assert.throws(scoped({ constructor() {} }), /not a per-node hook/)
   assert.throws(scoped({ types: ['KSampler'] }), /KSampler is not a compat type/)
