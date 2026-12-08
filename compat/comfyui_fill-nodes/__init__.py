@@ -22,12 +22,5 @@ PACK = CompatPack(
             issue="NC-01 (FRONT-4441): the folder tree is painted in onDrawBackground and picked through onMouseDown, which Nodes 2.0 never calls",
             broken_signature=None,
         ),
-        compat_node(
-            "FL_ImageAdjuster",
-            "FL_ImageAdjuster (Compat)",
-            display_name="FL Image Adjuster (compatible)",
-            issue="NC-01/NC-08 (FRONT-4441, FRONT-4471): the preview is painted in onDrawBackground below widget.last_y, neither of which Nodes 2.0 provides",
-            broken_signature=None,
-        ),
     ],
 )

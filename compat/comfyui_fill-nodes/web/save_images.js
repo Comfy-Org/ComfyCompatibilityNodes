@@ -1,4 +1,4 @@
-/* Derived from filliptm/ComfyUI_Fill-Nodes, Apache License 2.0 (see LICENSE). Modified by Comfy Compatibility to use DOM widgets. */
+/* Derived from filliptm/ComfyUI_Fill-Nodes, Apache License 2.0 (see LICENSE). Modified by Comfy Compatibility to use canvas widgets. */
 import { app } from "../../../../scripts/app.js";
 
 app.registerExtension({
@@ -11,6 +11,8 @@ app.registerExtension({
 });
 
 function addFolderStructureUI(node) {
+    const DEBUG_CURSOR_OFFSET = 10;
+
     const folderStructureWidget = node.widgets.find(w => w.name === "folder_structure");
     const baseDirectoryWidget = node.widgets.find(w => w.name === "base_directory");
     if (folderStructureWidget) {
@@ -19,6 +21,7 @@ function addFolderStructureUI(node) {
 
     const MIN_WIDTH = 350;
     const FOLDER_HEIGHT = 20;
+    const BOTTOM_PADDING = 20;
     const INDENT_WIDTH = 20;
 
     let folderStructure = { name: "root", children: [] };
@@ -34,20 +37,21 @@ function addFolderStructureUI(node) {
             folderStructure = { name: "root", children: [] };
             selectedFolder = folderStructure;
         }
-        renderFolderTree();
+        updateNodeSize();
+        node.setDirtyCanvas(true);
     }
 
     function updateFolderStructure() {
         folderStructureWidget.value = JSON.stringify(folderStructure.children);
-        renderFolderTree();
+        updateNodeSize();
+        node.setDirtyCanvas(true);
     }
 
     function updateNodeSize() {
         const maxDepth = getMaxDepth(folderStructure);
         const width = Math.max(MIN_WIDTH, 200 + (maxDepth * INDENT_WIDTH));
-        const minSize = node.computeSize();
-        node.setSize([Math.max(node.size[0], width), Math.max(node.size[1], minSize[1])]);
-        node.setDirtyCanvas(true, true);
+        node.size[0] = width;
+        node.size[1] = node.computeSize()[1];
     }
 
     function countTotalFolders(folder) {
@@ -59,10 +63,8 @@ function addFolderStructureUI(node) {
         return Math.max(...folder.children.map(child => getMaxDepth(child, depth + 1)));
     }
 
-    // Add folder input for subfolder
     const folderInput = node.addWidget("text", "New Subfolder", "", (v) => {});
 
-    // Add folder button
     const addFolderButton = node.addWidget("button", "Add Subfolder", null, () => {
         if (folderInput.value) {
             const newFolder = { name: folderInput.value, children: [] };
@@ -72,7 +74,6 @@ function addFolderStructureUI(node) {
         }
     });
 
-    // Add remove selected folder button
     const removeFolderButton = node.addWidget("button", "Remove Selected Folder", null, () => {
         if (selectedFolder !== folderStructure) {
             removeFolder(folderStructure, selectedFolder);
@@ -81,7 +82,6 @@ function addFolderStructureUI(node) {
         }
     });
 
-    // Add refresh button
     const refreshButton = node.addWidget("button", "Refresh Folder Structure", null, () => {
         refreshFolderStructure();
     });
@@ -95,7 +95,6 @@ function addFolderStructureUI(node) {
         }
     }
 
-    // Override the default behavior of the buttons
     addFolderButton.callback = () => {
         if (folderInput.value) {
             const newFolder = { name: folderInput.value, children: [] };
@@ -115,57 +114,81 @@ function addFolderStructureUI(node) {
 
     refreshButton.callback = refreshFolderStructure;
 
-    const treeElement = document.createElement("div");
-    treeElement.className = "fl-save-images-folder-tree";
-    treeElement.style.cssText = "background:#2A2A2A;color:#ffffff;font:14px Arial;padding:6px 10px;box-sizing:border-box;width:100%;height:100%;overflow:auto;user-select:none;";
-    const treeWidget = node.addDOMWidget("folder_tree", "div", treeElement, {
+    function drawFolderStructure(ctx, x, y, structure, level = 0) {
+        const folderIcon = "📁";
+
+        ctx.font = "14px Arial";
+        ctx.fillStyle = "#ffffff";
+
+        if (level === 0) {
+            ctx.fillText(`${folderIcon} ${baseDirectoryWidget.value || "(default)"}`, x, y);
+            y += FOLDER_HEIGHT;
+        }
+
+        for (const folder of structure.children) {
+            const xPos = x + INDENT_WIDTH * (level + 1);
+
+            ctx.strokeStyle = "#ffffff";
+            ctx.beginPath();
+            ctx.moveTo(xPos - INDENT_WIDTH + 5, y - FOLDER_HEIGHT / 2);
+            ctx.lineTo(xPos - 5, y - FOLDER_HEIGHT / 2);
+            ctx.lineTo(xPos - 5, y + 2);
+            ctx.stroke();
+
+            if (folder === selectedFolder) {
+                ctx.fillStyle = "#4a90e2";
+                ctx.fillRect(xPos - 2, y - 14, ctx.measureText(folder.name).width + 24, 18);
+                ctx.fillStyle = "#ffffff";
+            }
+
+            ctx.fillText(`${folderIcon} ${folder.name}`, xPos, y);
+
+            y += FOLDER_HEIGHT;
+            y = drawFolderStructure(ctx, x, y, folder, level + 1);
+        }
+
+        return y;
+    }
+
+    node.addCustomWidget({
+        name: "folder_tree",
+        type: "fl_folder_tree",
         serialize: false,
-        hideOnZoom: false,
-        getMinHeight: () => countTotalFolders(folderStructure) * FOLDER_HEIGHT + 12
+        computeSize: (width) => [width, countTotalFolders(folderStructure) * FOLDER_HEIGHT + BOTTOM_PADDING],
+        draw(ctx, node, width, y) {
+            ctx.fillStyle = "#2A2A2A";
+            ctx.fillRect(0, y, width, this.computeSize(width)[1]);
+
+            drawFolderStructure(ctx, 10, y + 20, folderStructure);
+        },
+        mouse(event, pos) {
+            if (event.type !== "pointerdown") return false;
+            const localY = pos[1] - this.y - 20 + DEBUG_CURSOR_OFFSET;
+            const clickedFolder = findClickedFolder(folderStructure, localY, 0);
+            if (clickedFolder) {
+                selectedFolder = clickedFolder;
+                node.setDirtyCanvas(true);
+            }
+            return true;
+        }
     });
-    treeWidget.serialize = false;
 
-    function folderRow(folder, label, level) {
-        const row = document.createElement("div");
-        row.style.cssText = `height:${FOLDER_HEIGHT}px;line-height:${FOLDER_HEIGHT}px;padding-left:${INDENT_WIDTH * level}px;white-space:nowrap;cursor:pointer;`;
-        const text = document.createElement("span");
-        text.textContent = `📁 ${label}`;
-        text.style.cssText = "padding:0 4px;border-radius:2px;";
-        if (folder === selectedFolder) {
-            text.style.background = "#4a90e2";
+    function findClickedFolder(folder, y, currentY) {
+        if (y >= currentY && y < currentY + FOLDER_HEIGHT) {
+            return folder;
         }
-        row.append(text);
-        row.addEventListener("pointerdown", (event) => {
-            event.stopPropagation();
-            selectedFolder = folder;
-            renderFolderTree();
-        });
-        return row;
-    }
-
-    function appendFolderRows(folder, level) {
+        currentY += FOLDER_HEIGHT;
         for (const child of folder.children) {
-            treeElement.append(folderRow(child, child.name, level + 1));
-            appendFolderRows(child, level + 1);
+            const result = findClickedFolder(child, y, currentY);
+            if (result) return result;
+            currentY += FOLDER_HEIGHT * countTotalFolders(child);
         }
+        return null;
     }
 
-    function renderFolderTree() {
-        treeElement.replaceChildren(
-            folderRow(folderStructure, baseDirectoryWidget?.value || "(default)", 0)
-        );
-        appendFolderRows(folderStructure, 0);
-        updateNodeSize();
-    }
-
-    if (baseDirectoryWidget) {
-        const callback = baseDirectoryWidget.callback;
-        baseDirectoryWidget.callback = function () {
-            const result = callback?.apply(this, arguments);
-            renderFolderTree();
-            return result;
-        };
-    }
+    node.onResize = function() {
+        this.setDirtyCanvas(true);
+    };
 
     const onConfigure = node.onConfigure;
     node.onConfigure = function () {
@@ -174,6 +197,5 @@ function addFolderStructureUI(node) {
         return result;
     };
 
-    // Initial refresh
     refreshFolderStructure();
 }
