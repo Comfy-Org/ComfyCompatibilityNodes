@@ -11,23 +11,24 @@ app.registerExtension({
     }
 });
 
+const MIN_WIDTH = 350;
+const FOLDER_HEIGHT = 20;
+const BOTTOM_PADDING = 20;
+const INDENT_WIDTH = 20;
+const FIRST_ROW_BASELINE = 20;
+const ROW_ASCENT = 14;
+
 function addFolderStructureUI(node) {
     const folderStructureWidget = node.widgets.find(w => w.name === "folder_structure");
     if (!folderStructureWidget) return;
     folderStructureWidget.hidden = true;
     const baseDirectoryWidget = node.widgets.find(w => w.name === "base_directory");
 
-    const MIN_WIDTH = 350;
-    const FOLDER_HEIGHT = 20;
-    const BOTTOM_PADDING = 20;
-    const INDENT_WIDTH = 20;
-    const FIRST_ROW_BASELINE = 20;
-    const ROW_ASCENT = 14;
-
     let folderStructure = { name: "root", children: [] };
     let selectedFolder = folderStructure;
     let treeY = null;
     let treeHeight = FOLDER_HEIGHT + BOTTOM_PADDING;
+    let fittedHeight = null;
 
     function repairFolderList(value) {
         if (!Array.isArray(value)) return [];
@@ -59,7 +60,9 @@ function addFolderStructureUI(node) {
         treeHeight = countTotalFolders(folderStructure) * FOLDER_HEIGHT + BOTTOM_PADDING;
         const maxDepth = getMaxDepth(folderStructure);
         const width = Math.max(MIN_WIDTH, 200 + (maxDepth * INDENT_WIDTH));
-        node.setSize([Math.max(node.size[0], width), Math.max(node.size[1], node.computeSize()[1])]);
+        const height = node.size[1] === fittedHeight ? node.computeSize()[1] : Math.max(node.size[1], node.computeSize()[1]);
+        node.setSize([Math.max(node.size[0], width), height]);
+        fittedHeight = node.size[1];
     }
 
     function countTotalFolders(folder) {
@@ -93,7 +96,7 @@ function addFolderStructureUI(node) {
     node.addWidget("button", "Refresh Folder Structure", null, refreshFolderStructure);
 
     function removeFolder(parent, folderToRemove) {
-        const index = parent.children.findIndex(child => child === folderToRemove);
+        const index = parent.children.indexOf(folderToRemove);
         if (index !== -1) {
             parent.children.splice(index, 1);
         } else {
@@ -141,7 +144,9 @@ function addFolderStructureUI(node) {
         name: "folder_tree",
         type: "fl_folder_tree",
         serialize: false,
-        computeSize: (width) => [width, treeHeight],
+        computeSize(width) {
+            return [width, treeHeight];
+        },
         draw(ctx, _node, width, y) {
             treeY = y;
             ctx.fillStyle = "#2A2A2A";

@@ -90,20 +90,21 @@ function addGradientImageGenerator(node) {
         node.setDirtyCanvas(true);
     }
 
-    function showGradientColors(stops) {
+    function useStops(stops) {
         gradientColors = stops;
         selectedStop = gradientColors[0];
-        node.setDirtyCanvas(true);
     }
 
     function loadFromWidget() {
-        showGradientColors(parseGradientColors(gradientColorsWidget.value) ?? defaultGradientColors());
-        gradientColorsWidget.value = JSON.stringify(gradientColors);
+        useStops(parseGradientColors(gradientColorsWidget.value) ?? defaultGradientColors());
+        updateColorOutput();
     }
 
     function showTypedGradientColors() {
         const stops = parseGradientColors(gradientColorsWidget.value);
-        if (stops) showGradientColors(stops);
+        if (!stops) return;
+        useStops(stops);
+        node.setDirtyCanvas(true);
     }
 
     loadFromWidget();
@@ -179,7 +180,9 @@ function addGradientImageGenerator(node) {
         name: "gradient_editor",
         type: "fl_gradient_editor",
         serialize: false,
-        computeSize: (width) => [width, EDITOR_HEIGHT],
+        computeSize(width) {
+            return [width, EDITOR_HEIGHT];
+        },
         draw(ctx, _node, widgetWidth, y) {
             const width = widgetWidth - PADDING * 2;
             editorY = y;
