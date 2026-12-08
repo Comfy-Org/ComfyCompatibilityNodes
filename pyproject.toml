@@ -9,7 +9,7 @@ requires-python = ">=3.10"
 Repository = "https://github.com/Comfy-Org/ComfyCompatibilityNodes"
 
 [project.optional-dependencies]
-test = ["pytest>=8.4"]
+test = ["pytest>=8.4", "ruff"]
 
 [tool.comfy]
 PublisherId = "comfy"
@@ -19,3 +19,9 @@ DisplayName = "Comfy Compatibility Nodes"
 testpaths = ["tests"]
 pythonpath = ["tests", "scripts"]
 addopts = "--import-mode=importlib -p pack_under_test"
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["F", "E", "B"]
