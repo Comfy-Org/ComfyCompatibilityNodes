@@ -16,7 +16,7 @@ export function scopedExtension({ pack, name, types, ...hooks }) {
   const extensionName = `Comfy.Compat.${pack}.${name}`
   if (typeof pack !== 'string' || !pack || typeof name !== 'string' || !name)
     throw new Error(`${extensionName}: pack and name must be non-empty strings`)
-  if (!Array.isArray(types) || !types.length || types.some((type) => typeof type !== 'string'))
+  if (!Array.isArray(types) || !types.length || [...types].some((type) => typeof type !== 'string'))
     throw new Error(`${extensionName}: types must list this folder's stand-ins`)
   const own = new Set(types)
   for (const type of own)
