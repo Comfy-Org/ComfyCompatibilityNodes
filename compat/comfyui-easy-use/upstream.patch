@@ -1,6 +1,6 @@
-From 47a72d1cfc9c070d4dc294efe7f196b81cb2b50e Mon Sep 17 00:00:00 2001
+From 16f9d93d6ef69f6874f8270c67fd9f08012b0cca Mon Sep 17 00:00:00 2001
 From: Comfy Compatibility <compat@comfy.org>
-Date: Tue, 8 Dec 2026 11:18:53 -0800
+Date: Tue, 8 Dec 2026 13:51:37 -0800
 Subject: [PATCH] Stop waiting in Image Chooser when the run is interrupted
 
 ---
