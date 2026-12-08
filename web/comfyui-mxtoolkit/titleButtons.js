@@ -12,12 +12,23 @@ function chainTitleButtonClick(node, name, onClick) {
     };
 }
 
-function rollSeed() {
-    const { min = 0, max = MAX_SEED, autorunQueue = true, interruptQueue = true } = this.properties;
-    const seed = this.widgets.find((widget) => widget.name === 'X');
+const nodesPastSavedSeed = new WeakSet();
+
+function nextSeed(node, current) {
+    const { seed: saved, min = 0, max = MAX_SEED } = node.properties;
+    const replaySaved = saved !== undefined && !nodesPastSavedSeed.has(node);
+    nodesPastSavedSeed.add(node);
+    if (replaySaved) return saved;
     let value;
     do value = Math.round(Math.random() * (max - min) + min);
-    while (value === seed.value && max > min);
+    while (value === current && max > min);
+    return value;
+}
+
+function rollSeed() {
+    const { autorunQueue = true, interruptQueue = true } = this.properties;
+    const seed = this.widgets.find((widget) => widget.name === 'X');
+    const value = nextSeed(this, seed.value);
     seed.value = value;
     this.properties.seed = value;
     if (interruptQueue) api.interrupt();
