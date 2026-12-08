@@ -1,117 +1,100 @@
+import logging
+import sys
+import types
+
 import pytest
 
-from ComfyCompatibilityNodes.comfy_compat import (
-    CompatPack,
-    Replacement,
-    Upstream,
-    build_registration,
-    compat_extension,
-    compat_node,
-    frontend_compat_node,
-    signature,
-)
+from ComfyCompatibilityNodes.comfy_compat.declarations import CompatNode, CompatPack, Upstream
+from ComfyCompatibilityNodes.comfy_compat.registration import Registration, add_pack, register_replacements
 
-from support import Original, write_pack
+from support import Original
 
-BROKEN = signature(("web/node.js", r"onDrawForeground", r"Original"))
+UPSTREAM = Upstream(repo="https://example.invalid/example-pack", base_commit="0" * 40)
 PACK = CompatPack(
-    cnr_id="Example-Pack",
-    upstream=Upstream(repo="https://example.invalid/example-pack", base_commit="0" * 40),
-    fixed_in="2.0",
+    cnr_id="example-pack",
+    upstream=UPSTREAM,
     nodes=[
-        compat_node("Original", "Original (Compat)", display_name="Original (compatible)", issue="NC-01",
-                    broken_signature=BROKEN),
-        frontend_compat_node("Frontend Only", "Frontend Only (Compat)", issue="NC-13", broken_signature=None),
+        CompatNode(original_type="Original", compat_type="Original (Compat)",
+                   display_name="Original (compatible)", issue="broken"),
+        CompatNode(original_type="Second", compat_type="Second (Compat)", issue="broken"),
     ],
 )
-FORWARD = [
-    Replacement("Original", "Original (Compat)", "example-pack", "compatibility"),
-    Replacement("Frontend Only", "Frontend Only (Compat)", "example-pack", "compatibility"),
-]
-SWAP_BACK = Replacement("Original (Compat)", "Original", "comfycompatibilitynodes", "deprecated")
 
 
-def install(custom_nodes, version="1.9", source="node.onDrawForeground = draw // Original", marker=None):
-    path = write_pack(custom_nodes, "example-pack", "example-pack", version)
-    if marker is not None:
-        with (path / "pyproject.toml").open("a") as file:
-            file.write(f"[tool.comfy]\nnodes2_compatible = {marker!r}\n".replace("'", '"'))
-    (path / "web").mkdir()
-    (path / "web" / "node.js").write_text(source)
-    return path
-
-
-def build(custom_nodes):
-    return build_registration(PACK, [custom_nodes], lambda: {"Original": Original})
-
-
-def test_registers_nothing_without_the_original_pack(custom_nodes):
-    registration = build(custom_nodes)
-    assert registration.node_class_mappings == {}
-    assert registration.replacements == []
-
-
-def test_offers_the_replacement_while_the_original_is_broken(custom_nodes):
-    install(custom_nodes)
-    registration = build(custom_nodes)
-    assert list(registration.node_class_mappings) == ["Original (Compat)"]
+def test_each_compat_node_gets_a_delegate_and_its_display_name():
+    registration = Registration()
+    add_pack(registration, PACK, lambda: {"Original": Original})
+    assert list(registration.node_class_mappings) == ["Original (Compat)", "Second (Compat)"]
+    assert registration.node_class_mappings["Original (Compat)"].RETURN_TYPES == ("INT",)
     assert registration.node_display_name_mappings == {"Original (Compat)": "Original (compatible)"}
-    assert not getattr(registration.node_class_mappings["Original (Compat)"], "DEPRECATED", False)
-    assert registration.replacements == FORWARD
+    assert registration.packs == [PACK]
 
 
-@pytest.mark.parametrize("signal", [
-    pytest.param({"version": "2.0"}, id="version-reaches-fixed_in"),
-    pytest.param({"marker": ["Original"]}, id="pyproject-marker"),
-    pytest.param({"source": "node.draw = () => {} // Original"}, id="broken-code-gone"),
-])
-def test_offers_the_swap_back_once_any_signal_says_fixed(custom_nodes, signal):
-    install(custom_nodes, **signal)
-    registration = build(custom_nodes)
-    assert registration.node_class_mappings["Original (Compat)"].DEPRECATED is True
-    assert SWAP_BACK in registration.replacements
-    assert FORWARD[0] not in registration.replacements
+def test_a_compat_type_declared_twice_is_refused_and_nothing_is_added():
+    registration = Registration()
+    add_pack(registration, PACK, lambda: {})
+    other = CompatPack(cnr_id="other-pack", upstream=UPSTREAM, nodes=[
+        CompatNode(original_type="Fresh", compat_type="Fresh (Compat)", issue="broken"),
+        CompatNode(original_type="Original", compat_type="Original (Compat)", issue="broken"),
+    ])
+    with pytest.raises(ValueError, match="already declared"):
+        add_pack(registration, other, lambda: {})
+    assert "Fresh (Compat)" not in registration.node_class_mappings
+    assert registration.packs == [PACK]
 
 
-def test_each_node_is_gated_on_its_own(custom_nodes):
-    install(custom_nodes, marker=["Frontend Only"])
-    assert build(custom_nodes).replacements == [FORWARD[0]]
+class FakeNodeReplace:
+    kinds = {"deprecated", "equivalent", "compatibility"}
+
+    def __init__(self, new_node_id, old_node_id, *, old_pack, kind):
+        if kind not in self.kinds:
+            raise ValueError(kind)
+        self.new_node_id, self.old_node_id, self.old_pack, self.kind = new_node_id, old_node_id, old_pack, kind
 
 
-def test_a_node_without_signature_retires_by_version_only(custom_nodes):
-    install(custom_nodes, source="")
-    assert FORWARD[1] in build(custom_nodes).replacements
+@pytest.fixture
+def host(monkeypatch):
+    registered = []
+    refused = set()
+
+    class NodeReplacement:
+        def register(self, entry):
+            if entry.old_node_id in refused:
+                raise RuntimeError("refused")
+            registered.append((entry.old_node_id, entry.new_node_id, entry.old_pack, entry.kind))
+
+    class ComfyAPISync:
+        node_replacement = NodeReplacement()
+
+    latest = types.ModuleType("comfy_api.latest")
+    latest.ComfyAPISync = ComfyAPISync
+    latest.io = types.SimpleNamespace(NodeReplace=FakeNodeReplace)
+    monkeypatch.setitem(sys.modules, "comfy_api", types.ModuleType("comfy_api"))
+    monkeypatch.setitem(sys.modules, "comfy_api.latest", latest)
+    return types.SimpleNamespace(registered=registered, refused=refused)
 
 
-def test_upstream_state_is_one_of_the_patch_states():
-    with pytest.raises(ValueError):
-        Upstream(repo="r", base_commit="c", state="PR open")
+def test_every_entry_is_registered_before_the_call_returns(host):
+    register_replacements([PACK])
+    assert host.registered == [
+        ("Original", "Original (Compat)", "example-pack", "compatibility"),
+        ("Second", "Second (Compat)", "example-pack", "compatibility"),
+    ]
 
 
-def test_entries_are_valid_node_replace_arguments(custom_nodes):
-    io = pytest.importorskip("comfy_api.latest._io")
-    install(custom_nodes)
-    for replacement in build(custom_nodes).replacements:
-        io.NodeReplace(**replacement.as_kwargs())
+def test_a_comfyui_without_the_kind_registers_nothing_and_logs_once(host, monkeypatch, caplog):
+    monkeypatch.setattr(FakeNodeReplace, "kinds", {"deprecated", "equivalent"})
+    with caplog.at_level(logging.ERROR):
+        register_replacements([PACK])
+    assert host.registered == []
+    assert [record.message for record in caplog.records] == [
+        "[ComfyCompatibilityNodes] This ComfyUI cannot register compatibility replacements"
+    ]
 
 
-def test_status_reports_each_item_for_the_frontend(custom_nodes):
-    pack = CompatPack(
-        cnr_id="example-pack",
-        upstream=PACK.upstream,
-        nodes=PACK.nodes,
-        extensions=[compat_extension("Double-click guard", issue="NC-18", broken_signature=BROKEN)],
-    )
-    assert build_registration(pack, [custom_nodes]).status == {
-        "example-pack": {
-            "installed": False,
-            "version": None,
-            "items": {key: {"fixed": False, "active": False}
-                      for key in ("Original", "Frontend Only", "Double-click guard")},
-        }
-    }
-    install(custom_nodes, marker=["Double-click guard"])
-    status = build_registration(pack, [custom_nodes], lambda: {"Original": Original}).status["example-pack"]
-    assert status["installed"] is True and status["version"] == "1.9"
-    assert status["items"]["Original"] == {"fixed": False, "active": True}
-    assert status["items"]["Double-click guard"] == {"fixed": True, "active": False}
+def test_a_refused_entry_is_logged_and_the_rest_are_registered(host, caplog):
+    host.refused.add("Original")
+    with caplog.at_level(logging.ERROR):
+        register_replacements([PACK])
+    assert host.registered == [("Second", "Second (Compat)", "example-pack", "compatibility")]
+    assert "Original" in caplog.text

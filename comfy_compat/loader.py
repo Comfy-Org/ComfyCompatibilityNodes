@@ -1,38 +1,60 @@
-"""Load every compat/<cnr_id>/ folder and combine what each registers."""
+"""Find the compat folders and the installed packs they replace nodes for."""
 from __future__ import annotations
 
 import importlib
 import logging
 from pathlib import Path
-from typing import Callable, Iterable, Mapping
+from typing import Iterable
 
-from .nodes import _node_class_mappings
-from .registration import CompatPack, Registration, build_registration
+from .declarations import CompatPack
+from .delegate import NodeMappings, comfyui_node_mappings
+from .registration import Registration, add_pack
 
 
-def load_compat_folders(
+def compat_folders(compat_dir: Path) -> list[Path]:
+    return sorted(
+        folder
+        for folder in compat_dir.iterdir()
+        if (folder / "__init__.py").is_file() and not folder.name.startswith(("_", "."))
+    )
+
+
+def load_pack(package: str, folder: Path) -> CompatPack:
+    pack = importlib.import_module(f"{package}.compat.{folder.name}").PACK
+    if not isinstance(pack, CompatPack) or pack.cnr_id != folder.name.lower():
+        raise ValueError(f"compat/{folder.name} must define PACK = CompatPack(cnr_id={folder.name.lower()!r}, ...)")
+    return pack
+
+
+def installed_pack_ids(custom_nodes_dirs: Iterable[str | Path]) -> set[str]:
+    """Lowercased folder names of the enabled packs: the identity the frontend matches old_pack against."""
+    return {
+        path.name.lower()
+        for root in map(Path, custom_nodes_dirs)
+        if root.is_dir()
+        for path in root.iterdir()
+        if path.is_dir() and not path.name.endswith(".disabled") and not path.name.startswith(".")
+        and path.name != "__pycache__"
+    }
+
+
+def load_registration(
     package: str,
     compat_dir: Path,
     custom_nodes_dirs: Iterable[str | Path],
-    mappings: Callable[[], Mapping[str, type]] = _node_class_mappings,
+    mappings: NodeMappings = comfyui_node_mappings,
 ) -> Registration:
-    """Import <package>.compat.<folder> for each folder with an __init__.py and build its PACK.
+    """The registration for every compat folder whose original pack is installed.
 
-    One broken folder is logged and skipped, so it cannot take the other replacements down.
+    A folder that fails to load is logged and skipped, so it cannot take the others down.
     """
-    custom_nodes_dirs = list(custom_nodes_dirs)
-    combined = Registration()
-    for folder in sorted(compat_dir.iterdir()):
-        if not (folder / "__init__.py").is_file() or folder.name.startswith(("_", ".")):
-            continue
+    installed = installed_pack_ids(custom_nodes_dirs)
+    registration = Registration()
+    for folder in compat_folders(compat_dir):
         try:
-            module = importlib.import_module(f"{package}.compat.{folder.name}")
-            pack = getattr(module, "PACK", None)
-            if not isinstance(pack, CompatPack):
-                raise TypeError("compat folder must define PACK = CompatPack(...)")
-            if pack.cnr_id != folder.name.lower():
-                raise ValueError(f"PACK.cnr_id {pack.cnr_id!r} does not match its folder name")
-            combined.extend(build_registration(pack, custom_nodes_dirs, mappings))
+            pack = load_pack(package, folder)
+            if pack.cnr_id in installed:
+                add_pack(registration, pack, mappings)
         except Exception:
             logging.exception("[ComfyCompatibilityNodes] Skipping compat/%s", folder.name)
-    return combined
+    return registration

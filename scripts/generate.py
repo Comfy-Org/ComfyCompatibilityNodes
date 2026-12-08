@@ -1,9 +1,9 @@
-"""Regenerate node_replacements.json and PATCHES.md from the PACK declarations."""
+"""Regenerate PATCHES.md from the PACK declarations."""
 import importlib
 
 from _package import PACKAGE, ROOT
 
-catalog = importlib.import_module(f"{PACKAGE}.comfy_compat.catalog")
+patch_index = importlib.import_module(f"{PACKAGE}.comfy_compat.patch_index")
 
 if __name__ == "__main__":
-    catalog.write_generated(ROOT, catalog.load_packs(PACKAGE, ROOT / "compat"))
+    patch_index.write_patches(ROOT, patch_index.load_packs(PACKAGE, ROOT / "compat"))

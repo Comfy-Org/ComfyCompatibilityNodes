@@ -1,0 +1,58 @@
+import subprocess
+
+import pytest
+
+from ComfyCompatibilityNodes.comfy_compat.declarations import PATCH_AUTHOR
+from ComfyCompatibilityNodes.comfy_compat.patching import write_patch
+
+
+def git(checkout, *args):
+    return subprocess.run(["git", "-C", str(checkout), *args], check=True, capture_output=True, text=True).stdout
+
+
+@pytest.fixture
+def clone(tmp_path):
+    checkout = tmp_path / "original"
+    checkout.mkdir()
+    git(checkout, "init", "--quiet")
+    (checkout / "node.js").write_text("node.onDrawForeground = draw\n")
+    git(checkout, "add", "-A")
+    git(checkout, "-c", "user.name=Upstream", "-c", "user.email=upstream@example.invalid", "commit", "--quiet", "-m", "base")
+    return checkout
+
+
+def head(checkout):
+    return git(checkout, "rev-parse", "HEAD").strip()
+
+
+def test_the_fix_is_written_as_the_compat_author_and_the_clone_is_left_clean(clone, tmp_path):
+    base = head(clone)
+    (clone / "node.js").write_text("node.addDOMWidget('slider', 'div', slider)\n")
+    (clone / "slider.js").write_text("export const slider = 1\n")
+    patch = tmp_path / "upstream.patch"
+    write_patch(clone, base, "Draw the slider as a DOM widget", patch)
+    text = patch.read_text()
+    assert f"From: {PATCH_AUTHOR}" in text
+    assert "Subject: [PATCH] Draw the slider as a DOM widget" in text
+    assert "+node.addDOMWidget('slider', 'div', slider)" in text and "slider.js" in text
+    assert head(clone) == base
+    assert git(clone, "status", "--porcelain") == ""
+    assert (clone / "node.js").read_text() == "node.onDrawForeground = draw\n"
+
+
+def test_a_clone_not_at_the_base_commit_is_refused_untouched(clone, tmp_path):
+    (clone / "node.js").write_text("fixed\n")
+    with pytest.raises(ValueError, match="must be checked out at"):
+        write_patch(clone, "0" * 40, "subject", tmp_path / "upstream.patch")
+    assert (clone / "node.js").read_text() == "fixed\n"
+    assert not (tmp_path / "upstream.patch").exists()
+
+
+def test_a_patch_that_cannot_be_written_leaves_the_fix_in_the_clone(clone, tmp_path):
+    base = head(clone)
+    (clone / "node.js").write_text("fixed\n")
+    with pytest.raises(OSError):
+        write_patch(clone, base, "subject", tmp_path / "missing-folder" / "upstream.patch")
+    assert head(clone) == base
+    assert (clone / "node.js").read_text() == "fixed\n"
+    assert git(clone, "diff", "--cached") == ""

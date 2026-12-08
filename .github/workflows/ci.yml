@@ -7,16 +7,13 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.13"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python-version }}
       - run: pip install pytest
-      - name: Fetch the original packs at their pinned commits
-        run: python scripts/fetch_pinned.py "$RUNNER_TEMP/pinned"
-      - name: Test, including signatures and schemas against the pinned originals
-        run: python -m pytest
-        env:
-          COMFY_COMPAT_PACKS_DIR: ${{ runner.temp }}/pinned
-          COMFY_COMPAT_REQUIRE_PINNED: "1"
+      - run: python -m pytest

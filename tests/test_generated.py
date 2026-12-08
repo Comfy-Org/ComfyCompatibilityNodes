@@ -1,27 +1,32 @@
 import pytest
 
-from ComfyCompatibilityNodes.comfy_compat import PATCH_AUTHOR
-from ComfyCompatibilityNodes.comfy_compat.catalog import (
-    MANIFEST,
-    PATCHES,
-    load_packs,
-    read_upstream_status,
-    render_manifest,
-    render_patches,
-)
+from ComfyCompatibilityNodes.comfy_compat.patch_index import PATCHES, load_packs, render_patches
+from ComfyCompatibilityNodes.comfy_compat.declarations import PATCH_AUTHOR, CompatNode, CompatPack, Upstream
 
 from support import PACKAGE, ROOT
 
 PACKS = load_packs(PACKAGE, ROOT / "compat")
 
 
-def test_manifest_is_up_to_date():
-    assert (ROOT / MANIFEST).read_text() == render_manifest(PACKS), "run python scripts/generate.py"
-
-
 def test_patches_index_is_up_to_date():
-    assert (ROOT / PATCHES).read_text() == render_patches(PACKS, read_upstream_status(ROOT)), \
-        "run python scripts/generate.py"
+    assert (ROOT / PATCHES).read_text() == render_patches(PACKS), "run python scripts/generate.py"
+
+
+def example(state):
+    return CompatPack(
+        cnr_id="example-pack",
+        upstream=Upstream(repo="https://example.invalid/pack", base_commit="a" * 40, state=state),
+        nodes=[CompatNode(original_type="A|B", compat_type="A|B (Compat)", issue="first line\nsecond | line")],
+    )
+
+
+def test_a_row_links_the_patch_only_once_it_is_prepared():
+    assert render_patches([example(None)]).splitlines()[-1] == (
+        "| example-pack | `A\\|B` | first line second \\| line | not prepared yet "
+        "| [`aaaaaaaaaa`](https://example.invalid/pack/commit/" + "a" * 40 + ") | not prepared yet |"
+    )
+    assert "| [`upstream.patch`](compat/example-pack/upstream.patch) |" in render_patches([example("sent")])
+    assert render_patches([example("sent")]).splitlines()[-1].endswith("| sent |")
 
 
 @pytest.mark.parametrize("pack", PACKS, ids=lambda pack: pack.cnr_id)
@@ -36,3 +41,4 @@ def test_prepared_patches_exist_and_name_the_compat_author(pack):
 @pytest.mark.parametrize("pack", PACKS, ids=lambda pack: pack.cnr_id)
 def test_folder_documents_its_upstream_fix(pack):
     assert (ROOT / "compat" / pack.cnr_id / "UPSTREAM.md").is_file()
+

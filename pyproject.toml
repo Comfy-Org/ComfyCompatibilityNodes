@@ -1,6 +1,6 @@
 [project]
 name = "comfycompatibilitynodes"
-description = "Nodes 2.0-safe replacements for custom nodes, offered to the user until each pack ships a fix."
+description = "Nodes 2.0-safe stand-ins for custom nodes, swapped in only with the user's consent."
 version = "0.1.0"
 license = { text = "GPL-3.0" }
 requires-python = ">=3.10"
@@ -17,4 +17,5 @@ DisplayName = "Comfy Compatibility Nodes"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "--import-mode=importlib"
+pythonpath = ["tests", "scripts"]
+addopts = "--import-mode=importlib -p pack_under_test"

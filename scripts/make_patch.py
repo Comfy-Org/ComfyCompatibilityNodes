@@ -1,39 +1,27 @@
-"""Write compat/<cnr_id>/upstream.patch from a checkout of the original pack with the fix applied.
+"""Write compat/<cnr_id>/upstream.patch from a clone of the original pack with the fix in its work tree.
 
-Usage: python scripts/make_patch.py <cnr_id> <checkout>
+Usage: python scripts/make_patch.py <cnr_id> <clone> "<commit subject>"
 
-The checkout must be a git clone of Upstream.repo at Upstream.base_commit, with the fix in its
-working tree. The fix is committed as PATCH_AUTHOR and exported with git format-patch.
-Nothing is pushed anywhere.
+The clone must be at Upstream.base_commit. Afterwards it is back at that commit with a clean
+work tree; the fix lives in upstream.patch. Nothing is pushed anywhere.
 """
 import importlib
-import subprocess
 import sys
 from pathlib import Path
 
 from _package import PACKAGE, ROOT
 
-catalog = importlib.import_module(f"{PACKAGE}.comfy_compat.catalog")
-registration = importlib.import_module(f"{PACKAGE}.comfy_compat.registration")
+loader = importlib.import_module(f"{PACKAGE}.comfy_compat.loader")
+patching = importlib.import_module(f"{PACKAGE}.comfy_compat.patching")
 
 
-def git(checkout: Path, *args: str) -> str:
-    return subprocess.run(["git", "-C", str(checkout), *args], check=True, capture_output=True, text=True).stdout
-
-
-def main(cnr_id: str, checkout: Path) -> None:
-    pack = next(pack for pack in catalog.load_packs(PACKAGE, ROOT / "compat") if pack.cnr_id == cnr_id.lower())
-    base = pack.upstream.base_commit
-    if git(checkout, "rev-parse", "HEAD").strip() != base:
-        sys.exit(f"{checkout} must be checked out at {base}")
-    name, email = registration.PATCH_AUTHOR.rstrip(">").split(" <")
-    git(checkout, "add", "-A")
-    git(checkout, "-c", f"user.name={name}", "-c", f"user.email={email}", "commit", "--quiet",
-        f"--author={registration.PATCH_AUTHOR}", "-m", f"Make {', '.join(n.original_type for n in pack.nodes)} work on Nodes 2.0")
-    patch = git(checkout, "format-patch", "--stdout", base)
-    (ROOT / "compat" / pack.cnr_id / pack.upstream.patch).write_text(patch)
-    git(checkout, "reset", "--quiet", "--soft", base)
+def main(cnr_id: str, checkout: Path, subject: str) -> None:
+    folder = ROOT / "compat" / cnr_id.lower()
+    pack = loader.load_pack(PACKAGE, folder)
+    patching.write_patch(checkout, pack.upstream.base_commit, subject, folder / pack.upstream.patch)
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], Path(sys.argv[2]))
+    if len(sys.argv) != 4:
+        sys.exit(__doc__)
+    main(sys.argv[1], Path(sys.argv[2]), sys.argv[3])
