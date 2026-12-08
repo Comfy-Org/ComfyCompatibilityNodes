@@ -1,17 +1,17 @@
-From 054f39759b2504bbd0d4ac1cb9a4b97207bc1ffb Mon Sep 17 00:00:00 2001
+From 525de47db9ba3e491247004b6032a23e1f4d0bc1 Mon Sep 17 00:00:00 2001
 From: Comfy Compatibility <compat@comfy.org>
-Date: Tue, 8 Dec 2026 02:36:01 -0800
-Subject: [PATCH] fix: draw Gradient Generator, Save Images and Image Adjuster
- in DOM widgets so they work on Nodes 2.0
+Date: Tue, 8 Dec 2026 02:46:37 -0800
+Subject: [PATCH] Make FL_GradGenerator, FL_SaveImages, FL_ImageAdjuster work
+ on Nodes 2.0
 
 ---
- .../experiments/GradientImageGenerator.js     | 253 +++++++++++-------
- web/nodes/image/FL_ImageAdjuster.js           |  62 ++---
- web/nodes/image/FL_SaveImages.js              | 138 ++++------
- 3 files changed, 224 insertions(+), 229 deletions(-)
+ .../experiments/GradientImageGenerator.js     | 249 ++++++++++--------
+ web/nodes/image/FL_ImageAdjuster.js           |  60 ++---
+ web/nodes/image/FL_SaveImages.js              | 136 ++++------
+ 3 files changed, 216 insertions(+), 229 deletions(-)
 
 diff --git a/web/nodes/experiments/GradientImageGenerator.js b/web/nodes/experiments/GradientImageGenerator.js
-index cff0369..5f875d7 100644
+index cff0369..c6c7363 100644
 --- a/web/nodes/experiments/GradientImageGenerator.js
 +++ b/web/nodes/experiments/GradientImageGenerator.js
 @@ -10,17 +10,10 @@ app.registerExtension({
@@ -36,7 +36,7 @@ index cff0369..5f875d7 100644
  
      let gradientColors = [
          { pos: 0, color: [255, 0, 0] },
-@@ -34,17 +27,46 @@ function addGradientImageGenerator(node) {
+@@ -34,17 +27,44 @@ function addGradientImageGenerator(node) {
      let activeSliderIndex = -1;
  
      // Find existing widgets
@@ -56,8 +56,6 @@ index cff0369..5f875d7 100644
 +        return null;
 +    }
 +
-+    // Initialize gradient_colors widget; a loaded workflow restores its own
-+    // value in onConfigure below.
 +    if (gradientColorsWidget && !parseGradientColors(gradientColorsWidget.value)) {
          gradientColorsWidget.value = JSON.stringify(gradientColors);
      }
@@ -89,12 +87,10 @@ index cff0369..5f875d7 100644
      // Add custom widgets
      const addColorWidget = node.addWidget("button", "+", null, () => {
          const newPos = gradientColors.length > 0 ?
-@@ -61,10 +83,76 @@ function addGradientImageGenerator(node) {
+@@ -61,10 +81,74 @@ function addGradientImageGenerator(node) {
          }
      });
  
-+    // The editor is a DOM widget with its own canvas and pointer events, so it
-+    // works on the classic canvas and on Nodes 2.0 alike.
 +    const canvas = document.createElement("canvas");
 +    canvas.className = "fl-gradient-editor";
 +    canvas.style.cssText = "width:100%;height:100%;display:block;touch-action:none;";
@@ -166,7 +162,7 @@ index cff0369..5f875d7 100644
          node.setDirtyCanvas(true);
      }
  
-@@ -110,66 +198,33 @@ function addGradientImageGenerator(node) {
+@@ -110,66 +194,33 @@ function addGradientImageGenerator(node) {
          });
      }
  
@@ -251,7 +247,7 @@ index cff0369..5f875d7 100644
                  // Add new color stop
                  const newStop = { pos: clickedPos, color: [255, 255, 255] };
                  gradientColors.push(newStop);
-@@ -178,63 +233,53 @@ function addGradientImageGenerator(node) {
+@@ -178,63 +229,53 @@ function addGradientImageGenerator(node) {
              }
              updateColorOutput();
          } else if (localY >= GRADIENT_HEIGHT + MARGIN) {
@@ -343,7 +339,7 @@ index cff0369..5f875d7 100644
  }
 \ No newline at end of file
 diff --git a/web/nodes/image/FL_ImageAdjuster.js b/web/nodes/image/FL_ImageAdjuster.js
-index e622aeb..8cca01a 100644
+index e622aeb..7efeb4c 100644
 --- a/web/nodes/image/FL_ImageAdjuster.js
 +++ b/web/nodes/image/FL_ImageAdjuster.js
 @@ -3,11 +3,7 @@ import { api } from "../../../../scripts/api.js";
@@ -359,7 +355,7 @@ index e622aeb..8cca01a 100644
  }
  
  app.registerExtension({
-@@ -77,49 +73,29 @@ function addImageAdjusterUI(node) {
+@@ -77,49 +73,27 @@ function addImageAdjusterUI(node) {
          node.triggerSlot(0);
      }
  
@@ -399,8 +395,6 @@ index e622aeb..8cca01a 100644
 -            }
 -        }
 -    };
-+    // Add image preview as a DOM widget so the frontend places it below the
-+    // widgets on both the classic canvas and Nodes 2.0.
 +    const img = document.createElement("img");
 +    img.style.cssText = "width:100%;height:100%;object-fit:contain;display:block;";
 +    const preview = node.addDOMWidget("preview", "img", img, {
@@ -428,7 +422,7 @@ index e622aeb..8cca01a 100644
      function updateNodeSize() {
          node.size[0] = Math.max(MIN_WIDTH, node.size[0]);
 diff --git a/web/nodes/image/FL_SaveImages.js b/web/nodes/image/FL_SaveImages.js
-index 9798bca..4a0fa62 100644
+index 9798bca..7a1cbcb 100644
 --- a/web/nodes/image/FL_SaveImages.js
 +++ b/web/nodes/image/FL_SaveImages.js
 @@ -10,8 +10,6 @@ app.registerExtension({
@@ -480,7 +474,7 @@ index 9798bca..4a0fa62 100644
      }
  
      function countTotalFolders(folder) {
-@@ -122,83 +114,65 @@ function addFolderStructureUI(node) {
+@@ -122,83 +114,63 @@ function addFolderStructureUI(node) {
  
      refreshButton.callback = refreshFolderStructure;
  
@@ -517,8 +511,6 @@ index 9798bca..4a0fa62 100644
 -
 -            y += FOLDER_HEIGHT;
 -            y = drawFolderStructure(ctx, x, y, folder, level + 1);
-+    // The folder tree is a DOM widget so it is placed below the buttons and
-+    // receives its own clicks on the classic canvas and on Nodes 2.0.
 +    const treeElement = document.createElement("div");
 +    treeElement.className = "fl-save-images-folder-tree";
 +    treeElement.style.cssText = "background:#2A2A2A;color:#ffffff;font:14px Arial;padding:6px 10px;box-sizing:border-box;width:100%;height:100%;overflow:auto;user-select:none;";

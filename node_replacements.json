@@ -7,6 +7,27 @@
       "new_node_id": "mxSlider (Compat)",
       "kind": "compatibility",
       "fixed_in": null
+    },
+    {
+      "old_pack": "comfyui_fill-nodes",
+      "old_node_id": "FL_GradGenerator",
+      "new_node_id": "FL_GradGenerator (Compat)",
+      "kind": "compatibility",
+      "fixed_in": null
+    },
+    {
+      "old_pack": "comfyui_fill-nodes",
+      "old_node_id": "FL_SaveImages",
+      "new_node_id": "FL_SaveImages (Compat)",
+      "kind": "compatibility",
+      "fixed_in": null
+    },
+    {
+      "old_pack": "comfyui_fill-nodes",
+      "old_node_id": "FL_ImageAdjuster",
+      "new_node_id": "FL_ImageAdjuster (Compat)",
+      "kind": "compatibility",
+      "fixed_in": null
     }
   ]
 }

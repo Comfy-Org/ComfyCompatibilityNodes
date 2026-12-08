@@ -1,4 +1,3 @@
-// Nodes 2.0-safe frontend for FL_SaveImages (Compat). Same code as upstream.patch, keyed on the compatibility type.
 import { app } from "../../../../scripts/app.js";
 
 app.registerExtension({
@@ -115,8 +114,6 @@ function addFolderStructureUI(node) {
 
     refreshButton.callback = refreshFolderStructure;
 
-    // The folder tree is a DOM widget so it is placed below the buttons and
-    // receives its own clicks on the classic canvas and on Nodes 2.0.
     const treeElement = document.createElement("div");
     treeElement.className = "fl-save-images-folder-tree";
     treeElement.style.cssText = "background:#2A2A2A;color:#ffffff;font:14px Arial;padding:6px 10px;box-sizing:border-box;width:100%;height:100%;overflow:auto;user-select:none;";

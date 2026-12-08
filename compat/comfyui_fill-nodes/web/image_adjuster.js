@@ -1,4 +1,3 @@
-// Nodes 2.0-safe frontend for FL_ImageAdjuster (Compat). Same code as upstream.patch, keyed on the compatibility type.
 import { app } from "../../../../scripts/app.js";
 import { api } from "../../../../scripts/api.js";
 
@@ -74,8 +73,6 @@ function addImageAdjusterUI(node) {
         node.triggerSlot(0);
     }
 
-    // Add image preview as a DOM widget so the frontend places it below the
-    // widgets on both the classic canvas and Nodes 2.0.
     const img = document.createElement("img");
     img.style.cssText = "width:100%;height:100%;object-fit:contain;display:block;";
     const preview = node.addDOMWidget("preview", "img", img, {

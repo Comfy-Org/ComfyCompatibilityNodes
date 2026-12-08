@@ -1,4 +1,3 @@
-// Nodes 2.0-safe frontend for FL_GradGenerator (Compat). Same code as upstream.patch, keyed on the compatibility type.
 import { app } from "../../../../scripts/app.js";
 
 app.registerExtension({
@@ -38,8 +37,6 @@ function addGradientImageGenerator(node) {
         return null;
     }
 
-    // Initialize gradient_colors widget; a loaded workflow restores its own
-    // value in onConfigure below.
     if (gradientColorsWidget && !parseGradientColors(gradientColorsWidget.value)) {
         gradientColorsWidget.value = JSON.stringify(gradientColors);
     }
@@ -84,8 +81,6 @@ function addGradientImageGenerator(node) {
         }
     });
 
-    // The editor is a DOM widget with its own canvas and pointer events, so it
-    // works on the classic canvas and on Nodes 2.0 alike.
     const canvas = document.createElement("canvas");
     canvas.className = "fl-gradient-editor";
     canvas.style.cssText = "width:100%;height:100%;display:block;touch-action:none;";
