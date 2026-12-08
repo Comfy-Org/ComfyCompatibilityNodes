@@ -32,7 +32,7 @@ web/<pack id>/           frontend code for that pack's stand-ins, if they need a
 PATCHES.md               generated: every node's issue, patch, base commit and state
 scripts/                 generate.py, make_patch.py
 template/                copy this folder to start a new compat/<pack id>/
-tests/                   pytest; tests/web/*.test.mjs run under Node.js 22 or later
+tests/                   pytest; tests/web/*.test.mjs run under Node.js when it is installed
 ```
 
 ## Frontend code for a stand-in
@@ -50,11 +50,11 @@ app.registerExtension(
   })
 )
 ```
-- `scopedExtension` accepts only `beforeRegisterNodeDef` (matched on `nodeData.name`), `nodeCreated` and `loadedGraphNode` (matched on `node.comfyClass`), and only types ending in ` (Compat)`. Anything app-wide, such as `setup`, throws when the file loads, so the browser console shows the error and the file registers nothing.
+- `scopedExtension` accepts only `beforeRegisterNodeDef` (matched on `nodeData.name`), `nodeCreated` and `loadedGraphNode` (matched on `node.comfyClass`), and only types ending in ` (Compat)`. Anything app-wide, such as `setup`, or a missing `types` list, throws when the file loads: the browser console shows the error and that extension is not registered.
 - A stand-in is registered only when its original pack is installed, so code for a folder whose original is missing matches nothing and does nothing.
-- Import the app relatively, as above: the URL contains this pack's install folder name, which varies.
+- Import everything relatively, as above. `compatExtension.js` sits under this pack's install folder, whose name varies, and ComfyUI may be served under a path prefix. A file in a nested folder needs one more `../`.
 - Nothing else global either: no patching of LiteGraph or app prototypes, and no listeners outside the node's own widgets.
-- `tests/test_web.py` checks every folder: it must match a `compat/<pack id>/`, any extension it registers must go through `scopedExtension` with its own pack id and stand-in types, and it must import nothing by absolute path. A module that only exports helpers for the folder's other files registers nothing and is allowed.
+- `tests/test_web.py` checks every `.js` and `.mjs` file in `web/`: its folder must match a `compat/<pack id>/`, every extension it registers must be written as `registerExtension(scopedExtension({ pack: '<its folder>', ...` , every `(Compat)` type it names must be one of that folder's stand-ins, and every import must be relative. A module that only exports helpers for the folder's other files registers nothing and is allowed. These are text checks that catch mistakes, not a sandbox; review still decides.
 
 ## The contract for a compat folder
 ```python

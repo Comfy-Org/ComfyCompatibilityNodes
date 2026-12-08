@@ -10,6 +10,8 @@ const TYPE_OF_HOOK = new Map([
  */
 export function scopedExtension({ pack, name, types, ...hooks }) {
   const extensionName = `Comfy.Compat.${pack}.${name}`
+  if (!Array.isArray(types) || types.length === 0)
+    throw new Error(`${extensionName}: types must list this folder's stand-ins`)
   const own = new Set(types)
   for (const type of own)
     if (!type.endsWith(' (Compat)'))
@@ -19,8 +21,9 @@ export function scopedExtension({ pack, name, types, ...hooks }) {
     const typeOf = TYPE_OF_HOOK.get(hook)
     if (!typeOf)
       throw new Error(`${extensionName}: ${hook} is not a per-node hook`)
-    extension[hook] = (...args) =>
-      own.has(typeOf(...args)) ? run(...args) : undefined
+    extension[hook] = function (...args) {
+      return own.has(typeOf(...args)) ? run.apply(this, args) : undefined
+    }
   }
   return extension
 }

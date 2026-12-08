@@ -62,6 +62,6 @@ def test_every_compat_folder_loads_under_comfyuis_module_name(load_entrypoint):
     assert sorted(module.NODE_CLASS_MAPPINGS) == sorted(node.compat_type for pack in packs for node in pack.nodes)
 
 
-def test_comfyui_serves_the_web_folder_even_when_no_original_pack_is_installed(load_entrypoint):
+def test_the_web_folder_is_declared_even_when_no_original_pack_is_installed(load_entrypoint):
     module, _ = load_entrypoint()
     assert (ROOT / module.WEB_DIRECTORY / "compatExtension.js").is_file()
