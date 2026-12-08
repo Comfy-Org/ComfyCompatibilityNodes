@@ -4,13 +4,14 @@ import subprocess
 
 import pytest
 
+from ComfyCompatibilityNodes.comfy_compat.declarations import COMPAT_SUFFIX
 from ComfyCompatibilityNodes.comfy_compat.patch_index import load_packs
 
 from _package import PACKAGE, ROOT
 
 HELPER = "compatExtension.js"
 SCOPED_REGISTRATION = re.compile(r"""registerExtension\(\s*scopedExtension\(\{\s*pack:\s*['"]([^'"]*)['"]""")
-COMPAT_TYPE = re.compile(r"""['"`]([^'"`\n]* \(Compat\))['"`]""")
+COMPAT_TYPE = re.compile(r"""['"`]([^'"`\n]*""" + re.escape(COMPAT_SUFFIX) + r""")['"`]""")
 UNSCOPED = "registers an extension not written as registerExtension(scopedExtension({ pack: ..."
 NON_RELATIVE_IMPORT = re.compile(r"""(?<![^.]\.)\b(?:from|import\s*\(?)\s*['"`](?!\.\.?/)""")
 SCRIPTS = ("*.js", "*.mjs")
