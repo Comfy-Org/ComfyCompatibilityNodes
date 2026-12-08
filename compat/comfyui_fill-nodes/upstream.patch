@@ -1,0 +1,620 @@
+From 054f39759b2504bbd0d4ac1cb9a4b97207bc1ffb Mon Sep 17 00:00:00 2001
+From: Comfy Compatibility <compat@comfy.org>
+Date: Tue, 8 Dec 2026 02:36:01 -0800
+Subject: [PATCH] fix: draw Gradient Generator, Save Images and Image Adjuster
+ in DOM widgets so they work on Nodes 2.0
+
+---
+ .../experiments/GradientImageGenerator.js     | 253 +++++++++++-------
+ web/nodes/image/FL_ImageAdjuster.js           |  62 ++---
+ web/nodes/image/FL_SaveImages.js              | 138 ++++------
+ 3 files changed, 224 insertions(+), 229 deletions(-)
+
+diff --git a/web/nodes/experiments/GradientImageGenerator.js b/web/nodes/experiments/GradientImageGenerator.js
+index cff0369..5f875d7 100644
+--- a/web/nodes/experiments/GradientImageGenerator.js
++++ b/web/nodes/experiments/GradientImageGenerator.js
+@@ -10,17 +10,10 @@ app.registerExtension({
+ });
+ 
+ function addGradientImageGenerator(node) {
+-    // New constants for UI adjustment
+-    const UI_OFFSET_X = 0;  // Adjust this to move UI elements horizontally
+-    const UI_OFFSET_Y = 50;  // Adjust this to move UI elements vertically
+-    const UI_SCALE = 1;     // Adjust this to scale UI elements (1 is normal size)
+-
+-    const PADDING = 10 * UI_SCALE;
+-    const WIDGET_HEIGHT = 20 * UI_SCALE;
+-    const GRADIENT_HEIGHT = 40 * UI_SCALE;
+-    const MARGIN = 7 * UI_SCALE;
+-    const COLOR_PREVIEW_SIZE = 30 * UI_SCALE;
+-    const SLIDER_HEIGHT = 20 * UI_SCALE;
++    const GRADIENT_HEIGHT = 40;
++    const MARGIN = 7;
++    const COLOR_PREVIEW_SIZE = 30;
++    const SLIDER_HEIGHT = 20;
+ 
+     let gradientColors = [
+         { pos: 0, color: [255, 0, 0] },
+@@ -34,17 +27,46 @@ function addGradientImageGenerator(node) {
+     let activeSliderIndex = -1;
+ 
+     // Find existing widgets
+-    const widthWidget = node.widgets.find(w => w.name === "width");
+-    const heightWidget = node.widgets.find(w => w.name === "height");
+-    const colorModeWidget = node.widgets.find(w => w.name === "color_mode");
+-    const interpolationWidget = node.widgets.find(w => w.name === "interpolation");
+     const gradientColorsWidget = node.widgets.find(w => w.name === "gradient_colors");
+ 
+-    // Initialize gradient_colors widget
+-    if (gradientColorsWidget) {
++    function parseGradientColors(value) {
++        try {
++            const stops = JSON.parse(value);
++            if (Array.isArray(stops) && stops.length >= 2) return stops;
++        } catch {}
++        return null;
++    }
++
++    // Initialize gradient_colors widget; a loaded workflow restores its own
++    // value in onConfigure below.
++    if (gradientColorsWidget && !parseGradientColors(gradientColorsWidget.value)) {
+         gradientColorsWidget.value = JSON.stringify(gradientColors);
+     }
+ 
++    function loadFromWidget() {
++        const stops = gradientColorsWidget && parseGradientColors(gradientColorsWidget.value);
++        if (!stops) return;
++        gradientColors = stops;
++        selectedStop = gradientColors[0];
++        redraw();
++    }
++
++    if (gradientColorsWidget) {
++        const callback = gradientColorsWidget.callback;
++        gradientColorsWidget.callback = function () {
++            const result = callback?.apply(this, arguments);
++            loadFromWidget();
++            return result;
++        };
++    }
++
++    const onConfigure = node.onConfigure;
++    node.onConfigure = function () {
++        const result = onConfigure?.apply(this, arguments);
++        loadFromWidget();
++        return result;
++    };
++
+     // Add custom widgets
+     const addColorWidget = node.addWidget("button", "+", null, () => {
+         const newPos = gradientColors.length > 0 ?
+@@ -61,10 +83,76 @@ function addGradientImageGenerator(node) {
+         }
+     });
+ 
++    // The editor is a DOM widget with its own canvas and pointer events, so it
++    // works on the classic canvas and on Nodes 2.0 alike.
++    const canvas = document.createElement("canvas");
++    canvas.className = "fl-gradient-editor";
++    canvas.style.cssText = "width:100%;height:100%;display:block;touch-action:none;";
++    const editorWidget = node.addDOMWidget("gradient_editor", "canvas", canvas, {
++        serialize: false,
++        hideOnZoom: false,
++        getMinHeight: () => 200
++    });
++    editorWidget.serialize = false;
++
++    function canvasWidth() {
++        return canvas.clientWidth;
++    }
++
++    function canvasHeight() {
++        return canvas.clientHeight;
++    }
++
++    function redraw() {
++        const ratio = window.devicePixelRatio || 1;
++        const width = canvasWidth();
++        const height = canvasHeight();
++        if (!width || !height) return;
++        if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
++            canvas.width = Math.round(width * ratio);
++            canvas.height = Math.round(height * ratio);
++        }
++        const ctx = canvas.getContext("2d");
++        ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
++        ctx.clearRect(0, 0, width, height);
++        ctx.font = "12px Arial";
++
++        // Draw gradient preview
++        drawGradient(ctx, 0, 0, width, GRADIENT_HEIGHT);
++        ctx.strokeStyle = "#666";
++        ctx.lineWidth = 1;
++        ctx.strokeRect(0, 0, width, GRADIENT_HEIGHT);
++
++        // Draw color stops
++        gradientColors.forEach((stop) => {
++            const x = stop.pos * width;
++            ctx.fillStyle = rgbToHex(...stop.color);
++            ctx.beginPath();
++            ctx.moveTo(x, GRADIENT_HEIGHT);
++            ctx.lineTo(x - 5, GRADIENT_HEIGHT + 10);
++            ctx.lineTo(x + 5, GRADIENT_HEIGHT + 10);
++            ctx.closePath();
++            ctx.fill();
++            ctx.strokeStyle = stop === selectedStop ? "white" : "#666";
++            ctx.lineWidth = (isMoving && movingType === 'marker' && stop === selectedStop) ? 3 : 1;
++            ctx.stroke();
++        });
++
++        // Draw color editor
++        drawColorEditor(ctx, 0, GRADIENT_HEIGHT + MARGIN, width, editorHeight());
++    }
++
++    new ResizeObserver(redraw).observe(canvas);
++
++    function editorHeight() {
++        return canvasHeight() - GRADIENT_HEIGHT - MARGIN;
++    }
++
+     function updateColorOutput() {
+         if (gradientColorsWidget) {
+             gradientColorsWidget.value = JSON.stringify(gradientColors);
+         }
++        redraw();
+         node.setDirtyCanvas(true);
+     }
+ 
+@@ -110,66 +198,33 @@ function addGradientImageGenerator(node) {
+         });
+     }
+ 
+-    node.onDrawBackground = function(ctx) {
+-        if (!this.flags.collapsed) {
+-            const width = (this.size[0] - PADDING * 2) * UI_SCALE;
+-            let y = (PADDING + (WIDGET_HEIGHT + MARGIN) * 6) * UI_SCALE + UI_OFFSET_Y; // Adjusted to draw under input fields
+-
+-            // Apply UI_OFFSET_X and UI_SCALE to all drawing operations
+-            ctx.save();
+-            ctx.translate(PADDING * UI_SCALE + UI_OFFSET_X, y);
+-            ctx.scale(UI_SCALE, UI_SCALE);
+-
+-            // Draw gradient preview
+-            drawGradient(ctx, 0, 0, width, GRADIENT_HEIGHT);
+-            ctx.strokeStyle = "#666";
+-            ctx.strokeRect(0, 0, width, GRADIENT_HEIGHT);
+-
+-            // Draw color stops
+-            gradientColors.forEach((stop) => {
+-                const x = stop.pos * width;
+-                ctx.fillStyle = rgbToHex(...stop.color);
+-                ctx.beginPath();
+-                ctx.moveTo(x, GRADIENT_HEIGHT);
+-                ctx.lineTo(x - 5, GRADIENT_HEIGHT + 10);
+-                ctx.lineTo(x + 5, GRADIENT_HEIGHT + 10);
+-                ctx.closePath();
+-                ctx.fill();
+-                ctx.strokeStyle = stop === selectedStop ? "white" : "#666";
+-                ctx.lineWidth = (isMoving && movingType === 'marker' && stop === selectedStop) ? 3 : 1;
+-                ctx.stroke();
+-            });
+-
+-            // Draw color editor
+-            const editorHeight = (this.size[1] - y - GRADIENT_HEIGHT - MARGIN * 3) / UI_SCALE;
+-            drawColorEditor(ctx, 0, GRADIENT_HEIGHT + MARGIN, width, editorHeight);
+-
+-            ctx.restore();
+-        }
+-    };
++    function localPoint(event) {
++        const rect = canvas.getBoundingClientRect();
++        return [
++            (event.clientX - rect.left) * canvasWidth() / rect.width,
++            (event.clientY - rect.top) * canvasHeight() / rect.height
++        ];
++    }
+ 
+-    node.onMouseDown = function(event) {
+-        const width = (this.size[0] - PADDING * 2) * UI_SCALE;
+-        const gradientY = (PADDING + (WIDGET_HEIGHT + MARGIN) * 6) * UI_SCALE + UI_OFFSET_Y;
+-        const localX = (event.canvasX - this.pos[0] - PADDING * UI_SCALE - UI_OFFSET_X) / UI_SCALE;
+-        const localY = (event.canvasY - this.pos[1] - gradientY) / UI_SCALE;
++    canvas.addEventListener("pointerdown", (event) => {
++        if (event.button !== 0) return;
++        event.stopPropagation();
++        event.preventDefault();
++        canvas.setPointerCapture(event.pointerId);
++        const width = canvasWidth();
++        const [localX, localY] = localPoint(event);
+ 
+         if (localY >= 0 && localY <= GRADIENT_HEIGHT + 10) {
+-            const clickedPos = localX / width;
++            const clickedPos = Math.max(0, Math.min(1, localX / width));
+             const clickedStop = gradientColors.find(stop =>
+                 Math.abs(stop.pos - clickedPos) < 0.05
+             );
+ 
+             if (clickedStop) {
+                 selectedStop = clickedStop;
+-                if (isMoving && movingType === 'marker') {
+-                    isMoving = false;
+-                    movingType = null;
+-                } else {
+-                    isMoving = true;
+-                    movingType = 'marker';
+-                }
+-            } else if (!isMoving) {
++                isMoving = true;
++                movingType = 'marker';
++            } else {
+                 // Add new color stop
+                 const newStop = { pos: clickedPos, color: [255, 255, 255] };
+                 gradientColors.push(newStop);
+@@ -178,63 +233,53 @@ function addGradientImageGenerator(node) {
+             }
+             updateColorOutput();
+         } else if (localY >= GRADIENT_HEIGHT + MARGIN) {
+-            const editorHeight = (this.size[1] - gradientY - GRADIENT_HEIGHT - MARGIN * 3) / UI_SCALE;
+-            const sliderSpacing = (editorHeight - COLOR_PREVIEW_SIZE - 20) / 3;
++            const sliderSpacing = (editorHeight() - COLOR_PREVIEW_SIZE - 20) / 3;
+             const sliderY = localY - (GRADIENT_HEIGHT + MARGIN + COLOR_PREVIEW_SIZE + 20);
+             if (sliderY >= 0 && sliderY <= 3 * sliderSpacing && localX >= COLOR_PREVIEW_SIZE + 20 && localX <= width - 10) {
+-                const clickedSliderIndex = Math.floor(sliderY / sliderSpacing);
+-                if (isMoving && movingType === 'slider' && activeSliderIndex === clickedSliderIndex) {
+-                    isMoving = false;
+-                    movingType = null;
+-                    activeSliderIndex = -1;
+-                } else {
+-                    isMoving = true;
+-                    movingType = 'slider';
+-                    activeSliderIndex = clickedSliderIndex;
+-                    updateSliderValue(localX);
+-                }
++                isMoving = true;
++                movingType = 'slider';
++                activeSliderIndex = Math.min(2, Math.floor(sliderY / sliderSpacing));
++                updateSliderValue(localX);
+             }
+         }
++        redraw();
++    });
+ 
+-        this.setDirtyCanvas(true);
++    canvas.addEventListener("pointermove", (event) => {
++        if (!isMoving) return;
+         event.stopPropagation();
+-    };
+-
+-    node.onMouseMove = function(event) {
+-        if (isMoving) {
+-            const width = (this.size[0] - PADDING * 2) * UI_SCALE;
+-            const localX = (event.canvasX - this.pos[0] - PADDING * UI_SCALE - UI_OFFSET_X) / UI_SCALE;
+-            if (movingType === 'marker') {
+-                selectedStop.pos = Math.max(0, Math.min(1, localX / width));
+-                gradientColors.sort((a, b) => a.pos - b.pos);
+-            } else if (movingType === 'slider') {
+-                updateSliderValue(localX);
+-            }
+-            updateColorOutput();
++        const [localX] = localPoint(event);
++        if (movingType === 'marker') {
++            selectedStop.pos = Math.max(0, Math.min(1, localX / canvasWidth()));
++            gradientColors.sort((a, b) => a.pos - b.pos);
++        } else if (movingType === 'slider') {
++            updateSliderValue(localX);
+         }
+-    };
++        updateColorOutput();
++    });
+ 
+-    node.onMouseUp = function(event) {
++    function endMove(event) {
++        if (canvas.hasPointerCapture(event.pointerId)) {
++            canvas.releasePointerCapture(event.pointerId);
++        }
+         if (isMoving) {
+             isMoving = false;
+             movingType = null;
+             activeSliderIndex = -1;
+             updateColorOutput();
+         }
+-    };
++    }
++
++    canvas.addEventListener("pointerup", endMove);
++    canvas.addEventListener("pointercancel", endMove);
+ 
+     function updateSliderValue(x) {
+-        const width = (node.size[0] - PADDING * 2) * UI_SCALE;
++        const width = canvasWidth();
+         const sliderWidth = width - COLOR_PREVIEW_SIZE - 30;
+         const sliderValue = Math.max(0, Math.min(255, Math.floor(((x - COLOR_PREVIEW_SIZE - 20) / sliderWidth) * 255)));
+         selectedStop.color[activeSliderIndex] = sliderValue;
+         updateColorOutput();
+     }
+ 
+-    // Handle node resizing
+-    node.onResize = function() {
+-        this.setDirtyCanvas(true);
+-    };
+-
+     node.setSize([280, 400]); // Adjusted initial size
+ }
+\ No newline at end of file
+diff --git a/web/nodes/image/FL_ImageAdjuster.js b/web/nodes/image/FL_ImageAdjuster.js
+index e622aeb..8cca01a 100644
+--- a/web/nodes/image/FL_ImageAdjuster.js
++++ b/web/nodes/image/FL_ImageAdjuster.js
+@@ -3,11 +3,7 @@ import { api } from "../../../../scripts/api.js";
+ 
+ function hideWidgetForGood(node, widget) {
+     if (!widget) return;
+-    widget.origType = widget.type;
+-    widget.origComputeSize = widget.computeSize;
+-    widget.origSerializeValue = widget.serializeValue;
+-    widget.computeSize = () => [0, -4];
+-    widget.type = "converted-widget";
++    widget.hidden = true;
+ }
+ 
+ app.registerExtension({
+@@ -77,49 +73,29 @@ function addImageAdjusterUI(node) {
+         node.triggerSlot(0);
+     }
+ 
+-    // Add image preview
+-    const img = new Image();
+-    img.onload = () => node.setDirtyCanvas(true);
+-
+-    node.onDrawBackground = function(ctx) {
+-        if (!this.flags.collapsed) {
+-            const [w, h] = this.size;
+-
+-            // Calculate the Y position of the last widget
+-            const lastWidget = node.widgets[node.widgets.length - 1];
+-            const lastWidgetY = lastWidget.last_y || 0;
+-
+-            // Set the image Y offset to be just below the last widget
+-            const IMAGE_Y_OFFSET = lastWidgetY + SLIDER_HEIGHT + PADDING;
+-
+-            const imageArea = h - IMAGE_Y_OFFSET - PADDING;
+-
+-            // Draw image
+-            if (img.src) {
+-                const aspectRatio = img.width / img.height;
+-                let drawWidth = w - 2 * PADDING;
+-                let drawHeight = imageArea;
+-
+-                if (drawWidth / drawHeight > aspectRatio) {
+-                    drawWidth = drawHeight * aspectRatio;
+-                } else {
+-                    drawHeight = drawWidth / aspectRatio;
+-                }
+-
+-                const x = PADDING + (w - 2 * PADDING - drawWidth) / 2;
+-                const y = IMAGE_Y_OFFSET;
+-
+-                ctx.drawImage(img, x, y, drawWidth, drawHeight);
+-            }
+-        }
+-    };
++    // Add image preview as a DOM widget so the frontend places it below the
++    // widgets on both the classic canvas and Nodes 2.0.
++    const img = document.createElement("img");
++    img.style.cssText = "width:100%;height:100%;object-fit:contain;display:block;";
++    const preview = node.addDOMWidget("preview", "img", img, {
++        serialize: false,
++        hideOnZoom: false,
++        getMinHeight: () => 150
++    });
++    preview.serialize = false;
+ 
+     // Listen for the image from the backend
+-    api.addEventListener("fl_image_adjuster", (event) => {
++    const onImage = (event) => {
+         if (event.detail.image) {
+             img.src = event.detail.image;
+         }
+-    });
++    };
++    api.addEventListener("fl_image_adjuster", onImage);
++    const onRemoved = node.onRemoved;
++    node.onRemoved = function () {
++        api.removeEventListener("fl_image_adjuster", onImage);
++        return onRemoved?.apply(this, arguments);
++    };
+ 
+     function updateNodeSize() {
+         node.size[0] = Math.max(MIN_WIDTH, node.size[0]);
+diff --git a/web/nodes/image/FL_SaveImages.js b/web/nodes/image/FL_SaveImages.js
+index 9798bca..4a0fa62 100644
+--- a/web/nodes/image/FL_SaveImages.js
++++ b/web/nodes/image/FL_SaveImages.js
+@@ -10,8 +10,6 @@ app.registerExtension({
+ });
+ 
+ function addFolderStructureUI(node) {
+-    const DEBUG_CURSOR_OFFSET = 10;
+-
+     const folderStructureWidget = node.widgets.find(w => w.name === "folder_structure");
+     const baseDirectoryWidget = node.widgets.find(w => w.name === "base_directory");
+     if (folderStructureWidget) {
+@@ -19,10 +17,7 @@ function addFolderStructureUI(node) {
+     }
+ 
+     const MIN_WIDTH = 350;
+-    const MIN_HEIGHT = 80;
+     const FOLDER_HEIGHT = 20;
+-    const TOP_PADDING = 250;
+-    const BOTTOM_PADDING = 20;
+     const INDENT_WIDTH = 20;
+ 
+     let folderStructure = { name: "root", children: [] };
+@@ -38,23 +33,20 @@ function addFolderStructureUI(node) {
+             folderStructure = { name: "root", children: [] };
+             selectedFolder = folderStructure;
+         }
+-        updateNodeSize();
+-        node.setDirtyCanvas(true);
++        renderFolderTree();
+     }
+ 
+     function updateFolderStructure() {
+         folderStructureWidget.value = JSON.stringify(folderStructure.children);
+-        updateNodeSize();
+-        node.setDirtyCanvas(true);
++        renderFolderTree();
+     }
+ 
+     function updateNodeSize() {
+-        const totalFolders = countTotalFolders(folderStructure);
+         const maxDepth = getMaxDepth(folderStructure);
+-        const height = Math.max(MIN_HEIGHT, TOP_PADDING + (totalFolders * FOLDER_HEIGHT) + BOTTOM_PADDING);
+         const width = Math.max(MIN_WIDTH, 200 + (maxDepth * INDENT_WIDTH));
+-        node.size[0] = width;
+-        node.size[1] = height;
++        const minSize = node.computeSize();
++        node.setSize([Math.max(node.size[0], width), Math.max(node.size[1], minSize[1])]);
++        node.setDirtyCanvas(true, true);
+     }
+ 
+     function countTotalFolders(folder) {
+@@ -122,83 +114,65 @@ function addFolderStructureUI(node) {
+ 
+     refreshButton.callback = refreshFolderStructure;
+ 
+-    function drawFolderStructure(ctx, x, y, structure, level = 0) {
+-        const folderIcon = "📁";
+-
+-        ctx.font = "14px Arial";
+-        ctx.fillStyle = "#ffffff";
+-
+-        if (level === 0) {
+-            ctx.fillText(`${folderIcon} ${baseDirectoryWidget.value || "(default)"}`, x, y);
+-            y += FOLDER_HEIGHT;
+-        }
+-
+-        for (const folder of structure.children) {
+-            const xPos = x + INDENT_WIDTH * (level + 1);
+-
+-            // Draw connecting lines
+-            ctx.strokeStyle = "#ffffff";
+-            ctx.beginPath();
+-            ctx.moveTo(xPos - INDENT_WIDTH + 5, y - FOLDER_HEIGHT / 2);
+-            ctx.lineTo(xPos - 5, y - FOLDER_HEIGHT / 2);
+-            ctx.lineTo(xPos - 5, y + 2);
+-            ctx.stroke();
+-
+-            // Highlight selected folder
+-            if (folder === selectedFolder) {
+-                ctx.fillStyle = "#4a90e2";
+-                ctx.fillRect(xPos - 2, y - 14, ctx.measureText(folder.name).width + 24, 18);
+-                ctx.fillStyle = "#ffffff";
+-            }
+-
+-            ctx.fillText(`${folderIcon} ${folder.name}`, xPos, y);
+-
+-            y += FOLDER_HEIGHT;
+-            y = drawFolderStructure(ctx, x, y, folder, level + 1);
++    // The folder tree is a DOM widget so it is placed below the buttons and
++    // receives its own clicks on the classic canvas and on Nodes 2.0.
++    const treeElement = document.createElement("div");
++    treeElement.className = "fl-save-images-folder-tree";
++    treeElement.style.cssText = "background:#2A2A2A;color:#ffffff;font:14px Arial;padding:6px 10px;box-sizing:border-box;width:100%;height:100%;overflow:auto;user-select:none;";
++    const treeWidget = node.addDOMWidget("folder_tree", "div", treeElement, {
++        serialize: false,
++        hideOnZoom: false,
++        getMinHeight: () => countTotalFolders(folderStructure) * FOLDER_HEIGHT + 12
++    });
++    treeWidget.serialize = false;
++
++    function folderRow(folder, label, level) {
++        const row = document.createElement("div");
++        row.style.cssText = `height:${FOLDER_HEIGHT}px;line-height:${FOLDER_HEIGHT}px;padding-left:${INDENT_WIDTH * level}px;white-space:nowrap;cursor:pointer;`;
++        const text = document.createElement("span");
++        text.textContent = `📁 ${label}`;
++        text.style.cssText = "padding:0 4px;border-radius:2px;";
++        if (folder === selectedFolder) {
++            text.style.background = "#4a90e2";
+         }
+-
+-        return y;
++        row.append(text);
++        row.addEventListener("pointerdown", (event) => {
++            event.stopPropagation();
++            selectedFolder = folder;
++            renderFolderTree();
++        });
++        return row;
+     }
+ 
+-    node.onDrawBackground = function(ctx) {
+-        if (!this.flags.collapsed) {
+-            const pos = TOP_PADDING;
+-            ctx.fillStyle = "#2A2A2A";
+-            ctx.fillRect(0, pos, this.size[0], this.size[1] - pos);
+-
+-            drawFolderStructure(ctx, 10, pos + 20, folderStructure);
++    function appendFolderRows(folder, level) {
++        for (const child of folder.children) {
++            treeElement.append(folderRow(child, child.name, level + 1));
++            appendFolderRows(child, level + 1);
+         }
+-    };
++    }
+ 
+-    // Handle clicks on the node
+-    node.onMouseDown = function(event) {
+-        const pos = TOP_PADDING + 20; // Adjust for the 20px offset in drawFolderStructure
+-        if (event.canvasY - this.pos[1] > pos) {
+-            const localY = event.canvasY - this.pos[1] - pos + DEBUG_CURSOR_OFFSET;
+-            const clickedFolder = findClickedFolder(folderStructure, localY, 0);
+-            if (clickedFolder) {
+-                selectedFolder = clickedFolder;
+-                this.setDirtyCanvas(true);
+-            }
+-            return true; // Prevent dragging when clicking on the folder structure area
+-        }
+-    };
++    function renderFolderTree() {
++        treeElement.replaceChildren(
++            folderRow(folderStructure, baseDirectoryWidget?.value || "(default)", 0)
++        );
++        appendFolderRows(folderStructure, 0);
++        updateNodeSize();
++    }
+ 
+-    function findClickedFolder(folder, y, currentY) {
+-        if (y >= currentY && y < currentY + FOLDER_HEIGHT) {
+-            return folder;
+-        }
+-        currentY += FOLDER_HEIGHT;
+-        for (const child of folder.children) {
+-            const result = findClickedFolder(child, y, currentY);
+-            if (result) return result;
+-            currentY += FOLDER_HEIGHT * countTotalFolders(child);
+-        }
+-        return null;
++    if (baseDirectoryWidget) {
++        const callback = baseDirectoryWidget.callback;
++        baseDirectoryWidget.callback = function () {
++            const result = callback?.apply(this, arguments);
++            renderFolderTree();
++            return result;
++        };
+     }
+ 
+-    node.onResize = function() {
+-        this.setDirtyCanvas(true);
++    const onConfigure = node.onConfigure;
++    node.onConfigure = function () {
++        const result = onConfigure?.apply(this, arguments);
++        refreshFolderStructure();
++        return result;
+     };
+ 
+     // Initial refresh
+-- 
+2.50.1 (Apple Git-155)
+
