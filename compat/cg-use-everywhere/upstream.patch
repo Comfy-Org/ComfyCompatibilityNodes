@@ -1,0 +1,70 @@
+From e0d16f3e9d2ecad44f593f89a50c6325fc49fc12 Mon Sep 17 00:00:00 2001
+From: Comfy Compatibility <compat@comfy.org>
+Date: Tue, 8 Dec 2026 04:18:29 -0800
+Subject: [PATCH] Open the restrictions editor from node.onDblClick on Nodes 2.0
+
+---
+ js/ue_nodes2.js      | 18 ------------------
+ js/use_everywhere.js |  5 +++++
+ 2 files changed, 5 insertions(+), 18 deletions(-)
+
+diff --git a/js/ue_nodes2.js b/js/ue_nodes2.js
+index 709276f..b2237c1 100644
+--- a/js/ue_nodes2.js
++++ b/js/ue_nodes2.js
+@@ -5,16 +5,11 @@ import { settingsCache } from "./use_everywhere_cache.js";
+ import { visible_graph } from "./use_everywhere_subgraph_utils.js";
+ import { shared } from "./shared.js";
+ import { Logger } from "./use_everywhere_utilities.js";
+-import { edit_restrictions } from "./ue_properties_editor.js";
+ 
+ function nodeElement(node) {
+     return document.querySelector(`div[data-node-id='${node.id}']`)
+ }
+ 
+-function bodyElement(node, nodeElement) {
+-    return nodeElement?.querySelector(`div[data-testid="node-body-${node.id}"]`)
+-}
+-
+ export function addMouseEvents(node) {
+     Logger.log_detail(`addMouseEvents called for ${node.id}`)
+     if (!running_nodes2()) return Logger.log_problem(`Not running nodes2`)
+@@ -35,19 +30,6 @@ export function addMouseEvents(node) {
+         shared.linkRenderController.node_over_changed()
+     })
+ 
+-    const body = bodyElement(node, element)
+-    if (body?.childNodes) {
+-        Array.from(body.childNodes)
+-            .filter((c)=>(c.nodeName=='DIV'))
+-            .filter((c)=>(!c.classList.contains('lg-node-widgets')))
+-            .forEach((elem)=>{
+-                elem.addEventListener("click", (e) => {
+-                    if (e.detail==2 && node_can_broadcast(node)) edit_restrictions(node)
+-                })
+-            }
+-        )
+-    }
+-
+     element._ue_mouse_events_for_nodes2_added = true
+ }
+ 
+diff --git a/js/use_everywhere.js b/js/use_everywhere.js
+index 5cb2a9a..f8217e1 100644
+--- a/js/use_everywhere.js
++++ b/js/use_everywhere.js
+@@ -30,6 +30,11 @@ function add_methods_to_all_nodes(node) {
+         if (running_nodes2()) {
+             // this is handled in addMouseEvents in ue_nodes2.js
+             // because they need to be added to the dom element
++            const original_onDblClick = node.onDblClick;
++            node.onDblClick = function(e, pos) {
++                original_onDblClick?.apply(this, arguments)
++                if (pos[1] >= 0 && node_can_broadcast(this)) edit_restrictions(this)
++            }
+         } else {
+             const original_onMouseEnter = node.onMouseEnter;
+             node.onMouseEnter = function(e) {
+-- 
+2.50.1 (Apple Git-155)
+
