@@ -1,6 +1,7 @@
 const TYPE_OF_HOOK = new Map([
   ['beforeRegisterNodeDef', (nodeType, nodeData) => nodeData.name],
-  ['nodeCreated', (node) => node.comfyClass]
+  ['nodeCreated', (node) => node.comfyClass],
+  ['loadedGraphNode', (node) => node.comfyClass]
 ])
 
 /**

@@ -9,7 +9,8 @@ const extension = scopedExtension({
   name: 'titleButtons',
   types: ['mxSeed (Compat)'],
   beforeRegisterNodeDef: (nodeType, nodeData) => calls.push(nodeData.name),
-  nodeCreated: (node) => calls.push(node.comfyClass)
+  nodeCreated: (node) => calls.push(node.comfyClass),
+  loadedGraphNode: (node) => calls.push(`loaded ${node.comfyClass}`)
 })
 
 test('is named for its pack', () => {
@@ -21,6 +22,7 @@ test('does nothing for any other type', async () => {
   await extension.beforeRegisterNodeDef({}, { name: 'mxSeed' })
   await extension.beforeRegisterNodeDef({}, { name: 'mxStop (Compat)' })
   extension.nodeCreated({ comfyClass: 'KSampler' })
+  extension.loadedGraphNode({ comfyClass: 'mxSeed' })
   assert.deepEqual(calls, [])
 })
 
@@ -28,7 +30,12 @@ test('runs its hooks for its own types', async () => {
   calls.length = 0
   await extension.beforeRegisterNodeDef({}, { name: 'mxSeed (Compat)' })
   extension.nodeCreated({ comfyClass: 'mxSeed (Compat)' })
-  assert.deepEqual(calls, ['mxSeed (Compat)', 'mxSeed (Compat)'])
+  extension.loadedGraphNode({ comfyClass: 'mxSeed (Compat)' })
+  assert.deepEqual(calls, [
+    'mxSeed (Compat)',
+    'mxSeed (Compat)',
+    'loaded mxSeed (Compat)'
+  ])
 })
 
 test('refuses app-wide hooks and types that are not stand-ins', () => {
