@@ -55,7 +55,7 @@ PACK = CompatPack(
     ],
 )
 ```
-- The compat class delegates exactly the attributes ComfyUI reads from a V1 node (`V1_NODE_ATTRIBUTES` in `comfy_compat/delegate.py`). Each read looks the original up in `NODE_CLASS_MAPPINGS`, never at import, so load order doesn't matter. The original must be a V1 class loaded from `custom_nodes/<pack id>` (its `RELATIVE_PYTHON_MODULE`); otherwise the compat node is invalid. Execution is the original instance's own `FUNCTION` method, so an async original stays async.
+- The compat class delegates exactly the attributes ComfyUI reads from a V1 node (`V1_NODE_ATTRIBUTES` in `comfy_compat/delegate.py`). Each class read looks the original up in `NODE_CLASS_MAPPINGS`, never at import, so load order doesn't matter; an instance keeps the original instance it was created with. The original must be a V1 class loaded from `custom_nodes/<pack id>` (its `RELATIVE_PYTHON_MODULE`); otherwise the compat node is invalid. Execution is the original instance's own `FUNCTION` method, so an async original stays async.
 - A folder with only an upstream patch and no stand-in nodes sets `issue="<what the patch fixes>"` instead of `nodes`. PATCHES.md still lists it.
 - `state` is set by hand. Nothing in this pack reads upstream repos.
 - The pack is matched by folder name, the same rule the frontend uses for `old_pack`. A registry install uses the registry id as the folder name. A clone renamed to something else is not matched.

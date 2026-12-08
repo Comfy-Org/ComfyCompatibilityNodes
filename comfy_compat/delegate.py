@@ -62,7 +62,7 @@ class _OriginalFunction(_FromOriginal):
 
 
 def make_delegate_class(pack_id: str, node: CompatNode, mappings: NodeMappings) -> type:
-    """A class that reads every V1 attribute from the original, resolved from mappings on each read."""
+    """A class that reads every V1 attribute from the original; each class read resolves it from mappings."""
     module = f"custom_nodes.{pack_id}"
 
     def resolve_original() -> type:

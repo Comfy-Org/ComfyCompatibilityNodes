@@ -58,6 +58,8 @@ def _commit_the_fix(git: Git, checkout: Path, base_commit: str, subject: str) ->
 
 def write_patch(checkout: Path, base_commit: str, subject: str, destination: Path) -> None:
     """Write every tracked change in the clone as a PATCH_AUTHOR patch, then reset the clone to base_commit."""
+    if not subject.strip():
+        raise ValueError("the commit subject must not be blank")
     git = _git_for(checkout)
     if _line(git, "rev-parse", "--show-prefix"):
         raise ValueError(f"{checkout} must be the top folder of the clone")

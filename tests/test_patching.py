@@ -223,3 +223,12 @@ def test_a_linked_worktree_of_the_clone_is_patched(clone, tmp_path):
     write_patch(worktree, base, "subject", patch)
     assert "+fixed\n" in patch.read_text()
     assert git(worktree, "status", "--porcelain") == ""
+
+
+@pytest.mark.parametrize("subject", ["", "   "])
+def test_a_blank_subject_is_refused_untouched(clone, tmp_path, subject):
+    (clone / "node.js").write_text("fixed\n")
+    with pytest.raises(ValueError, match="subject must not be blank"):
+        write_patch(clone, head(clone), subject, tmp_path / "upstream.patch")
+    assert (clone / "node.js").read_text() == "fixed\n"
+    assert not (tmp_path / "upstream.patch").exists()

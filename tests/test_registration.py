@@ -66,11 +66,15 @@ def host(monkeypatch):
     return types.SimpleNamespace(registered=registered, refused=refused)
 
 
-def test_every_entry_is_registered_before_the_call_returns(host):
-    register_replacements([PACK])
+def test_every_entry_of_every_pack_is_registered_before_the_call_returns(host):
+    other = CompatPack(cnr_id="other-pack", upstream=UPSTREAM, nodes=[
+        CompatNode(original_type="Third", compat_type="Third (Compat)", issue="broken"),
+    ])
+    register_replacements([PACK, other])
     assert host.registered == [
         ("Original", "Original (Compat)", "example-pack", "compatibility"),
         ("Second", "Second (Compat)", "example-pack", "compatibility"),
+        ("Third", "Third (Compat)", "other-pack", "compatibility"),
     ]
 
 
