@@ -1,0 +1,38 @@
+From 1522f263dd7a592ad86256af9053006e9ffea705 Mon Sep 17 00:00:00 2001
+From: Comfy Compatibility <compat@comfy.org>
+Date: Tue, 8 Dec 2026 12:46:35 -0800
+Subject: [PATCH] Hide Resize Box's size widgets with hidden as well, so Nodes
+ 2.0 gives them no row
+
+---
+ web/js/deno_res_helper.js | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/web/js/deno_res_helper.js b/web/js/deno_res_helper.js
+index dff623c..60706db 100644
+--- a/web/js/deno_res_helper.js
++++ b/web/js/deno_res_helper.js
+@@ -256,8 +256,8 @@ function toggleWidget(node, widget, show, hardHide = false) {
+         if (widget.__denoHidden) {
+             widget.type = widget.__denoOriginalType;
+             widget.computeSize = widget.__denoOriginalComputeSize;
++            widget.hidden = widget.__denoOriginalHidden;
+             if (widget.__denoHardHidden) {
+-                widget.hidden = widget.__denoOriginalHidden;
+                 widget.draw = widget.__denoOriginalDraw;
+                 if (widget.element) {
+                     widget.element.style.display = "";
+@@ -273,11 +273,11 @@ function toggleWidget(node, widget, show, hardHide = false) {
+         widget.__denoOriginalType = widget.type;
+         widget.__denoOriginalComputeSize = widget.computeSize;
+         widget.computeSize = () => [0, -4];
++        widget.__denoOriginalHidden = Boolean(widget.hidden);
++        widget.hidden = true;
+         widget.__denoHardHidden = Boolean(hardHide);
+         if (hardHide) {
+-            widget.__denoOriginalHidden = Boolean(widget.hidden);
+             widget.__denoOriginalDraw = widget.draw;
+-            widget.hidden = true;
+             widget.type = "hidden";
+             widget.draw = () => {};
+             if (widget.element) {
