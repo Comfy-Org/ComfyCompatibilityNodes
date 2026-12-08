@@ -1,0 +1,25 @@
+const TYPE_OF_HOOK = new Map([
+  ['beforeRegisterNodeDef', (nodeType, nodeData) => nodeData.name],
+  ['nodeCreated', (node) => node.comfyClass]
+])
+
+/**
+ * The extension a web/<pack id>/ file registers: named `Comfy.Compat.<pack>.<name>`,
+ * with per-node hooks that run only for the folder's own stand-in types.
+ */
+export function scopedExtension({ pack, name, types, ...hooks }) {
+  const extensionName = `Comfy.Compat.${pack}.${name}`
+  const own = new Set(types)
+  for (const type of own)
+    if (!type.endsWith(' (Compat)'))
+      throw new Error(`${extensionName}: ${type} is not a compat type`)
+  const extension = { name: extensionName }
+  for (const [hook, run] of Object.entries(hooks)) {
+    const typeOf = TYPE_OF_HOOK.get(hook)
+    if (!typeOf)
+      throw new Error(`${extensionName}: ${hook} is not a per-node hook`)
+    extension[hook] = (...args) =>
+      own.has(typeOf(...args)) ? run(...args) : undefined
+  }
+  return extension
+}

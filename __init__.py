@@ -13,5 +13,6 @@ register_replacements(_registration.packs)
 
 NODE_CLASS_MAPPINGS = _registration.node_class_mappings
 NODE_DISPLAY_NAME_MAPPINGS = _registration.node_display_name_mappings
+WEB_DIRECTORY = "./web"
 
-__all__ = ["NODE_CLASS_MAPPINGS", "NODE_DISPLAY_NAME_MAPPINGS"]
+__all__ = ["NODE_CLASS_MAPPINGS", "NODE_DISPLAY_NAME_MAPPINGS", "WEB_DIRECTORY"]

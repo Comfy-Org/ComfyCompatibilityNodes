@@ -27,12 +27,34 @@ compat/<pack id>/        one folder per original pack: its custom_nodes folder n
   __init__.py            PACK = CompatPack(...)
   upstream.patch         the fix for the original pack, against Upstream.base_commit
   UPSTREAM.md            what the author should change, in plain words
+web/compatExtension.js   scopedExtension(): the only way a web/<pack id>/ file registers an extension
+web/<pack id>/           frontend code for that pack's stand-ins, if they need any
 PATCHES.md               generated: every node's issue, patch, base commit and state
 scripts/                 generate.py, make_patch.py
 template/                copy this folder to start a new compat/<pack id>/
-tests/
+tests/                   pytest; tests/web/*.test.mjs run under Node.js 22 or later
 ```
-This pack has no frontend code yet, so it sets no `WEB_DIRECTORY`. A stand-in may later get `web/` code scoped to its own compat type; how only the installed folders' code gets loaded is still to be decided.
+
+## Frontend code for a stand-in
+`WEB_DIRECTORY = "./web"`, so ComfyUI serves `web/` and loads every `.js` file in it, whether or not that folder's original pack is installed. Each file therefore acts only on its own folder's stand-ins:
+```js
+import { app } from '../../../scripts/app.js'
+import { scopedExtension } from '../compatExtension.js'
+
+app.registerExtension(
+  scopedExtension({
+    pack: 'comfyui-mxtoolkit',                     // this folder's name
+    name: 'titleButtons',                          // registered as Comfy.Compat.comfyui-mxtoolkit.titleButtons
+    types: ['mxSeed (Compat)', 'mxStop (Compat)'], // only this pack's stand-ins
+    nodeCreated(node) {}                           // runs only for those types
+  })
+)
+```
+- `scopedExtension` accepts only `beforeRegisterNodeDef` (matched on `nodeData.name`) and `nodeCreated` (matched on `node.comfyClass`), and only types ending in ` (Compat)`. Anything app-wide, such as `setup`, is refused.
+- A stand-in is registered only when its original pack is installed, so code for a folder whose original is missing matches nothing and does nothing.
+- Import the app relatively, as above: the URL contains this pack's install folder name, which varies.
+- Nothing else global either: no patching of LiteGraph or app prototypes, and no listeners outside the node's own widgets.
+- `tests/test_web.py` checks every folder: it must match a `compat/<pack id>/`, register only through `scopedExtension` with its own pack id and stand-in types, and import nothing by absolute path.
 
 ## The contract for a compat folder
 ```python
