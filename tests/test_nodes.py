@@ -8,7 +8,8 @@ SCHEMA_ATTRIBUTES = ("RETURN_TYPES", "RETURN_NAMES", "FUNCTION", "CATEGORY")
 
 
 def delegate(mappings, **kwargs):
-    return make_delegate_class(compat_node("Original", "Original (Compat)"), mappings=lambda: mappings, **kwargs)
+    node = compat_node("Original", "Original (Compat)", issue="NC-01", broken_signature=None)
+    return make_delegate_class(node, mappings=lambda: mappings, **kwargs)
 
 
 def test_schema_and_execution_come_from_the_original():

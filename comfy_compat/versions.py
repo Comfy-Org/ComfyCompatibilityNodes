@@ -16,14 +16,26 @@ except ImportError:  # Python 3.10
 class InstalledPack:
     path: Path
     version: str | None
+    nodes2_compatible: frozenset[str] = frozenset()
+    """Node types the pack declares fixed, from `[tool.comfy] nodes2_compatible` in its pyproject."""
 
 
-def _project(pyproject: Path) -> dict:
+def _pyproject(path: Path) -> dict:
     try:
-        with pyproject.open("rb") as file:
-            return tomllib.load(file).get("project", {})
+        with path.open("rb") as file:
+            return tomllib.load(file)
     except (OSError, tomllib.TOMLDecodeError):
         return {}
+
+
+def _installed(path: Path, pyproject: dict) -> InstalledPack:
+    version = pyproject.get("project", {}).get("version")
+    declared = pyproject.get("tool", {}).get("comfy", {}).get("nodes2_compatible", [])
+    return InstalledPack(
+        path,
+        version if isinstance(version, str) else None,
+        frozenset(name for name in declared if isinstance(name, str)) if isinstance(declared, list) else frozenset(),
+    )
 
 
 def find_installed_pack(cnr_id: str, custom_nodes_dirs: Iterable[str | Path]) -> InstalledPack | None:
@@ -37,13 +49,11 @@ def find_installed_pack(cnr_id: str, custom_nodes_dirs: Iterable[str | Path]) ->
         for path in sorted(root.iterdir()):
             if not path.is_dir() or path.name.endswith(".disabled") or path.name.startswith("."):
                 continue
-            project = _project(path / "pyproject.toml")
-            version = project.get("version")
-            version = version if isinstance(version, str) else None
-            if str(project.get("name", "")).lower() == wanted:
-                return InstalledPack(path, version)
+            pyproject = _pyproject(path / "pyproject.toml")
+            if str(pyproject.get("project", {}).get("name", "")).lower() == wanted:
+                return _installed(path, pyproject)
             if by_folder is None and path.name.lower() == wanted:
-                by_folder = InstalledPack(path, version)
+                by_folder = _installed(path, pyproject)
     return by_folder
 
 

@@ -7,11 +7,37 @@ from pathlib import Path
 from typing import Callable, Iterable, Mapping
 
 from .nodes import CompatNode, _node_class_mappings, make_delegate_class
-from .versions import find_installed_pack, is_fixed
+from .signature import is_signature_fixed
+from .versions import InstalledPack, find_installed_pack, is_fixed
 
 COMPAT_PACK_ID = "comfycompatibilitynodes"
 
 _pending_registrations: set = set()
+
+
+PATCH_STATES = ("prepared", "sent", "merged upstream", "fixed upstream")
+PATCH_AUTHOR = "Comfy Compatibility <compat@comfy.org>"
+
+
+@dataclass(frozen=True)
+class Upstream:
+    """The fix prepared for the pack's own repo.
+
+    repo: the upstream git URL; the nightly job checks its default branch.
+    base_commit: the upstream commit `patch` applies to (the pinned acceptance commit).
+    patch: file in this folder, authored as PATCH_AUTHOR.
+    state: one of PATCH_STATES, or None while the patch is not prepared yet. The nightly
+        signature job reports "fixed upstream" separately, in upstream_status.json.
+    """
+
+    repo: str
+    base_commit: str
+    patch: str = "upstream.patch"
+    state: str | None = None
+
+    def __post_init__(self):
+        if self.state is not None and self.state not in PATCH_STATES:
+            raise ValueError(f"Upstream state must be one of {PATCH_STATES}, not {self.state!r}")
 
 
 @dataclass(frozen=True)
@@ -19,18 +45,30 @@ class CompatPack:
     """Replacements for one original pack.
 
     fixed_in is the original pack's first version that ships the author's fix, or None until
-    one ships. From that version on, the replacement nodes are deprecated and offer the swap
-    back to the original.
+    one ships. A node counts as fixed when the installed original reaches fixed_in, lists the
+    node in `[tool.comfy] nodes2_compatible`, or no longer matches the node's broken_signature.
+    Fixed nodes are deprecated and offer the swap back to the original.
     """
 
     cnr_id: str
+    upstream: Upstream
     nodes: tuple[CompatNode, ...]
     fixed_in: str | None = None
 
-    def __init__(self, cnr_id: str, nodes: Iterable[CompatNode], fixed_in: str | None = None):
+    def __init__(self, cnr_id: str, upstream: Upstream, nodes: Iterable[CompatNode], fixed_in: str | None = None):
         object.__setattr__(self, "cnr_id", cnr_id.lower())
+        object.__setattr__(self, "upstream", upstream)
         object.__setattr__(self, "nodes", tuple(nodes))
         object.__setattr__(self, "fixed_in", fixed_in)
+
+
+def is_node_fixed(pack: CompatPack, node: CompatNode, installed: InstalledPack) -> bool:
+    """Any one signal is enough: the release version, the declared marker, or the broken code gone."""
+    return (
+        is_fixed(installed.version, pack.fixed_in)
+        or node.original_type in installed.nodes2_compatible
+        or is_signature_fixed(node.broken_signature, installed.path)
+    )
 
 
 @dataclass(frozen=True)
@@ -71,16 +109,16 @@ def build_registration(
     """What to register for this pack, given what is installed.
 
     - original not installed: nothing, since the replacement nodes run the original's code;
-    - installed and not yet fixed: the replacement nodes, and an offer to swap to them;
-    - installed and fixed: the replacement nodes, deprecated, and an offer to swap back.
+    - installed, node not yet fixed: the replacement node, and an offer to swap to it;
+    - installed, node fixed: the replacement node, deprecated, and an offer to swap back.
     """
     registration = Registration()
     installed = find_installed_pack(pack.cnr_id, custom_nodes_dirs)
     if installed is None:
         logging.info("[ComfyCompatibilityNodes] %s is not installed; its replacements are off.", pack.cnr_id)
         return registration
-    fixed = is_fixed(installed.version, pack.fixed_in)
     for node in pack.nodes:
+        fixed = is_node_fixed(pack, node, installed)
         if node.python:
             registration.node_class_mappings[node.compat_type] = make_delegate_class(node, fixed, mappings)
             if node.display_name:

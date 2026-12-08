@@ -5,6 +5,8 @@ import re
 from dataclasses import dataclass
 from typing import Callable, Mapping
 
+from .signature import SignatureCheck
+
 
 def _node_class_mappings() -> Mapping[str, type]:
     import nodes
@@ -16,22 +18,36 @@ def _node_class_mappings() -> Mapping[str, type]:
 class CompatNode:
     """One replacement: original_type from the pack, swapped for compat_type.
 
+    issue: what breaks on Nodes 2.0, with its cause code and ticket.
+    broken_signature: how to recognise the unfixed original in its source (see signature.py);
+        None for built or minified bundles, which then retire by version or marker only.
     python=False is for frontend-only originals: the compatibility type is registered by this
     folder's web/ JS, so no Python class is made.
     """
 
     original_type: str
     compat_type: str
+    issue: str
+    broken_signature: tuple[SignatureCheck, ...] | None
     display_name: str | None = None
     python: bool = True
 
 
-def compat_node(original_type: str, compat_type: str, display_name: str | None = None) -> CompatNode:
-    return CompatNode(original_type, compat_type, display_name)
+def compat_node(
+    original_type: str,
+    compat_type: str,
+    *,
+    issue: str,
+    broken_signature: tuple[SignatureCheck, ...] | None,
+    display_name: str | None = None,
+) -> CompatNode:
+    return CompatNode(original_type, compat_type, issue, broken_signature, display_name)
 
 
-def frontend_compat_node(original_type: str, compat_type: str) -> CompatNode:
-    return CompatNode(original_type, compat_type, python=False)
+def frontend_compat_node(
+    original_type: str, compat_type: str, *, issue: str, broken_signature: tuple[SignatureCheck, ...] | None
+) -> CompatNode:
+    return CompatNode(original_type, compat_type, issue, broken_signature, python=False)
 
 
 def make_delegate_class(
