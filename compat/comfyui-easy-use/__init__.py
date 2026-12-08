@@ -4,7 +4,7 @@ PACK = CompatPack(
     cnr_id="comfyui-easy-use",
     upstream=Upstream(
         repo="https://github.com/yolain/ComfyUI-Easy-Use",
-        base_commit="f141539dfea4e69ac742967d5380cf97d60c007d",
+        base_commit="d08ce763bc28e952566ecda91235709aa3fc6bbb",
         state="prepared",
     ),
     nodes=[
