@@ -1,3 +1,4 @@
+/* Derived from filliptm/ComfyUI_Fill-Nodes, Apache License 2.0 (see LICENSE). Modified by Comfy Compatibility to use DOM widgets. */
 import { app } from "../../../../scripts/app.js";
 import { api } from "../../../../scripts/api.js";
 
