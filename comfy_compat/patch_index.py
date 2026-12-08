@@ -7,14 +7,12 @@ from .declarations import PATCH_FILE, CompatPack
 from .loader import compat_folders, load_pack
 
 PATCHES = "PATCHES.md"
+NOT_PREPARED = "not prepared yet"
 
 
 def load_packs(package: str, compat_dir: Path) -> list[CompatPack]:
     """Every PACK; unlike loading in ComfyUI, a broken folder raises."""
     return [load_pack(package, folder) for folder in compat_folders(compat_dir)]
-
-
-NOT_PREPARED = "not prepared yet"
 
 
 def _cell(text: str) -> str:
@@ -24,7 +22,7 @@ def _cell(text: str) -> str:
 def _rows(pack: CompatPack) -> list[str]:
     upstream = pack.upstream
     base = f"[`{upstream.base_commit[:10]}`]({upstream.repo}/commit/{upstream.base_commit})"
-    patch = f"[`{PATCH_FILE}`](compat/{pack.cnr_id}/{PATCH_FILE})" if upstream.state else NOT_PREPARED
+    patch = f"[`{PATCH_FILE}`](compat/{pack.cnr_id}/{PATCH_FILE})" if upstream.state else "none"
     state = upstream.state or NOT_PREPARED
     items = [(f"`{_cell(node.original_type)}`", node.issue) for node in pack.nodes] or [("none", pack.issue)]
     return [f"| {pack.cnr_id} | {label} | {_cell(issue)} | {patch} | {base} | {state} |" for label, issue in items]

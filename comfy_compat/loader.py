@@ -28,27 +28,20 @@ def load_pack(package: str, folder: Path) -> CompatPack:
     return pack
 
 
-def installed_pack_ids(custom_nodes_dirs: Iterable[str | Path]) -> set[str]:
-    """Lowercased folder names of the enabled packs: the identity the frontend matches old_pack against."""
-    return {
-        path.name.lower()
-        for root in map(Path, custom_nodes_dirs)
-        if root.is_dir()
-        for path in root.iterdir()
-        if path.is_dir() and not path.name.endswith(".disabled") and not path.name.startswith(".")
-        and path.name != "__pycache__"
-    }
+def _installed_pack_ids(custom_nodes_dirs: Iterable[str | Path]) -> set[str]:
+    """Lowercased custom_nodes entries: the identity the frontend matches old_pack against."""
+    return {path.name.lower() for root in map(Path, custom_nodes_dirs) if root.is_dir() for path in root.iterdir()}
 
 
 def load_registration(package: str, compat_dir: Path, custom_nodes_dirs: Iterable[str | Path]) -> Registration:
     """The registration for every compat folder whose original pack is installed; a failing folder is skipped."""
-    installed = installed_pack_ids(custom_nodes_dirs)
+    installed = _installed_pack_ids(custom_nodes_dirs)
     registration = Registration()
     for folder in compat_folders(compat_dir):
+        if folder.name not in installed:
+            continue
         try:
-            pack = load_pack(package, folder)
-            if pack.cnr_id in installed:
-                add_pack(registration, pack, comfyui_node_mappings)
+            add_pack(registration, load_pack(package, folder), comfyui_node_mappings)
         except Exception:
             logging.exception("[ComfyCompatibilityNodes] Skipping compat/%s", folder.name)
     return registration

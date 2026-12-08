@@ -30,6 +30,20 @@ def test_execution_runs_the_original_instance_method():
     assert isinstance(node.original, Original)
 
 
+def test_execution_runs_the_method_the_original_names():
+    class NamesItsOwnMethod(Original):
+        FUNCTION = "double"
+
+        def main(self, value):
+            raise AssertionError("FUNCTION names double")
+
+        def double(self, value):
+            return (value * 2,)
+
+    compat = delegate({"Original": NamesItsOwnMethod})
+    assert getattr(compat(), compat.FUNCTION)(value=4) == (8,)
+
+
 def test_an_async_original_stays_async():
     class AsyncOriginal(Original):
         async def main(self, value):
@@ -104,6 +118,13 @@ class UnstampedOriginal(Original):
     RELATIVE_PYTHON_MODULE = None
 
 
+WithoutModuleAttribute = type(
+    "WithoutModuleAttribute", (),
+    {name: value for name, value in vars(Original).items()
+     if not name.startswith("__") and name != "RELATIVE_PYTHON_MODULE"},
+)
+
+
 class SuffixPacksOriginal(Original):
     RELATIVE_PYTHON_MODULE = "custom_nodes.my-example-pack"
 
@@ -119,6 +140,7 @@ class V3Original(Original):
     pytest.param({"Original": OtherPacksOriginal}, "registered by another pack", id="another-pack"),
     pytest.param({"Original": SuffixPacksOriginal}, "registered by another pack", id="name-ending-in-the-pack"),
     pytest.param({"Original": UnstampedOriginal}, "registered by another pack", id="no-module"),
+    pytest.param({"Original": WithoutModuleAttribute}, "registered by another pack", id="no-module-attribute"),
     pytest.param({"Original": V3Original}, "V3 node", id="v3"),
 ])
 def test_an_original_not_from_its_own_v1_pack_leaves_every_attribute_absent(mappings, reason):

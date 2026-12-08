@@ -1,6 +1,6 @@
 import pytest
 
-from ComfyCompatibilityNodes.comfy_compat.loader import compat_folders, installed_pack_ids, load_pack, load_registration
+from ComfyCompatibilityNodes.comfy_compat.loader import compat_folders, load_pack, load_registration
 
 from support import forget_package, pack_source, write_package
 
@@ -20,29 +20,33 @@ def make_dirs(root, *names):
     return root
 
 
-def test_installed_packs_are_lowercased_enabled_folders(tmp_path):
-    first = make_dirs(tmp_path / "a", "ComfyUI-mxToolkit", "Old-Pack.disabled", ".git", "__pycache__")
-    (first / "loose_node.py").write_text("")
-    second = make_dirs(tmp_path / "b", "Other_Pack")
-    assert installed_pack_ids([first, second, tmp_path / "missing"]) == {"comfyui-mxtoolkit", "other_pack"}
-
-
 def test_only_packs_whose_original_is_installed_are_registered(tmp_path, scratch_package):
     compat = scratch_package({KEPT: pack_source(KEPT, "Kept"),
                               "absent-pack": pack_source("absent-pack", "Dropped")})
     custom_nodes = make_dirs(tmp_path / "custom_nodes", "Good-Pack")
-    registration = load_registration("ScratchCompatPack", compat, [custom_nodes])
+    registration = load_registration("ScratchCompatPack", compat, [tmp_path / "missing", custom_nodes])
     assert [pack.cnr_id for pack in registration.packs] == [KEPT]
     assert list(registration.node_class_mappings) == ["Kept (Compat)"]
 
 
-def test_a_broken_folder_is_logged_and_skipped(tmp_path, scratch_package, caplog):
+def test_a_disabled_or_single_file_original_is_not_installed(tmp_path, scratch_package):
+    compat = scratch_package({KEPT: pack_source(KEPT, "Kept")})
+    custom_nodes = make_dirs(tmp_path / "custom_nodes", "Good-Pack.disabled", ".disabled/good-pack")
+    (custom_nodes / "good-pack.py").write_text("")
+    assert load_registration("ScratchCompatPack", compat, [custom_nodes]).packs == []
+
+
+def test_a_broken_folder_is_logged_and_skipped_and_one_not_installed_is_not_imported(
+    tmp_path, scratch_package, caplog
+):
     compat = scratch_package({"broken-pack": "raise RuntimeError('boom')\n",
+                              "absent-pack": "raise RuntimeError('imported')\n",
                               KEPT: pack_source(KEPT, "Kept")})
     custom_nodes = make_dirs(tmp_path / "custom_nodes", "broken-pack", "good-pack")
     registration = load_registration("ScratchCompatPack", compat, [custom_nodes])
     assert [pack.cnr_id for pack in registration.packs] == [KEPT]
     assert "Skipping compat/broken-pack" in caplog.text and "RuntimeError: boom" in caplog.text
+    assert "imported" not in caplog.text
 
 
 @pytest.mark.parametrize("folder, source", [
@@ -54,7 +58,6 @@ def test_a_folder_must_declare_its_own_pack(scratch_package, folder, source):
     compat = scratch_package({folder: source})
     with pytest.raises(ValueError, match="must be named for"):
         load_pack("ScratchCompatPack", compat / folder)
-
 
 
 def test_only_folders_with_an_init_are_compat_folders(tmp_path, scratch_package):

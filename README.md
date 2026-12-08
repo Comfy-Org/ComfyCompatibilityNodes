@@ -6,11 +6,11 @@ Nothing is swapped silently. When a workflow with an affected node opens while N
 
 > Some nodes in this workflow are incompatible with the latest version of ComfyUI. Would you like to use Comfy compatible replacement nodes until the pack author provides an update?
 
-With Nodes 2.0 on, you can also swap a single node from its **Repair** menu. Undo restores the original. Classic-canvas users are never asked, because the originals work there. Stand-ins keep working on the classic canvas, so you can switch renderers after accepting.
+With Nodes 2.0 on, you can also swap a single node from its **Repair** menu. Undo restores the original. Classic-canvas users are never asked, because the originals work there. A stand-in still runs on the classic canvas, but without the original pack's canvas UI (a stand-in mxSlider shows its raw widgets), and there is no swap back yet.
 
 Each stand-in is paired with a patch for the original pack (`compat/<pack id>/upstream.patch`). [PATCHES.md](PATCHES.md) lists every patch, including those not prepared yet.
 
-**We only collect patches.** Nobody opens PRs, issues or forks on, or comments on, any upstream pack repo. Patches are authored as `Comfy Compatibility <compat@comfy.org>`.
+**We only collect patches.** Nothing in this repo contacts an upstream pack repo. The `sent` state records that a person sent the patch to the author from an official Comfy account. Patches are authored as `Comfy Compatibility <compat@comfy.org>`.
 
 **Stand-ins are not retired automatically.** Nothing on a user's machine decides that an original is fixed. How a maintainer confirms a fix and retires a stand-in is still open.
 
@@ -73,8 +73,8 @@ PACK = CompatPack(
 
 ## Adding a replacement
 1. Copy `template/` to `compat/<pack id>/` and fill in `PACK`.
-2. Write the fix in a clone of the original at `base_commit`, then run `python scripts/make_patch.py <pack id> <clone> "<commit subject>"`. That commits the fix as `Comfy Compatibility <compat@comfy.org>`, writes `upstream.patch`, and puts the clone back at `base_commit` with a clean work tree. Nothing is pushed. Set `Upstream.state="prepared"`. The patch keeps carriage returns, so apply it with `git am --keep-cr` (or `git apply`); plain `git am` fails on CRLF files.
+2. Write the fix in a clone of the original at `base_commit`, and mark any new file with `git add -N <file>`. Then run `python scripts/make_patch.py <pack id> <clone> "<commit subject>"`. The patch holds every change to a tracked file, authored as `Comfy Compatibility <compat@comfy.org>`; no hook runs and your git identity is not used. Untracked files that git doesn't ignore are refused, so delete them (or mark them) first. On success, `upstream.patch` is written and the clone is back at `base_commit` with a clean work tree; on failure, the clone is left as it was. Nothing is pushed. Set `Upstream.state="prepared"`. The patch keeps carriage returns, so apply it with `git am --keep-cr` (or `git apply`); plain `git am` fails on CRLF files.
 3. Say in `UPSTREAM.md` what the author should change, then run `python scripts/generate.py` to update `PATCHES.md`.
-4. Run `python -m pytest`. The generated files must be up to date, and a folder with a `state` must have its patch.
+4. Run `python -m pytest` (pytest 8.4 or later). The generated files must be up to date, and a folder with a `state` must have its patch.
 
 Each pack's work goes on its own branch, `compat/<pack id>`, and reaches `main` through a PR to this repo.

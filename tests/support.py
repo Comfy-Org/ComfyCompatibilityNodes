@@ -20,6 +20,19 @@ class Original:
         return (value * 2,)
 
 
+def install_fake_comfy_api(monkeypatch, node_replace, register) -> None:
+    """comfy_api.latest with only what the pack reaches: io.NodeReplace and ComfyAPISync().node_replacement.register."""
+
+    class ComfyAPISync:
+        node_replacement = types.SimpleNamespace(register=register)
+
+    latest = types.ModuleType("comfy_api.latest")
+    latest.ComfyAPISync = ComfyAPISync
+    latest.io = types.SimpleNamespace(NodeReplace=node_replace)
+    monkeypatch.setitem(sys.modules, "comfy_api", types.ModuleType("comfy_api"))
+    monkeypatch.setitem(sys.modules, "comfy_api.latest", latest)
+
+
 def write_package(root: Path, name: str, compat_folders: dict[str, str]) -> Path:
     """A throwaway package laid out like this repo, with compat/<folder>/__init__.py holding the given source."""
     for folder, source in compat_folders.items():

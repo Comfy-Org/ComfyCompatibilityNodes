@@ -7,7 +7,7 @@ import pytest
 from ComfyCompatibilityNodes.comfy_compat.patch_index import load_packs
 
 from _package import PACKAGE, ROOT
-from support import Original, forget_package
+from support import Original, forget_package, install_fake_comfy_api
 
 ENTRY = "/opt/ComfyUI_x_v2/custom_nodes/ComfyCompatibilityNodes"
 
@@ -19,17 +19,11 @@ class MxSlider(Original):
 @pytest.fixture
 def load_entrypoint(tmp_path, monkeypatch):
     registered = []
-
-    class ComfyAPISync:
-        node_replacement = types.SimpleNamespace(register=registered.append)
-
-    latest = types.ModuleType("comfy_api.latest")
-    latest.ComfyAPISync = ComfyAPISync
-    latest.io = types.SimpleNamespace(NodeReplace=lambda new, old, *, old_pack, kind: (old, new, old_pack, kind))
+    install_fake_comfy_api(monkeypatch, lambda new, old, *, old_pack, kind: (old, new, old_pack, kind),
+                           registered.append)
     custom_nodes = tmp_path / "custom_nodes"
     custom_nodes.mkdir()
-    monkeypatch.setitem(sys.modules, "comfy_api", types.ModuleType("comfy_api"))
-    monkeypatch.setitem(sys.modules, "comfy_api.latest", latest)
+    monkeypatch.chdir(tmp_path)
     monkeypatch.setitem(sys.modules, "folder_paths",
                         types.SimpleNamespace(get_folder_paths={"custom_nodes": [str(custom_nodes)]}.__getitem__))
     monkeypatch.setitem(sys.modules, "nodes", types.SimpleNamespace(NODE_CLASS_MAPPINGS={"mxSlider": MxSlider}))
@@ -66,4 +60,4 @@ def test_nothing_is_registered_when_no_original_pack_is_installed(load_entrypoin
 def test_every_compat_folder_loads_under_comfyuis_module_name(load_entrypoint):
     packs = load_packs(PACKAGE, ROOT / "compat")
     module, _ = load_entrypoint(*(pack.cnr_id for pack in packs))
-    assert set(module.NODE_CLASS_MAPPINGS) == {node.compat_type for pack in packs for node in pack.nodes}
+    assert sorted(module.NODE_CLASS_MAPPINGS) == sorted(node.compat_type for pack in packs for node in pack.nodes)

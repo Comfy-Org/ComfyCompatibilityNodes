@@ -22,7 +22,7 @@ def example(state):
 
 def test_a_row_links_the_patch_only_once_it_is_prepared():
     assert render_patches([example(None)]).splitlines()[-1] == (
-        "| example-pack | `A\\|B` | first line second \\| line | not prepared yet "
+        "| example-pack | `A\\|B` | first line second \\| line | none "
         "| [`aaaaaaaaaa`](https://example.invalid/pack/commit/" + "a" * 40 + ") | not prepared yet |"
     )
     assert "| [`upstream.patch`](compat/example-pack/upstream.patch) |" in render_patches([example("sent")])

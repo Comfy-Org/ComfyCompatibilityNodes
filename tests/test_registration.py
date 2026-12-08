@@ -7,7 +7,7 @@ import pytest
 from ComfyCompatibilityNodes.comfy_compat.declarations import CompatNode, CompatPack, Upstream
 from ComfyCompatibilityNodes.comfy_compat.registration import Registration, add_pack, register_replacements
 
-from support import Original
+from support import Original, install_fake_comfy_api
 
 UPSTREAM = Upstream(repo="https://example.invalid/example-pack", base_commit="0" * 40)
 PACK = CompatPack(
@@ -57,20 +57,12 @@ def host(monkeypatch):
     registered = []
     refused = set()
 
-    class NodeReplacement:
-        def register(self, entry):
-            if entry.old_node_id in refused:
-                raise RuntimeError("refused")
-            registered.append((entry.old_node_id, entry.new_node_id, entry.old_pack, entry.kind))
+    def register(entry):
+        if entry.old_node_id in refused:
+            raise RuntimeError("refused")
+        registered.append((entry.old_node_id, entry.new_node_id, entry.old_pack, entry.kind))
 
-    class ComfyAPISync:
-        node_replacement = NodeReplacement()
-
-    latest = types.ModuleType("comfy_api.latest")
-    latest.ComfyAPISync = ComfyAPISync
-    latest.io = types.SimpleNamespace(NodeReplace=FakeNodeReplace)
-    monkeypatch.setitem(sys.modules, "comfy_api", types.ModuleType("comfy_api"))
-    monkeypatch.setitem(sys.modules, "comfy_api.latest", latest)
+    install_fake_comfy_api(monkeypatch, FakeNodeReplace, register)
     return types.SimpleNamespace(registered=registered, refused=refused)
 
 
@@ -146,4 +138,7 @@ def test_a_refused_entry_is_logged_and_the_rest_are_registered(host, caplog):
     with caplog.at_level(logging.ERROR):
         register_replacements([PACK])
     assert host.registered == [("Second", "Second (Compat)", "example-pack", "compatibility")]
-    assert "Original" in caplog.text
+    assert [record.message for record in caplog.records] == [
+        "[ComfyCompatibilityNodes] Could not register the replacement for Original"
+    ]
+    assert "RuntimeError: refused" in caplog.text
