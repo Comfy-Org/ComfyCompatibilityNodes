@@ -40,20 +40,24 @@ test('runs its hooks for its own types', async () => {
 
 test('passes on the host arguments, this and the hook result', async () => {
   const app = {}
-  const node = { comfyClass: 'A (Compat)' }
+  const nodeType = {}
+  const nodeData = { name: 'A (Compat)' }
   let seen
   const scoped = scopedExtension({
     pack: 'p',
     name: 'n',
     types: ['A (Compat)'],
-    async nodeCreated(...args) {
+    async beforeRegisterNodeDef(...args) {
       await null
       seen = [this, ...args]
       return 'done'
     }
   })
-  assert.equal(await scoped.nodeCreated.call(scoped, node, app), 'done')
-  assert.deepEqual(seen, [scoped, node, app])
+  assert.equal(
+    await scoped.beforeRegisterNodeDef.call(scoped, nodeType, nodeData, app),
+    'done'
+  )
+  assert.deepEqual(seen, [scoped, nodeType, nodeData, app])
 })
 
 test('refuses app-wide hooks and types not named as stand-ins', () => {
