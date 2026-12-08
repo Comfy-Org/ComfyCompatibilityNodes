@@ -15,7 +15,7 @@ export function scopedExtension({ pack, name, types, ...hooks }) {
     throw new Error(`${extensionName}: types must list this folder's stand-ins`)
   const own = new Set(types)
   for (const type of own)
-    if (!type.endsWith(' (Compat)'))
+    if (typeof type !== 'string' || !type.endsWith(' (Compat)'))
       throw new Error(`${extensionName}: ${type} is not a compat type`)
   const extension = { name: extensionName }
   for (const [hook, run] of Object.entries(hooks)) {
