@@ -1,0 +1,140 @@
+From 19cc61d9b2235942ad20eb602dad456a685a8123 Mon Sep 17 00:00:00 2001
+From: Comfy Compatibility <compat@comfy.org>
+Date: Tue, 8 Dec 2026 03:11:06 -0800
+Subject: [PATCH] Make Math Expression, Preset Text and Workflow Image export
+ work on Nodes 2.0
+
+---
+ web/js/mathExpression.js | 32 ++++++++++++++++----------------
+ web/js/presetText.js     | 19 +++++++++++++++++++
+ web/js/workflowImage.js  | 13 ++++++++++++-
+ 3 files changed, 47 insertions(+), 17 deletions(-)
+
+diff --git a/web/js/mathExpression.js b/web/js/mathExpression.js
+index d0dde50..ef66ede 100644
+--- a/web/js/mathExpression.js
++++ b/web/js/mathExpression.js
+@@ -13,31 +13,31 @@ app.registerExtension({
+ 	},
+ 	beforeRegisterNodeDef(nodeType) {
+ 		if (nodeType.comfyClass === "MathExpression|pysssss") {
+-			const onDrawForeground = nodeType.prototype.onDrawForeground;
++			const RESULT = Symbol();
+ 
++			const onNodeCreated = nodeType.prototype.onNodeCreated;
+ 			nodeType.prototype.onNodeCreated = function() {
++				onNodeCreated?.apply(this, arguments);
+ 				// These are typed as any to bypass backend validation
+ 				// update frontend to restrict types
+ 				for(const input of this.inputs) {
+ 					input.type = "INT,FLOAT,IMAGE,LATENT";
+ 				}
+-			}
+ 
+-			nodeType.prototype.onDrawForeground = function (ctx) {
+-				const r = onDrawForeground?.apply?.(this, arguments);
+-
+-				const v = app.nodeOutputs?.[this.id + ""];
+-				if (!this.flags.collapsed && v) {
+-					const text = v.value[0] + "";
+-					ctx.save();
+-					ctx.font = "bold 12px sans-serif";
+-					ctx.fillStyle = "dodgerblue";
+-					const sz = ctx.measureText(text);
+-					ctx.fillText(text, this.size[0] - sz.width - 5, LiteGraph.NODE_SLOT_HEIGHT * 3);
+-					ctx.restore();
+-				}
++				this[RESULT] = document.createElement("div");
++				this[RESULT].style.cssText = "font:bold 12px sans-serif;color:dodgerblue;text-align:right;line-height:16px;padding:0 5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;";
++				const widget = this.addDOMWidget("result", "pysssss.math_result", this[RESULT], {
++					serialize: false,
++					hideOnZoom: false,
++					getMinHeight: () => 16,
++				});
++				widget.serialize = false;
++			};
+ 
+-				return r;
++			const onExecuted = nodeType.prototype.onExecuted;
++			nodeType.prototype.onExecuted = function (message) {
++				onExecuted?.apply(this, arguments);
++				this[RESULT].textContent = message.value[0] + "";
+ 			};
+ 		}
+ 	},
+diff --git a/web/js/presetText.js b/web/js/presetText.js
+index 472f11b..f48cc2e 100644
+--- a/web/js/presetText.js
++++ b/web/js/presetText.js
+@@ -6,6 +6,17 @@ import { app } from "../../../scripts/app.js";
+ let replaceRegex;
+ const id = "pysssss.PresetText.Presets";
+ const MISSING = Symbol();
++const ORIGINAL_BGCOLOR = Symbol();
++
++function markMissing(node, missing) {
++	if (missing && LiteGraph.vueNodesMode && !(ORIGINAL_BGCOLOR in node)) {
++		node[ORIGINAL_BGCOLOR] = node.bgcolor;
++		node.bgcolor = "red";
++	} else if (!missing && ORIGINAL_BGCOLOR in node) {
++		node.bgcolor = node[ORIGINAL_BGCOLOR];
++		delete node[ORIGINAL_BGCOLOR];
++	}
++}
+ 
+ const getPresets = () => {
+ 	let items;
+@@ -68,6 +79,12 @@ app.registerExtension({
+ 				super();
+ 				this.title = "Preset Text 🐍";
+ 				this.isVirtualNode = true;
++				this.onSerialize = function (o) {
++					if (ORIGINAL_BGCOLOR in this) {
++						if (this[ORIGINAL_BGCOLOR] === undefined) delete o.bgcolor;
++						else o.bgcolor = this[ORIGINAL_BGCOLOR];
++					}
++				};
+ 				this.serialize_widgets = true;
+ 				this.addOutput("text", "STRING");
+ 
+@@ -170,11 +187,13 @@ app.registerExtension({
+ 								const preset = presets.find((p) => p.name === widget.value);
+ 								if (!preset) {
+ 									this[MISSING] = true;
++									markMissing(this, true);
+ 									app.graph.setDirtyCanvas(true, true);
+ 									const msg = `Preset text '${widget.value}' not found. Please fix this and queue again.`;
+ 									throw new Error(msg);
+ 								}
+ 								delete this[MISSING];
++								markMissing(this, false);
+ 								w.value = preset.value;
+ 							}
+ 						}
+diff --git a/web/js/workflowImage.js b/web/js/workflowImage.js
+index ff19c6a..9ccbed0 100644
+--- a/web/js/workflowImage.js
++++ b/web/js/workflowImage.js
+@@ -612,7 +612,18 @@ app.registerExtension({
+ 							{
+ 								content: "Export",
+ 								submenu: {
+-									options: formats.flatMap((f) => [
++									options: LiteGraph.vueNodesMode ? [
++										{
++											content: "png",
++											callback: () => {
++												app.extensionManager.command.execute("Comfy.ExportWorkflowImage");
++											},
++										},
++										{
++											content: "Other formats need the classic node renderer",
++											disabled: true,
++										},
++									] : formats.flatMap((f) => [
+ 										{
+ 											content: f.name.replace("WorkflowImage", "").toLocaleLowerCase(),
+ 											callback: () => {
+-- 
+2.50.1 (Apple Git-155)
+
