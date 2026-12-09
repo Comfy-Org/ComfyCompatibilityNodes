@@ -21,7 +21,11 @@ Both canvas widgets have `serialize: false`, so saved `widgets_values` keep thei
 
 Classic layout changes: the gradient editor now sits directly below the "-" button, 28 px higher than before, and is a fixed 180 px tall instead of stretching to the node's bottom edge. The folder panel ends at the last folder row instead of the node's bottom edge.
 
-FL_ImageAdjuster needs no compat node: its fix is in Python, and core renders the preview.
+FL_ImageAdjuster's fix is in Python: with the patch, core renders the preview. Until the pack takes it, `FL_ImageAdjuster (Compat)` covers users on the pinned pack. A stand-in can't change what the original returns, so it keeps the pack's base64 `fl_image_adjuster` event. That event names no node, so a stand-in shows the image only if it is the node the frontend reports as executing (`app.runningNodeId`, read when the event arrives). The stand-in:
+- shows the image in a DOM widget;
+- hides the original inputs with `widget.hidden = true`;
+- keeps the five sliders and Reset with `serialize: false`, so `widgets_values` keep the original's shape;
+- listens only while it is in a graph.
 
 FL_BulletHellGame and FL_TetrisGame have the same draw-hook problem. They are recorded as SKIP (games with no-op Python nodes), so the patch leaves them out.
 
@@ -56,6 +60,19 @@ Frontend main d1983d5710 production build, Playwright project `nodes2-acceptance
 | Unpatched HEAD, no compat pack | `compat.fillNodes.spec.ts`, original types | 3/27 pass | 2/27 pass |
 | Patched HEAD, no compat pack | `packs.fillNodes.spec.ts` | 7/7 pass | 5/7 pass |
 | Unpatched HEAD, no compat pack | `packs.fillNodes.spec.ts` | 6/7 pass | 0/7 pass |
+
+The Image Adjuster stand-in was tested in Run A with the pinned original and this compat pack on integration build 7 `8a9efec6bb`. The rows are the Image Adjuster rows of `packs.fillNodes.spec.ts` plus three stand-in rows:
+- the preview goes to the adjuster that made it (two stand-ins, hue 85 and hue 0);
+- preview listeners live only while an adjuster is in the graph;
+- the Hue slider sets the hidden `hue` input, and Reset clears every input.
+
+| Frontend | Stand-in | Classic | Nodes 2.0 |
+|---|---|---|---|
+| Build 7 + frontend `benjcooley/running-node-id-current` | as shipped | 5/5 pass, 15/15 over 3 repeats | 5/5 pass, 15/15 over 3 repeats |
+| Build 7 + frontend `benjcooley/running-node-id-current` | without the `app.runningNodeId` check | the two-adjuster row fails | the two-adjuster row fails |
+| Build 7 | as shipped | 4/5 pass: the two-adjuster row fails | 3/5 pass: both preview rows fail |
+
+On build 7, the execution store applies `progress_state` once per animation frame. So `app.runningNodeId` can still name the previous node when the pack's event arrives. The frontend branch makes `app.runningNodeId` apply a pending `progress_state` before it reads.
 
 Notes:
 - The two patched-HEAD failures on Nodes 2.0 are Bullet Hell and Tetris, which are SKIPs and are not patched.
