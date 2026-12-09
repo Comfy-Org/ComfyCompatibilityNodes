@@ -2449,28 +2449,18 @@ function trackPointer(element, downEvent, onMove, onEnd) {
     element.addEventListener("lostpointercapture", end);
 }
 
-function onSmartTileLayout(event) {
-    applyInferenceResult(event.detail);
-}
-
-let layoutListeningNodes = 0;
-
-/** Listens for server layouts while at least one editor node exists. */
+/** Applies the server layouts addressed to this editor node until it is removed. */
 function listenForLayouts(node) {
-    if (layoutListeningNodes++ === 0) {
-        api.addEventListener("ttp-smart-tile-layout", onSmartTileLayout);
-    }
-    let listening = true;
+    const onLayout = (event) => {
+        if (String(event.detail?.node_id) === String(node.id)) {
+            applyInferenceResult(event.detail);
+        }
+    };
+    api.addEventListener("ttp-smart-tile-layout", onLayout);
     const onRemoved = node.onRemoved;
     node.onRemoved = function () {
         onRemoved?.apply(this, arguments);
-        if (!listening) {
-            return;
-        }
-        listening = false;
-        if (--layoutListeningNodes === 0) {
-            api.removeEventListener("ttp-smart-tile-layout", onSmartTileLayout);
-        }
+        api.removeEventListener("ttp-smart-tile-layout", onLayout);
     };
 }
 
