@@ -7,7 +7,10 @@ const COMPAT_TYPE = 'easy imageChooser (Compat)'
 const MESSAGE_ROUTE = '/easyuse/image_chooser_message'
 const MODES_THAT_WAIT = ['Always Pause', 'Keep Last Selection']
 
-const isChooser = (node) => node?.comfyClass === COMPAT_TYPE
+const modeWidget = (node) =>
+  node.widgets?.find((widget) => widget.name === 'mode')
+
+const currentMode = (node) => modeWidget(node)?.value || 'Always Pause'
 
 function postSelection(node, action, selected) {
   return api
@@ -46,10 +49,11 @@ function updateButtons(node) {
       'Always Pause': 'Waiting for selection...',
       'Keep Last Selection': 'Using last selection'
     }
+    const mode = currentMode(node)
     confirm.label =
-      selected > 0 && node.currentMode === 'Always Pause'
+      selected > 0 && mode === 'Always Pause'
         ? 'Please run first'
-        : (idle[node.currentMode] ?? 'Unknown Mode')
+        : (idle[mode] ?? 'Unknown Mode')
     cancel.label = ' '
     confirm.disabled = true
     cancel.disabled = true
@@ -65,7 +69,7 @@ function refresh(node) {
 function showImages(node, urls) {
   node.selected_images.clear()
   node.anti_selected.clear()
-  node.isWaitingSelection = MODES_THAT_WAIT.includes(node.currentMode)
+  node.isWaitingSelection = MODES_THAT_WAIT.includes(currentMode(node))
   node.isCanceling = false
   node.imageData = (urls ?? []).map(({ filename, subfolder, type }, index) => ({
     index,
@@ -79,7 +83,6 @@ function showImages(node, urls) {
 function setUpChooser(node) {
   node.selected_images = new Set()
   node.anti_selected = new Set()
-  node.currentMode = 'Always Pause'
   node.isWaitingSelection = false
   node.isCanceling = false
   node.imageData = []
@@ -95,27 +98,23 @@ function setUpChooser(node) {
 
   addGallery(node)
 
-  const modeWidget = node.widgets.find((widget) => widget.name === 'mode')
-  if (modeWidget) {
-    node.currentMode = modeWidget.value || 'Always Pause'
-    const modeCallback = modeWidget.callback
-    modeWidget.callback = function (value, ...rest) {
-      node.currentMode = value
+  const mode = modeWidget(node)
+  if (mode) {
+    const modeCallback = mode.callback
+    mode.callback = function (...args) {
+      const result = modeCallback?.apply(this, args)
       refresh(node)
-      return modeCallback?.call(this, value, ...rest)
+      return result
     }
   }
   refresh(node)
 }
 
-function onImagesToChoose({ detail }) {
-  const node = app.graph?.getNodeById(detail.id)
-  if (isChooser(node)) showImages(node, detail.urls)
+function onImagesToChoose(node, detail) {
+  showImages(node, detail.urls)
 }
 
-function onSelectionKept({ detail }) {
-  const node = app.graph?.getNodeById(detail.id)
-  if (!isChooser(node)) return
+function onSelectionKept(node, detail) {
   node.isWaitingSelection = false
   node.isCanceling = false
   if (Array.isArray(detail.selected)) {
@@ -130,20 +129,25 @@ const SOCKET_LISTENERS = {
   'easyuse-image-keep-selection': onSelectionKept
 }
 
-const liveChoosers = new Set()
-
-function trackChooser(node) {
-  if (liveChoosers.size === 0) {
-    for (const [type, listener] of Object.entries(SOCKET_LISTENERS))
+function listenWhileInGraph(node) {
+  const listeners = Object.entries(SOCKET_LISTENERS).map(([type, handle]) => [
+    type,
+    ({ detail }) => {
+      if (app.graph?.getNodeById(detail.id) === node) handle(node, detail)
+    }
+  ])
+  const onAdded = node.onAdded
+  node.onAdded = function (...args) {
+    for (const [type, listener] of listeners)
       api.addEventListener(type, listener)
+    return onAdded?.apply(this, args)
   }
-  liveChoosers.add(node)
-}
-
-function untrackChooser(node) {
-  if (!liveChoosers.delete(node) || liveChoosers.size > 0) return
-  for (const [type, listener] of Object.entries(SOCKET_LISTENERS))
-    api.removeEventListener(type, listener)
+  const onRemoved = node.onRemoved
+  node.onRemoved = function (...args) {
+    for (const [type, listener] of listeners)
+      api.removeEventListener(type, listener)
+    return onRemoved?.apply(this, args)
+  }
 }
 
 app.registerExtension(
@@ -152,12 +156,7 @@ app.registerExtension(
     name: 'imageChooser',
     types: [COMPAT_TYPE],
     nodeCreated(node) {
-      trackChooser(node)
-      const onRemoved = node.onRemoved
-      node.onRemoved = function (...args) {
-        untrackChooser(this)
-        return onRemoved?.apply(this, args)
-      }
+      listenWhileInGraph(node)
     },
     beforeRegisterNodeDef(nodeType) {
       const proto = nodeType.prototype
@@ -195,7 +194,7 @@ app.registerExtension(
       const onSerialize = proto.onSerialize
       proto.onSerialize = function (data) {
         onSerialize?.call(this, data)
-        data.currentMode = this.currentMode
+        data.currentMode = currentMode(this)
         if (this.imageData?.length) data.imageData = this.imageData
         if (this.selected_images?.size)
           data.selected_images = [...this.selected_images]
@@ -204,7 +203,6 @@ app.registerExtension(
       const onConfigure = proto.onConfigure
       proto.onConfigure = function (data) {
         onConfigure?.call(this, data)
-        this.currentMode = data.currentMode ?? this.currentMode
         this.imageData = Array.isArray(data.imageData) ? data.imageData : []
         this.selected_images = new Set(
           Array.isArray(data.selected_images) ? data.selected_images : []
