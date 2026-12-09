@@ -2449,14 +2449,18 @@ function trackPointer(element, downEvent, onMove, onEnd) {
     element.addEventListener("lostpointercapture", end);
 }
 
-/** Applies the server layouts addressed to this editor node until it is removed. */
+/** Applies the server layouts addressed to this editor node while it is in a graph. */
 function listenForLayouts(node) {
     const onLayout = (event) => {
         if (String(event.detail?.node_id) === String(node.id)) {
             applyInferenceResult(event.detail);
         }
     };
-    api.addEventListener("ttp-smart-tile-layout", onLayout);
+    const onAdded = node.onAdded;
+    node.onAdded = function () {
+        onAdded?.apply(this, arguments);
+        api.addEventListener("ttp-smart-tile-layout", onLayout);
+    };
     const onRemoved = node.onRemoved;
     node.onRemoved = function () {
         onRemoved?.apply(this, arguments);
