@@ -77,7 +77,8 @@ def without_colour_widget_type(input_types):
 def test_a_stand_in_has_the_original_inputs_without_mtb_colour_widget_type_and_nothing_else_differs(node):
     original = original_class(node.original_type)
     before = copy.deepcopy(original.INPUT_TYPES())
-    compat = make_delegate_class(PACK.folders, node, lambda: {node.original_type: original})
+    overrides = f"{PACKAGE}.compat.comfy-mtb.overrides"
+    compat = make_delegate_class(PACK.folders, node, lambda: {node.original_type: original}, overrides)
 
     assert node.core_widgets
     assert compat.INPUT_TYPES() == without_colour_widget_type(before)
