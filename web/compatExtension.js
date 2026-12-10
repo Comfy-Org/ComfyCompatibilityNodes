@@ -48,7 +48,7 @@ function scopedAugmentation(augmentation, own) {
   return Object.freeze(scoped)
 }
 
-function scopedAugmentations(extensionName, own, augmentations) {
+function scopedAugmentationList(extensionName, own, augmentations) {
   if (!Array.isArray(augmentations))
     throw new Error(`${extensionName}: widgetAugmentations must be a list`)
   const ids = new Set()
@@ -87,6 +87,6 @@ export function scopedExtension({ pack, name, types, widgetAugmentations, ...hoo
     }
   }
   if (widgetAugmentations !== undefined)
-    extension.widgetAugmentations = scopedAugmentations(extensionName, own, widgetAugmentations)
+    extension.widgetAugmentations = scopedAugmentationList(extensionName, own, widgetAugmentations)
   return extension
 }
