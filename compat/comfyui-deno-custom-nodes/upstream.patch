@@ -1,19 +1,37 @@
-From aad95c810a6aded42edd3264992de27c9c2579c1 Mon Sep 17 00:00:00 2001
+From 7345ce9aed4b96f98ad23251f43da237472bac5c Mon Sep 17 00:00:00 2001
 From: Comfy Compatibility <compat@comfy.org>
-Date: Tue, 8 Dec 2026 17:07:00 -0800
-Subject: [PATCH] Give Resize Box's collapsed size widgets no row and fit LTX
- Sequencer to its rows on Nodes 2.0
+Date: Thu, 10 Dec 2026 02:45:05 -0800
+Subject: [PATCH] Give Resize Box's collapsed size widgets no row, fit LTX
+ Sequencer to its rows on Nodes 2.0, and sync Multi Image Loader state without
+ drawing
 
 ---
- web/js/deno_extra_nodes.js | 14 ++++++++++++++
+ web/js/deno_extra_nodes.js | 22 ++++++++++++++++++++++
  web/js/deno_res_helper.js  |  6 +++---
- 2 files changed, 17 insertions(+), 3 deletions(-)
+ 2 files changed, 25 insertions(+), 3 deletions(-)
 
 diff --git a/web/js/deno_extra_nodes.js b/web/js/deno_extra_nodes.js
-index 83fa39d..9e82336 100644
+index 83fa39d..ac06f03 100644
 --- a/web/js/deno_extra_nodes.js
 +++ b/web/js/deno_extra_nodes.js
-@@ -4023,6 +4023,20 @@ function fitSequencerVisibleSize(node, width = node?.size?.[0] ?? 360) {
+@@ -1940,8 +1940,16 @@ function setupMultiImageLoader(node, options = {}) {
+     };
+ 
+     document.addEventListener("paste", pasteHandler, { capture: true });
++    const widgetStateWatch = setInterval(() => {
++        if (!node.graph) {
++            clearInterval(widgetStateWatch);
++            return;
++        }
++        syncLoaderStateFromWidget();
++    }, 200);
+     const originalRemoved = node.onRemoved;
+     node.onRemoved = function () {
++        clearInterval(widgetStateWatch);
+         cleanupLoaderCanvasNavigation();
+         this.__denoCloseInputFolderBrowser?.();
+         this.__denoCloseInputFolderBrowser = null;
+@@ -4023,6 +4031,20 @@ function fitSequencerVisibleSize(node, width = node?.size?.[0] ?? 360) {
          return;
      }
      if (isSequencerVueNodesMode()) {
@@ -62,3 +80,6 @@ index dff623c..60706db 100644
              widget.type = "hidden";
              widget.draw = () => {};
              if (widget.element) {
+-- 
+2.50.1 (Apple Git-155)
+
