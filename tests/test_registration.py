@@ -24,7 +24,8 @@ PACK = CompatPack(
         CompatNode(original_type="Second", compat_type="Second (Compat)", issue="broken"),
     ],
 )
-INSTALLED = InstalledPack(PACK, ("example-pack",))
+OVERRIDES = "example_pack_overrides"
+INSTALLED = InstalledPack(PACK, ("example-pack",), OVERRIDES)
 
 
 def test_each_compat_node_gets_a_delegate_and_its_display_name():
@@ -44,7 +45,7 @@ def test_a_compat_type_declared_twice_is_refused_and_nothing_is_added():
         CompatNode(original_type="Original", compat_type="Original (Compat)", issue="broken"),
     ])
     with pytest.raises(ValueError, match="already declared"):
-        add_pack(registration, InstalledPack(other, ("other-pack",)), lambda: {})
+        add_pack(registration, InstalledPack(other, ("other-pack",), OVERRIDES), lambda: {})
     assert "Fresh (Compat)" not in registration.node_class_mappings
     assert registration.packs == [INSTALLED]
 
@@ -76,7 +77,7 @@ def test_every_entry_of_every_pack_is_registered_before_the_call_returns(host):
     other = CompatPack(cnr_id="other-pack", upstream=UPSTREAM, nodes=[
         CompatNode(original_type="Third", compat_type="Third (Compat)", issue="broken"),
     ])
-    register_replacements([INSTALLED, InstalledPack(other, ("other-pack",))])
+    register_replacements([INSTALLED, InstalledPack(other, ("other-pack",), OVERRIDES)])
     assert host.registered == [
         ("Original", "Original (Compat)", "example-pack", "compatibility"),
         ("Second", "Second (Compat)", "example-pack", "compatibility"),
@@ -85,7 +86,7 @@ def test_every_entry_of_every_pack_is_registered_before_the_call_returns(host):
 
 
 def test_an_original_installed_under_two_folder_names_gets_an_entry_for_each(host):
-    register_replacements([InstalledPack(PACK, ("example-pack", "example_pack"))])
+    register_replacements([InstalledPack(PACK, ("example-pack", "example_pack"), OVERRIDES)])
     assert host.registered == [
         ("Original", "Original (Compat)", "example-pack", "compatibility"),
         ("Second", "Second (Compat)", "example-pack", "compatibility"),
@@ -163,7 +164,7 @@ def test_a_comfyui_without_the_api_logs_nothing_when_no_stand_in_is_installed(mo
     monkeypatch.setitem(sys.modules, "comfy_api.latest", None)
     patch_only = CompatPack(cnr_id="patch-only", upstream=UPSTREAM, issue="broken")
     with caplog.at_level(logging.ERROR):
-        register_replacements([InstalledPack(patch_only, ("patch-only",))])
+        register_replacements([InstalledPack(patch_only, ("patch-only",), OVERRIDES)])
     assert caplog.records == []
 
 

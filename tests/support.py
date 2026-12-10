@@ -20,16 +20,28 @@ class Original:
         return (value * 2,)
 
 
+class _ClassProperty:
+    def __init__(self, f):
+        self.f = f
+
+    def __get__(self, instance, owner):
+        return self.f(owner)
+
+
 def install_fake_comfy_api(monkeypatch, node_replace, register) -> None:
-    """comfy_api.latest with only what the pack reaches: io.NodeReplace and ComfyAPISync().node_replacement.register."""
+    """comfy_api with only what the pack reaches: io.NodeReplace, ComfyAPISync().node_replacement.register, and the
+    io.ComfyNode and internal.classproperty that building a V3 stand-in's class needs."""
 
     class ComfyAPISync:
         node_replacement = types.SimpleNamespace(register=register)
 
     latest = types.ModuleType("comfy_api.latest")
     latest.ComfyAPISync = ComfyAPISync
-    latest.io = types.SimpleNamespace(NodeReplace=node_replace)
+    latest.io = types.SimpleNamespace(NodeReplace=node_replace, ComfyNode=type("ComfyNode", (), {}))
+    internal = types.ModuleType("comfy_api.internal")
+    internal.classproperty = _ClassProperty
     monkeypatch.setitem(sys.modules, "comfy_api", types.ModuleType("comfy_api"))
+    monkeypatch.setitem(sys.modules, "comfy_api.internal", internal)
     monkeypatch.setitem(sys.modules, "comfy_api.latest", latest)
 
 
