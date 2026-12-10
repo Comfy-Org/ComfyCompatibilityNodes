@@ -19,6 +19,7 @@ test("without rgthree's folder loaded, a loaded node keeps each row's value as l
   node.configure({ id: 1, widgets_values: [{}, ROW, { ...ROW, on: false }, {}, ''] })
   const [marker, ...rows] = node.widgets
   assert.match(marker.name, /rgthree-comfy didn't load/)
+  assert.equal(marker.serialize, false)
   assert.equal(marker.options.serialize, false)
   assert.deepEqual(rows.map((widget) => [widget.name, widget.value]), [['lora_1', ROW], ['lora_2', { ...ROW, on: false }]])
   assert.equal(node.serialize_widgets, true)

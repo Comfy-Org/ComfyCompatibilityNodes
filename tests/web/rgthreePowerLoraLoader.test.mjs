@@ -212,6 +212,18 @@ test('every export of the stubbed rgthree modules, all of which the stand-in use
   }
 })
 
+test('a RgthreeBaseWidget method the stand-in calls, if rgthree drops it, is named', async () => {
+  const modules = await standIn.loadRgthree()
+  for (const method of ['cancelMouseDown', 'onMouseUp']) {
+    class Dropped extends modules.widgets.RgthreeBaseWidget {}
+    Dropped.prototype[method] = undefined
+    const widgets = { ...modules.widgets, RgthreeBaseWidget: Dropped }
+    assert.deepEqual(standIn.missingFromRgthree({ ...modules, widgets }), [
+      `utils_widgets.js RgthreeBaseWidget.prototype.${method}`
+    ])
+  }
+})
+
 test("a slot that isn't a lora row gets rgthree's own slot menu", () => {
   const node = loadedNode()
   assert.deepEqual(contents(node.getSlotMenuOptions({ output: { links: [1] } })), ['Disconnect Links', 'Rename Slot'])

@@ -555,6 +555,7 @@ function keepRowsWithoutRgthree(nodeType) {
       type: 'button',
       name: "rgthree-comfy didn't load: rows kept, not editable",
       value: null,
+      serialize: false,
       options: { serialize: false },
       callback() {}
     })
