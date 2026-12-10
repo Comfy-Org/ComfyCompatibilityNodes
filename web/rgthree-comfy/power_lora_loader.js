@@ -184,7 +184,7 @@ function powerLoraLoaderParts(m) {
     }
 
     draw(ctx, node, w, posY, height) {
-      if (!node.widgets.some(isLoraRow)) return
+      if (!node.hasLoraWidgets()) return
       this.showModelAndClip = node.properties[PROP_LABEL_SHOW_STRENGTHS] === PROP_VALUE_SHOW_STRENGTHS_SEPARATE
       const margin = 10
       const innerMargin = margin * 0.33
