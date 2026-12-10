@@ -27,7 +27,7 @@ compat/<pack id>/        one folder per original pack: its registry id (cnr_id),
   __init__.py            PACK = CompatPack(...)
   upstream.patch         the fix for the original pack, against Upstream.base_commit
   UPSTREAM.md            what the author should change, in plain words
-  overrides.py           optional: execute overrides for V3 stand-ins, imported on first use, not at load
+  overrides.py           optional: execute overrides for V3 stand-ins, imported when ComfyUI first reads one's execute, not at load
 PATCHES.md               generated: every node's issue, patch, base commit and state
 scripts/                 generate.py, make_patch.py
 template/                copy this folder to start a new compat/<pack id>/
