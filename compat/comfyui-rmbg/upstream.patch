@@ -1,0 +1,144 @@
+From c01e3d0d39b6043def76bd39fa88d990cf24f58e Mon Sep 17 00:00:00 2001
+From: Comfy Compatibility <compat@comfy.org>
+Date: Thu, 10 Dec 2026 05:18:32 -0800
+Subject: [PATCH] Size the Canvas node from computeSize instead of the drawn
+ panel position
+
+---
+ web/js/Canvas.js | 64 +++++++++++++++++++++---------------------------
+ 1 file changed, 28 insertions(+), 36 deletions(-)
+
+diff --git a/web/js/Canvas.js b/web/js/Canvas.js
+index 6938986..790979e 100644
+--- a/web/js/Canvas.js
++++ b/web/js/Canvas.js
+@@ -13,7 +13,6 @@ const STYLE_ID = "ailab-canvas-styles";
+ const MIN_DIM = 320;
+ const MAX_DIM = 4096;
+ const SIDE_SPACING = 10;
+-const BOTTOM_SPACING = 10;
+ const DOM_CHROME_HEIGHT = 146; // 90 (Deck) + 30 (Toolbar) + 12 (Gaps) + 12 (Paddings) + 2 (Borders)
+ 
+ function snap8(v) {
+@@ -485,30 +484,13 @@ app.registerExtension({
+                 hideOnZoom: false,
+             });
+ 
+-            const origWidgetDraw = domWidget.draw;
+-            domWidget.draw = function (ctx, n, widget_width, y, widget_height) {
+-                if (typeof y === "number" && y > 30) {
+-                    domWidget.last_y = y;
+-                    const stageH = stageCanvas.height || 360;
+-                    const domH = DOM_CHROME_HEIGHT + stageH;
+-                    const expectedH = Math.ceil(y + domH + BOTTOM_SPACING);
+-                    if (node.size && Math.abs(node.size[1] - expectedH) > 2) {
+-                        node.size[1] = expectedH;
+-                    }
+-                }
+-                return origWidgetDraw ? origWidgetDraw.apply(this, arguments) : undefined;
+-            };
++            const stageHeight = () => node.currentH || 360;
+ 
+-            node.getNativeHeaderHeight = function () {
+-                if (domWidget && typeof domWidget.last_y === "number" && domWidget.last_y > 30) {
+-                    return domWidget.last_y;
+-                }
+-                const numInputs = node.inputs ? node.inputs.length : 1;
+-                const numOutputs = node.outputs ? node.outputs.length : 1;
+-                const slotsH = Math.max(numInputs, numOutputs) * 20;
+-                const startY = Math.max(30, slotsH + 10);
+-                const regularWidgets = (node.widgets || []).filter(w => w !== domWidget && w.type !== "hidden").length;
+-                return startY + regularWidgets * 24 + 4;
++            // Node height for a stage stageH tall. The default computeSize measures every visible row,
++            // the panel included (domWidget.computeSize), on both the classic canvas and Nodes 2.0.
++            node.heightForStage = function (stageH) {
++                const contentH = Object.getPrototypeOf(node).computeSize.call(node)[1];
++                return contentH - stageHeight() + stageH;
+             };
+ 
+             node.getCurrentAspectRatio = function () {
+@@ -559,7 +541,7 @@ app.registerExtension({
+                 stageWrap.style.height = h + "px";
+ 
+                 const nodeW = w + SIDE_SPACING * 2;
+-                const nodeH = node.getNativeHeaderHeight() + DOM_CHROME_HEIGHT + h + BOTTOM_SPACING;
++                const nodeH = node.heightForStage(h);
+                 node.size = [nodeW, nodeH];
+ 
+                 node.saveCanvasState();
+@@ -597,7 +579,7 @@ app.registerExtension({
+                     const ratio = node.bgImage.naturalWidth / node.bgImage.naturalHeight;
+                     const minDims = clampDimensions(0, ratio);
+                     const minNodeW = minDims.w + SIDE_SPACING * 2;
+-                    const minNodeH = node.getNativeHeaderHeight() + DOM_CHROME_HEIGHT + minDims.h + BOTTOM_SPACING;
++                    const minNodeH = node.heightForStage(minDims.h);
+                     if (out) {
+                         out[0] = minNodeW;
+                         out[1] = minNodeH;
+@@ -606,7 +588,7 @@ app.registerExtension({
+                     return [minNodeW, minNodeH];
+                 }
+                 const minNodeW = MIN_DIM + SIDE_SPACING * 2;
+-                const minNodeH = node.getNativeHeaderHeight() + DOM_CHROME_HEIGHT + MIN_DIM + BOTTOM_SPACING;
++                const minNodeH = node.heightForStage(MIN_DIM);
+                 if (out) {
+                     out[0] = minNodeW;
+                     out[1] = minNodeH;
+@@ -619,23 +601,25 @@ app.registerExtension({
+                 if (node.bgImage && node.bgImage.naturalWidth && node.bgImage.naturalHeight) {
+                     const ratio = node.bgImage.naturalWidth / node.bgImage.naturalHeight;
+                     const targetW = width ? Math.max(MIN_DIM, width - SIDE_SPACING * 2) : (node.currentW || 640);
+-                    const { w, h } = clampDimensions(targetW, ratio);
+-                    return [w + SIDE_SPACING * 2, DOM_CHROME_HEIGHT + h];
++                    const { w } = clampDimensions(targetW, ratio);
++                    return [w + SIDE_SPACING * 2, DOM_CHROME_HEIGHT + stageHeight()];
+                 }
+                 const w = width ? Math.max(MIN_DIM, width - SIDE_SPACING * 2) : (node.currentW || 640);
+-                const h = node.currentH || 360;
+-                return [w + SIDE_SPACING * 2, DOM_CHROME_HEIGHT + h];
++                return [w + SIDE_SPACING * 2, DOM_CHROME_HEIGHT + stageHeight()];
+             };
+ 
+             node.onResize = function (newSize) {
+-                if (wFitBg) wFitBg.value = false;
+-                if (node.bgImage && node.bgImage.naturalWidth && node.bgImage.naturalHeight) {
++                if (node.refittingSlots) {
++                    // A slot was added: keep the stage and grow the node around it
++                    node.setCanvasDimensions(node.currentW || 640, stageHeight());
++                } else if (node.bgImage && node.bgImage.naturalWidth && node.bgImage.naturalHeight) {
++                    if (wFitBg) wFitBg.value = false;
+                     const targetW = newSize[0] - SIDE_SPACING * 2;
+                     node.syncGeometry(targetW);
+                 } else {
++                    if (wFitBg) wFitBg.value = false;
+                     const targetW = newSize[0] - SIDE_SPACING * 2;
+-                    const headerH = node.getNativeHeaderHeight();
+-                    const targetH = newSize[1] - headerH - DOM_CHROME_HEIGHT - BOTTOM_SPACING;
++                    const targetH = newSize[1] - node.heightForStage(0);
+                     node.setCanvasDimensions(targetW, targetH);
+                 }
+                 newSize[0] = node.size[0];
+@@ -1462,7 +1446,13 @@ app.registerExtension({
+             for (let i = 2; i <= desiredSlots; i++) {
+                 const name = `layer_${i}`;
+                 if (!this.inputs.find(inp => inp.name === name)) {
+-                    this.addInput(name, "IMAGE");
++                    // addInput resizes the node (expandToFitContent): keep the stage, grow the node
++                    this.refittingSlots = true;
++                    try {
++                        this.addInput(name, "IMAGE");
++                    } finally {
++                        this.refittingSlots = false;
++                    }
+                 }
+             }
+ 
+@@ -1475,6 +1465,8 @@ app.registerExtension({
+                         const hasLink = input.link != null && (!app.graph || !app.graph.links || app.graph.links[input.link] != null);
+                         if (num > desiredSlots && !hasLink) {
+                             this.removeInput(i);
++                            // removeInput leaves the node size: shrink it to the remaining rows
++                            this.setCanvasDimensions?.(this.currentW || 640, this.currentH || 360);
+                         }
+                     }
+                 }
