@@ -14,7 +14,7 @@ class CompatNode:
     """A replacement for one node type of the original pack.
 
     core_widgets: serve the original's inputs without their widgetType, so each input gets core's widget for its
-    type. A widgetType only picks the frontend widget; the input's type and value are the same.
+    type. Only for inputs whose type core has a widget for: an input left without a widget keeps no value.
     v3: the original is a V3 node (io.ComfyNode). The class is built before the original loads, so this is declared.
     execute: for a V3 stand-in, the name of a function in compat/<pack id>/overrides.py to run instead of the
     original's execute, called as fn(original_module, cls, **inputs).
