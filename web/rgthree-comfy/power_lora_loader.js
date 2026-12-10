@@ -1,7 +1,14 @@
-// Pruned from rgthree-comfy web/comfyui/power_lora_loader.js, utils_widgets.js and utils_canvas.js
-// at bc48c6a (MIT, see LICENSE), for the "Power Lora Loader (rgthree) (Compat)" stand-in.
+// Pruned from rgthree-comfy at bc48c6a (MIT, see LICENSE), for the "Power Lora Loader (rgthree) (Compat)" stand-in:
+// web/comfyui/power_lora_loader.js, base_node.js, utils_widgets.js, utils_canvas.js and utils_menu.js,
+// and web/common/shared_utils.js.
+// rgthree's own modules are imported by the URLs rgthree and the extension loader import them by,
+// so they are the instances already running, never a second copy.
 import { app } from '../../../scripts/app.js'
 import { api } from '../../../scripts/api.js'
+import { LORA_INFO_SERVICE } from '../../../rgthree/common/model_info_service.js'
+import { rgthreeApi } from '../../../rgthree/common/rgthree_api.js'
+import { RgthreeHelpDialog } from '../../../rgthree/common/dialog.js'
+import { rgthreeConfig } from '../../../rgthree/config.js'
 import { scopedExtension } from '../compatExtension.js'
 import {
   isLoraRow,
@@ -16,17 +23,68 @@ const PROP_LABEL_LORA_MATCH = 'Match'
 const PROP_VALUE_SHOW_STRENGTHS_SINGLE = 'Single Strength'
 const PROP_VALUE_SHOW_STRENGTHS_SEPARATE = 'Separate Model & Clip'
 const DEFAULT_LORA_WIDGET_DATA = { on: true, lora: null, strength: 1, strengthTwo: null }
+const OUT_OF_RANGE_COLOR = '#c66'
+const RGTHREE_ENTRY = /^\/extensions\/[^/]+\/rgthree\.js$/
 
-let lorasPromise = null
+let rgthree = {}
+let rgthreeFolderModules = null
 
-function getLoras(force = false) {
-  if (!lorasPromise || force) {
-    lorasPromise = api
-      .fetchApi('/models/loras', { cache: 'no-store' })
-      .then((response) => (response.ok ? response.json() : []))
-      .catch(() => [])
-  }
-  return lorasPromise
+function loadRgthreeFolderModules() {
+  rgthreeFolderModules ??= api
+    .getExtensions()
+    .then((extensions) => {
+      const entry = extensions.find((extension) => RGTHREE_ENTRY.test(extension))
+      if (!entry) return {}
+      const sibling = (file) => import(api.fileURL(entry.replace(/rgthree\.js$/, file)))
+      return Promise.all([sibling('rgthree.js'), sibling('utils.js'), sibling('dialog_info.js')]).then(
+        (modules) => Object.assign({}, ...modules)
+      )
+    })
+    .catch(() => ({}))
+  return rgthreeFolderModules
+}
+
+function showInfoBadge() {
+  return !!rgthreeConfig?.nodes?.power_lora_loader?.show_info_badge
+}
+
+function outOfRange(info, strength) {
+  return (
+    (info?.strengthMax != null && strength > info.strengthMax) ||
+    (info?.strengthMin != null && strength < info.strengthMin)
+  )
+}
+
+function helpFor(node) {
+  return `
+      <p>
+        The ${node.type.replace('(rgthree)', '')} is a powerful node that condenses 100s of pixels
+        of functionality in a single, dynamic node that allows you to add loras, change strengths,
+        and quickly toggle on/off all without taking up half your screen.
+      </p>
+      <ul>
+        <li><p>
+          Add as many Lora's as you would like by clicking the "+ Add Lora" button.
+          There's no real limit!
+        </p></li>
+        <li><p>
+          Right-click on a Lora widget for special options to move the lora up or down
+          (no image affect, only presentational), toggle it on/off, or delete the row all together.
+        </p></li>
+        <li>
+          <p>
+            <strong>Properties.</strong> You can change the following properties (by right-clicking
+            on the node, and select "Properties" or "Properties Panel" from the menu):
+          </p>
+          <ul>
+            <li><p>
+              <code>${PROP_LABEL_SHOW_STRENGTHS}</code> - Change between showing a single, simple
+              strength (which will be used for both model and clip), or a more advanced view with
+              both model and clip strengths being modifiable.
+            </p></li>
+          </ul>
+        </li>
+      </ul>`
 }
 
 function binarySearch(max, getValue, match) {
@@ -76,7 +134,7 @@ function drawRoundedRectangle(ctx, options) {
 
 const NUMBER_PART_WIDTH = 9 + 3 + 32 + 3 + 9
 
-function drawNumberWidgetPart(ctx, { posX: startX, posY, height, value, direction }) {
+function drawNumberWidgetPart(ctx, { posX: startX, posY, height, value, direction, textColor }) {
   const arrowWidth = 9
   const arrowHeight = 10
   const innerMargin = 3
@@ -89,7 +147,10 @@ function drawNumberWidgetPart(ctx, { posX: startX, posY, height, value, directio
   posX += arrowWidth + innerMargin
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
+  const oldTextColor = ctx.fillStyle
+  if (textColor) ctx.fillStyle = textColor
   ctx.fillText(fitString(ctx, value.toFixed(2), numberWidth), posX + numberWidth / 2, midY)
+  ctx.fillStyle = oldTextColor
   const number = [posX, numberWidth]
   posX += numberWidth + innerMargin
   ctx.fill(new Path2D(`M ${posX} ${midY - arrowHeight / 2} l ${arrowWidth} ${arrowHeight / 2} l -${arrowWidth} ${arrowHeight / 2} v -${arrowHeight} z`))
@@ -123,6 +184,23 @@ function drawTogglePart(ctx, { posX, posY, height, value }) {
   ctx.fill()
   ctx.restore()
   return [posX, toggleBgWidth]
+}
+
+function drawInfoIcon(ctx, x, y, size, treatment) {
+  ctx.save()
+  ctx.beginPath()
+  ctx.roundRect(x, y, size, size, [size * 0.1])
+  ctx.fillStyle = ctx.strokeStyle = treatment === 'GRAYED' ? '#aaa' : '#2f82ec'
+  if (treatment === 'FILLED') ctx.fill()
+  else ctx.stroke()
+  ctx.strokeStyle = '#FFF'
+  ctx.lineWidth = 2
+  const midX = x + size / 2
+  const serifSize = size * 0.175
+  ctx.stroke(
+    new Path2D(`M ${midX} ${y + size * 0.15} v 2 M ${midX - serifSize} ${y + size * 0.45} h ${serifSize} v ${size * 0.325} h ${serifSize} h -${serifSize * 2}`)
+  )
+  ctx.restore()
 }
 
 function drawWidgetButton(ctx, options, text, isMouseDownedAndOver) {
@@ -345,10 +423,13 @@ class LoraWidget extends BaseWidget {
   constructor(name) {
     super(name)
     this.haveMouseMovedStrength = false
+    this.loraInfoPromise = null
+    this.loraInfo = null
     this.showModelAndClip = null
     this.hitAreas = {
       toggle: { bounds: [0, 0], onDown: this.onToggleDown },
       lora: { bounds: [0, 0], onClick: this.onLoraClick },
+      info: { bounds: [0, 0], onDown: () => this.showLoraInfoDialog() },
       strengthDec: { bounds: [0, 0], onClick: () => this.stepStrength(-1, false) },
       strengthVal: { bounds: [0, 0], onClick: (event) => this.doOnStrengthValUp(event, false) },
       strengthInc: { bounds: [0, 0], onClick: () => this.stepStrength(1, false) },
@@ -367,6 +448,7 @@ class LoraWidget extends BaseWidget {
       this._value = { ...DEFAULT_LORA_WIDGET_DATA }
       if (this.showModelAndClip) this._value.strengthTwo = this._value.strength
     }
+    this.getLoraInfo()
   }
 
   get value() {
@@ -408,7 +490,8 @@ class LoraWidget extends BaseWidget {
       posY,
       height,
       value: strengthValue,
-      direction: -1
+      direction: -1,
+      textColor: outOfRange(this.loraInfo, strengthValue) ? OUT_OF_RANGE_COLOR : undefined
     })
     this.hitAreas.strengthDec.bounds = leftArrow
     this.hitAreas.strengthVal.bounds = text
@@ -426,13 +509,24 @@ class LoraWidget extends BaseWidget {
         posY,
         height,
         value: this.value.strength ?? 1,
-        direction: -1
+        direction: -1,
+        textColor: outOfRange(this.loraInfo, this.value.strength) ? OUT_OF_RANGE_COLOR : undefined
       })
       this.hitAreas.strengthDec.bounds = leftArrow
       this.hitAreas.strengthVal.bounds = text
       this.hitAreas.strengthInc.bounds = rightArrow
       this.hitAreas.strengthAny.bounds = [leftArrow[0], rightArrow[0] + rightArrow[1] - leftArrow[0]]
       rposX = leftArrow[0] - innerMargin
+    }
+    if (showInfoBadge()) {
+      const infoIconSize = height * 0.66
+      rposX -= innerMargin
+      const treatment = this.loraInfo?.raw?.civitai ? 'FILLED' : this.loraInfo?.hasInfoFile ? 'OUTLINED' : 'GRAYED'
+      drawInfoIcon(ctx, rposX - infoIconSize, posY + (height - infoIconSize) / 2, infoIconSize, treatment)
+      this.hitAreas.info.bounds = [rposX - infoIconSize, infoIconSize + innerMargin + innerMargin]
+      rposX = rposX - infoIconSize - innerMargin
+    } else {
+      this.hitAreas.info.bounds = [0, 0]
     }
     const loraWidth = rposX - posX
     ctx.textAlign = 'left'
@@ -461,9 +555,7 @@ class LoraWidget extends BaseWidget {
   }
 
   onLoraClick(event, pos, node) {
-    showLoraChooser(node, event, (value) => {
-      this.value.lora = value
-    })
+    showLoraChooser(node, event, (value) => this.setLora(value))
     this.cancelMouseDown()
   }
 
@@ -489,6 +581,32 @@ class LoraWidget extends BaseWidget {
     const strength = (this.value[prop] ?? 1) + 0.05 * direction
     this.value[prop] = Math.round(strength * 100) / 100
   }
+
+  setLora(lora) {
+    this.value.lora = lora
+    this.loraInfo = null
+    this.loraInfoPromise = null
+    this.getLoraInfo()
+  }
+
+  showLoraInfoDialog() {
+    if (!this.value.lora || this.value.lora === 'None' || !rgthree.RgthreeLoraInfoDialog) return
+    const infoDialog = new rgthree.RgthreeLoraInfoDialog(this.value.lora).show()
+    infoDialog.addEventListener('close', (e) => {
+      if (e.detail.dirty) this.getLoraInfo(true)
+    })
+  }
+
+  getLoraInfo(force = false) {
+    if (!this.loraInfoPromise || force) {
+      const promise =
+        this.value.lora && this.value.lora != 'None'
+          ? LORA_INFO_SERVICE.getInfo(this.value.lora, force, true)
+          : Promise.resolve(null)
+      this.loraInfoPromise = promise.then((v) => (this.loraInfo = v))
+    }
+    return this.loraInfoPromise
+  }
 }
 
 function allLorasState(node) {
@@ -512,7 +630,7 @@ function toggleAllLoras(node) {
 }
 
 async function showLoraChooser(node, event, onChoose) {
-  let loras = [...(await getLoras())]
+  let loras = (await rgthreeApi.getLoras()).map((l) => l.file)
   let prefix = ''
   if (node.properties[PROP_LABEL_LORA_MATCH]) {
     const rgx = new RegExp(node.properties[PROP_LABEL_LORA_MATCH])
@@ -544,7 +662,7 @@ async function showLoraChooser(node, event, onChoose) {
 function addNewLoraWidget(node, lora) {
   node.loraWidgetsCounter++
   const widget = node.addCustomWidget(new LoraWidget('lora_' + node.loraWidgetsCounter))
-  if (lora) widget.value.lora = lora
+  if (lora) widget.setLora(lora)
   if (node.widgetButtonSpacer) moveArrayItem(node.widgets, widget, node.widgets.indexOf(node.widgetButtonSpacer))
   return widget
 }
@@ -584,14 +702,19 @@ app.registerExtension(
     pack: 'rgthree-comfy',
     name: 'powerLoraLoader',
     types: [TYPE],
-    beforeRegisterNodeDef(nodeType) {
+    async beforeRegisterNodeDef(nodeType) {
+      rgthree = await loadRgthreeFolderModules()
+      rgthree.addConnectionLayoutSupport?.(nodeType, app, [
+        ['Left', 'Right'],
+        ['Right', 'Left']
+      ])
       nodeType[`@${PROP_LABEL_SHOW_STRENGTHS}`] = {
         type: 'combo',
         values: [PROP_VALUE_SHOW_STRENGTHS_SINGLE, PROP_VALUE_SHOW_STRENGTHS_SEPARATE]
       }
       nodeType[`@${PROP_LABEL_LORA_MATCH}`] = { type: 'string' }
       const proto = nodeType.prototype
-      const { onNodeCreated, configure, getExtraMenuOptions, getSlotInPosition } = proto
+      const { onNodeCreated, onAdded, configure, getExtraMenuOptions, getSlotInPosition } = proto
 
       proto.onNodeCreated = function () {
         const result = onNodeCreated?.apply(this, arguments)
@@ -600,7 +723,7 @@ app.registerExtension(
         this.widgetButtonSpacer = null
         this.properties[PROP_LABEL_SHOW_STRENGTHS] = PROP_VALUE_SHOW_STRENGTHS_SINGLE
         this.properties[PROP_LABEL_LORA_MATCH] = ''
-        void getLoras()
+        void rgthreeApi.getLoras()
         addNonLoraWidgets(this)
         const computed = this.computeSize()
         this.size = this.size || [0, 0]
@@ -608,6 +731,27 @@ app.registerExtension(
         this.size[1] = Math.max(this.size[1], computed[1])
         this.setDirtyCanvas(true, true)
         return result
+      }
+
+      proto.onAdded = function () {
+        const result = onAdded?.apply(this, arguments)
+        const apiJson = rgthree.rgthree?.loadingApiJson
+        const nodeData = apiJson?.[this.id]
+        if (nodeData) {
+          this.configure({
+            widgets_values: Object.values(nodeData.inputs).filter((input) => typeof input?.lora === 'string')
+          })
+        }
+        return result
+      }
+
+      proto.showHelp = function () {
+        this.helpDialog = new RgthreeHelpDialog(this, helpFor(this)).show()
+        this.helpDialog.addEventListener('close', () => (this.helpDialog = null))
+      }
+
+      proto.onKeyDown = function (event) {
+        if (event.key == '?' && !this.helpDialog) this.showHelp()
       }
 
       proto.configure = function (info) {
@@ -626,6 +770,7 @@ app.registerExtension(
 
       proto.getExtraMenuOptions = function (canvas, options) {
         const result = getExtraMenuOptions?.apply(this, arguments)
+        rgthree.addHelpMenuItem?.(this, helpFor(this), options)
         const entry = loraRowsEntry(this, app.canvas)
         if (entry) options.unshift(entry, null)
         return result
@@ -653,7 +798,7 @@ app.registerExtension(
       }
 
       proto.refreshComboInNode = function () {
-        void getLoras(true)
+        void rgthreeApi.getLoras(true)
       }
     }
   })
