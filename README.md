@@ -1,6 +1,6 @@
 # Comfy Compatibility Nodes
 
-This pack provides Nodes 2.0-safe stand-ins for custom nodes that don't work on Nodes 2.0. Each stand-in runs the original node's own code, or for a V3 node a reviewed copy of its `execute`, and has the same inputs and outputs, so swapping keeps every link and widget value. A node that adds widgets or inputs when it loads, such as a LoRA stack's rows, keeps them only on a frontend that configures a swapped node from the saved one.
+This pack provides Nodes 2.0-safe stand-ins for custom nodes that don't work on Nodes 2.0. Each stand-in runs the original node's own code, or, where a V3 stand-in sets `execute`, a reviewed replacement for it, and has the same inputs and outputs, so swapping keeps every link and widget value. A node that adds widgets or inputs when it loads, such as a LoRA stack's rows, keeps them only on a frontend that configures a swapped node from the saved one.
 
 Nothing is swapped silently. When a workflow with an affected node opens while Nodes 2.0 is on, ComfyUI asks:
 
