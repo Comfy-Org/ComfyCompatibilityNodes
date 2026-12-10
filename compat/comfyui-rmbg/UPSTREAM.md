@@ -13,11 +13,15 @@ Take the node height from `computeSize`, not from the drawn position:
 - `domWidget.computeSize` returns `DOM_CHROME_HEIGHT` plus the stage's actual height (`currentH`). Before, with a background image it recomputed the height from the width it was given.
 - Adding a layer slot (`addInput` calls `expandToFitContent`, then `onResize`) keeps the stage and grows the node around it. Removing one shrinks the node to the remaining rows. Before, the classic canvas did both by drawing.
 
+- The `executed` listener on the api becomes per node: each Canvas adds it in `onAdded` and removes it in `onRemoved`, once (a second add or remove does nothing), so configure, paste, undo (which clears the graph, calling `onRemoved`, and adds new nodes) and deleting a node leave exactly one listener per Canvas in a graph. It reloads an input's image when the node feeding that input executes, as the original intended.
+
+How the original's listener differed: it was one module-level listener for the page's lifetime, it scanned only the root graph (`app.graph.findNodesByType`, `app.graph.links`), so a Canvas inside a subgraph never reacted, and it compared `link.origin_id === detail.node`. The server sends `detail.node` as a string and LiteGraph link ids are numbers, so with ordinary numeric node ids that comparison never matched and the reload never ran. The per-node listener compares the ids as strings, so the reload now runs. To keep the original's observable behaviour exactly, drop the listener instead.
+
 No new timers. On the classic canvas the node ends 12 px under the panel (the default widget gap and margin) instead of 10. On Nodes 2.0 the body rows are a little taller than LiteGraph's, so Nodes 2.0 draws the node at its content height, just above `node.size`, and leaves nothing empty.
 
 The fix is in `upstream.patch` (`web/js/Canvas.js`).
 
 ## Stand-in
-Until the author ships the patch, `AILab_Canvas (Compat)` carries the same fix. Its frontend code, `web/comfyui-rmbg/canvas.js`, is the patched `Canvas.js` copied under the pack's GPL-3.0 licence (`LICENSE` there), registered for the stand-in only. It has no module-level `executed` listener on the api: the original reloads a Canvas's input images when an upstream node executes, so the stand-in shows them only when the Canvas itself executes (its `onExecuted`) or when an input is connected. It adds no timers. The Python side is the usual delegate: schema and execution come from the original class, so a swap keeps every link and widget value.
+Until the author ships the patch, `AILab_Canvas (Compat)` carries the same fix. Its frontend code, `web/comfyui-rmbg/canvas.js`, is the patched `Canvas.js` copied under the pack's GPL-3.0 licence (`LICENSE` there), registered for the stand-in only. Its per-node `executed` listener is in `upstreamExecuted.js`, which `tests/web/rmbgUpstreamExecuted.test.mjs` covers: another node's execution doesn't touch a Canvas, the node feeding an input reloads only that input, and a second add or remove does nothing. It adds no timers. The Python side is the usual delegate: schema and execution come from the original class, so a swap keeps every link and widget value.
 
 We only prepare this patch. Nothing in this repo contacts the upstream repo; `sent` means a person sent it to the author from an official Comfy account.

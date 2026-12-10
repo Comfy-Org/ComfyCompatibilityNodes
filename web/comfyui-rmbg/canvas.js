@@ -8,11 +8,12 @@
 
 /* Derived from 1038lab/ComfyUI-RMBG web/js/Canvas.js at 4d738d23, GNU General Public License v3.0 (see LICENSE).
  * Modified by Comfy Compatibility: registered for the AILab_Canvas (Compat) stand-in only, with the upstream
- * patch's sizing (the node height comes from computeSize, not from the panel's drawn position), and without the
- * module-level "executed" listener on the api: the stand-in gets its images from its own onExecuted. */
+ * patch's sizing (the node height comes from computeSize, not from the panel's drawn position), and with the
+ * patch's per-node "executed" listener (upstreamExecuted.js) instead of the module-level one. */
 import { app } from "../../../scripts/app.js";
 import { api } from "../../../scripts/api.js";
 import { scopedExtension } from "../compatExtension.js";
+import { listenForUpstreamExecution, stopListeningForUpstreamExecution } from "./upstreamExecuted.js";
 
 const STYLE_ID = "ailab-canvas-styles";
 const MIN_DIM = 320;
@@ -1365,6 +1366,20 @@ app.registerExtension(scopedExtension({
                 };
                 img.src = url;
             });
+        };
+
+        // Reload an input's image when the node feeding it executes: one listener per Canvas, while it is in a graph
+        const origOnAdded = nodeType.prototype.onAdded;
+        nodeType.prototype.onAdded = function () {
+            const res = origOnAdded?.apply(this, arguments);
+            listenForUpstreamExecution(this, api, (inputName) => this.tryLoadUpstreamImage(inputName));
+            return res;
+        };
+
+        const origOnRemoved = nodeType.prototype.onRemoved;
+        nodeType.prototype.onRemoved = function () {
+            stopListeningForUpstreamExecution(this, api);
+            return origOnRemoved?.apply(this, arguments);
         };
 
         nodeType.prototype.tryLoadUpstreamImage = function (slotName) {
