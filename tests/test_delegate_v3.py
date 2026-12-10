@@ -212,9 +212,9 @@ def test_the_original_is_found_when_first_used_not_when_the_stand_in_is_built(io
     assert compat.GET_NODE_INFO_V1()["name"] == "Original (Compat)"
 
 
-def test_an_attribute_neither_class_has_is_missing(io, original):
-    compat = stand_in({"Original": original.Original})
-    assert not hasattr(compat, "absent")
+def test_the_originals_helpers_are_not_the_stand_ins(io, original):
+    assert hasattr(original.Original, "describe")
+    assert not hasattr(stand_in({"Original": original.Original}), "describe")
 
 
 def test_the_loader_points_a_v3_stand_in_at_its_folders_overrides(io, original, tmp_path, monkeypatch):
