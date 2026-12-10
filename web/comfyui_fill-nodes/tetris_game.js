@@ -20,7 +20,6 @@ function addTetrisGame(node) {
     let fieldWidth, fieldHeight, boardWidth, boardHeight, grid, tetrominoSequence, playfield, tetrominos, colors;
     let count, tetromino, gameOver;
 
-    // Add reset button
     node.addWidget("button", "Reset Game", "reset", () => {
         resetGame();
     });
@@ -237,6 +236,4 @@ function addTetrisGame(node) {
         draw,
         keydown: handleKeyDown
     });
-
-    node.setSize([300, 400]); // Set initial size
 }

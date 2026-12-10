@@ -19,7 +19,6 @@ function addBulletHellGame(node) {
     let level = 1;
     let flashTimer = 0;
 
-    // Add reset button
     node.addWidget("button", "Reset Game", "reset", () => {
         resetGame();
     });
@@ -69,26 +68,21 @@ function addBulletHellGame(node) {
     }
 
     function drawGame(ctx) {
-        // Clear the game area
         ctx.fillStyle = 'black';
         ctx.fillRect(0, 0, gameWidth, gameHeight);
 
-        // Flash effect
         if (flashTimer > 0) {
             ctx.fillStyle = `rgba(255, 255, 255, ${flashTimer / 10})`;
             ctx.fillRect(0, 0, gameWidth, gameHeight);
             flashTimer--;
         }
 
-        // Draw ship
         drawArrow(ctx, ship.x, ship.y, ship.size, ship.angle, 'lime');
 
-        // Draw enemies
         enemies.forEach(enemy => {
             drawArrow(ctx, enemy.x, enemy.y, enemy.size, enemy.angle, 'red');
         });
 
-        // Draw player bullets
         ctx.fillStyle = 'cyan';
         playerBullets.forEach(bullet => {
             ctx.beginPath();
@@ -96,7 +90,6 @@ function addBulletHellGame(node) {
             ctx.fill();
         });
 
-        // Draw enemy bullets
         ctx.fillStyle = 'yellow';
         enemyBullets.forEach(bullet => {
             ctx.beginPath();
@@ -104,7 +97,6 @@ function addBulletHellGame(node) {
             ctx.fill();
         });
 
-        // Draw score, lives, and level
         ctx.fillStyle = 'white';
         ctx.font = `${Math.max(12, gameHeight * 0.05)}px Arial`;
         ctx.fillText(`Score: ${score}`, 10, 20);
@@ -121,31 +113,25 @@ function addBulletHellGame(node) {
     function updateGame() {
         if (gameOver) return;
 
-        // Move enemies
         enemies.forEach(enemy => {
             enemy.x += enemy.dx;
             enemy.y += enemy.dy;
 
-            // Wrap around screen
             if (enemy.x < -enemy.size) enemy.x = gameWidth + enemy.size;
             if (enemy.x > gameWidth + enemy.size) enemy.x = -enemy.size;
             if (enemy.y > gameHeight + enemy.size) enemy.y = -enemy.size;
             if (enemy.y < -enemy.size) enemy.y = gameHeight + enemy.size;
 
-            // Update angle
             enemy.angle = Math.atan2(enemy.dy, enemy.dx);
 
-            // Enemy shooting
             enemy.shootTimer++;
-            if (enemy.shootTimer >= 60) { // Shoot every 60 frames
+            if (enemy.shootTimer >= 60) {
                 enemyBullets.push(...createBulletPattern(enemy));
                 enemy.shootTimer = 0;
             }
         });
 
-        // Move and guide player bullets
         playerBullets = playerBullets.filter(bullet => {
-            // Find the nearest enemy
             let nearestEnemy = null;
             let minDist = Infinity;
             enemies.forEach(enemy => {
@@ -157,29 +143,22 @@ function addBulletHellGame(node) {
             });
 
             if (nearestEnemy) {
-                // Calculate the angle to the nearest enemy
                 const targetAngle = Math.atan2(nearestEnemy.y - bullet.y, nearestEnemy.x - bullet.x);
 
-                // Calculate the current angle of the bullet
                 let currentAngle = Math.atan2(bullet.dy, bullet.dx);
 
-                // Calculate the difference between the angles
                 let angleDiff = targetAngle - currentAngle;
 
-                // Normalize the angle difference
                 if (angleDiff > Math.PI) angleDiff -= 2 * Math.PI;
                 if (angleDiff < -Math.PI) angleDiff += 2 * Math.PI;
 
-                // Adjust the current angle towards the target angle
-                currentAngle += angleDiff * 0.2; // Increase this value for more aggressive turning
+                currentAngle += angleDiff * 0.2;
 
-                // Update bullet velocity
                 const speed = Math.hypot(bullet.dx, bullet.dy);
                 bullet.dx = Math.cos(currentAngle) * speed;
                 bullet.dy = Math.sin(currentAngle) * speed;
 
-                // Increase bullet speed over time for more aggressive pursuit
-                const speedIncrease = 1.01; // Increase this value for faster acceleration
+                const speedIncrease = 1.01;
                 bullet.dx *= speedIncrease;
                 bullet.dy *= speedIncrease;
             }
@@ -189,14 +168,12 @@ function addBulletHellGame(node) {
             return bullet.x > 0 && bullet.x < gameWidth && bullet.y > 0 && bullet.y < gameHeight;
         });
 
-        // Move enemy bullets
         enemyBullets = enemyBullets.filter(bullet => {
             bullet.x += bullet.dx;
             bullet.y += bullet.dy;
             return bullet.y < gameHeight && bullet.x > 0 && bullet.x < gameWidth;
         });
 
-        // Check player bullet collisions
         playerBullets.forEach(bullet => {
             enemies = enemies.filter(enemy => {
                 if (Math.hypot(bullet.x - enemy.x, bullet.y - enemy.y) < enemy.size) {
@@ -207,11 +184,10 @@ function addBulletHellGame(node) {
             });
         });
 
-        // Check enemy bullet collisions
         enemyBullets = enemyBullets.filter(bullet => {
             if (Math.hypot(bullet.x - ship.x, bullet.y - ship.y) < ship.size) {
                 lives--;
-                flashTimer = 10; // Start flash effect
+                flashTimer = 10;
                 if (lives <= 0) {
                     gameOver = true;
                 }
@@ -220,7 +196,6 @@ function addBulletHellGame(node) {
             return true;
         });
 
-        // Check if level is cleared
         if (enemies.length === 0) {
             level++;
             spawnEnemies();
@@ -231,7 +206,6 @@ function addBulletHellGame(node) {
         const bullets = [];
         const bulletSpeed = gameHeight * 0.005;
         const patterns = [
-            // Spiral pattern
             () => {
                 for (let i = 0; i < 8; i++) {
                     const angle = (Math.PI * 2 / 8) * i;
@@ -243,7 +217,6 @@ function addBulletHellGame(node) {
                     });
                 }
             },
-            // Aimed shot
             () => {
                 const dx = ship.x - enemy.x;
                 const dy = ship.y - enemy.y;
@@ -255,7 +228,6 @@ function addBulletHellGame(node) {
                     dy: (dy / dist) * bulletSpeed
                 });
             },
-            // Spread shot
             () => {
                 for (let i = -2; i <= 2; i++) {
                     bullets.push({
@@ -268,7 +240,6 @@ function addBulletHellGame(node) {
             }
         ];
 
-        // Randomly choose a pattern
         patterns[Math.floor(Math.random() * patterns.length)]();
         return bullets;
     }
@@ -313,7 +284,4 @@ function addBulletHellGame(node) {
         press: fireAt,
         drag: steerTo
     });
-
-    node.setSize([300, 250]); // Set initial size
-    node.setDirtyCanvas(true);
 }

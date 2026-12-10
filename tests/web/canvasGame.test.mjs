@@ -28,7 +28,6 @@ function addGame() {
     draw: () => calls.push('draw'),
     press: (x, y) => calls.push(['press', x, y]),
     drag: (x, y) => calls.push(['drag', x, y]),
-    release: () => calls.push('release'),
     keydown: () => true
   })
   const [widget] = node.widgets
@@ -65,7 +64,7 @@ test('a primary press in the field starts a hold that follows the pointer until 
   assert.equal(pointer('pointermove', [400, 300]), true)
   assert.equal(pointer('pointerup', [400, 300], { buttons: 0 }), true)
   assert.equal(pointer('pointermove', [70, 90]), false)
-  assert.deepEqual(calls.slice(2), [['press', 50, 30], ['drag', 390, 250], 'release'])
+  assert.deepEqual(calls.slice(2), [['press', 50, 30], ['drag', 390, 250]])
 })
 
 test('a cancel or a move with no button held ends the hold', () => {
@@ -75,7 +74,7 @@ test('a cancel or a move with no button held ends the hold', () => {
     pointer('pointerdown', [60, 80])
     pointer(type, [70, 90], { buttons })
     pointer('pointermove', [80, 100])
-    assert.deepEqual(calls.slice(2), [['press', 50, 30], 'release'], type)
+    assert.deepEqual(calls.slice(2), [['press', 50, 30]], type)
   }
 })
 
@@ -117,7 +116,8 @@ test('steps at 60 Hz and listens for keys only while the node is in a graph', ()
   node.onRemoved()
   assert.equal(frames.size, 0)
   assert.equal(keyListeners.size, 0)
-  assert.deepEqual(calls.slice(-2), ['release', 'original onRemoved'])
+  assert.equal(pointer('pointermove', [70, 90]), false, 'removal ends the hold')
+  assert.equal(calls.at(-1), 'original onRemoved')
 })
 
 test('does not step before the field is drawn', () => {
