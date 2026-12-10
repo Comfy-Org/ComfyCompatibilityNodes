@@ -26,7 +26,7 @@ def test_only_packs_whose_original_is_installed_are_registered(tmp_path, scratch
                               "absent-pack": pack_source("absent-pack", "Dropped")})
     custom_nodes = make_dirs(tmp_path / "custom_nodes", "Good-Pack")
     registration = load_registration("ScratchCompatPack", compat, [tmp_path / "missing", custom_nodes])
-    assert [pack.cnr_id for pack in registration.packs] == [KEPT]
+    assert [installed.pack.cnr_id for installed in registration.packs] == [KEPT]
     assert list(registration.node_class_mappings) == ["Kept (Compat)"]
 
 
@@ -37,7 +37,7 @@ def test_a_disabled_or_single_file_original_is_not_installed(tmp_path, scratch_p
     assert load_registration("ScratchCompatPack", compat, [custom_nodes]).packs == []
 
 
-def test_a_broken_folder_is_logged_and_skipped_and_one_not_installed_is_not_imported(
+def test_a_broken_folder_is_logged_and_skipped_whether_or_not_its_original_is_installed(
     tmp_path, scratch_package, caplog
 ):
     compat = scratch_package({"broken-pack": "raise RuntimeError('boom')\n",
@@ -45,9 +45,28 @@ def test_a_broken_folder_is_logged_and_skipped_and_one_not_installed_is_not_impo
                               KEPT: pack_source(KEPT, "Kept")})
     custom_nodes = make_dirs(tmp_path / "custom_nodes", "broken-pack", "good-pack")
     registration = load_registration("ScratchCompatPack", compat, [custom_nodes])
-    assert [pack.cnr_id for pack in registration.packs] == [KEPT]
+    assert [installed.pack.cnr_id for installed in registration.packs] == [KEPT]
     assert "Skipping compat/broken-pack" in caplog.text and "RuntimeError: boom" in caplog.text
-    assert "imported" not in caplog.text
+    assert "Skipping compat/absent-pack" in caplog.text and "RuntimeError: imported" in caplog.text
+
+
+@pytest.mark.parametrize("installed, found", [
+    pytest.param(["Comfy_MTB"], ("comfy_mtb",), id="cloned-under-its-repo-name"),
+    pytest.param(["comfy-mtb"], ("comfy-mtb",), id="installed-under-its-registry-id"),
+    pytest.param(["comfy_mtb", "comfy-mtb"], ("comfy-mtb", "comfy_mtb"), id="installed-under-both"),
+])
+def test_an_original_is_found_under_any_of_its_folder_names(tmp_path, scratch_package, installed, found):
+    compat = scratch_package({"comfy-mtb": pack_source("comfy-mtb", "Color", other_folders=("comfy_mtb",))})
+    custom_nodes = make_dirs(tmp_path / "custom_nodes", *installed)
+    registration = load_registration("ScratchCompatPack", compat, [custom_nodes])
+    assert [installed.folders for installed in registration.packs] == [found]
+    assert list(registration.node_class_mappings) == ["Color (Compat)"]
+
+
+def test_a_pack_installed_under_none_of_its_folder_names_registers_nothing(tmp_path, scratch_package):
+    compat = scratch_package({"comfy-mtb": pack_source("comfy-mtb", "Color", other_folders=("comfy_mtb",))})
+    custom_nodes = make_dirs(tmp_path / "custom_nodes", "comfy-mtb-fork", "comfy_mtb.disabled")
+    assert load_registration("ScratchCompatPack", compat, [custom_nodes]).packs == []
 
 
 @pytest.mark.parametrize("folder, source", [

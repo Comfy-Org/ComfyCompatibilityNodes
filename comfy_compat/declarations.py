@@ -7,22 +7,30 @@ from dataclasses import dataclass
 PATCH_AUTHOR = "Comfy Compatibility <compat@comfy.org>"
 PATCH_STATES = ("prepared", "sent", "merged upstream", "fixed upstream")
 PATCH_FILE = "upstream.patch"
+COMPAT_SUFFIX = " (Compat)"
 
 
 @dataclass(frozen=True, kw_only=True)
 class CompatNode:
-    """A replacement for one V1 node type of the original pack."""
+    """A replacement for one V1 node type of the original pack.
+
+    core_widgets: serve the original's inputs without their widgetType, so each input gets core's widget for its
+    type. A widgetType only picks the frontend widget; the input's type and value are the same.
+    """
 
     original_type: str
     compat_type: str
     issue: str
     display_name: str | None = None
+    core_widgets: bool = False
 
     def __post_init__(self):
         if not self.issue:
             raise ValueError(f"{self.original_type}: issue must say what is broken")
         if self.compat_type == self.original_type:
             raise ValueError(f"compat_type must differ from {self.original_type!r}")
+        if not self.compat_type.endswith(COMPAT_SUFFIX):
+            raise ValueError(f"compat_type must end in {COMPAT_SUFFIX!r}: {self.compat_type!r}")
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -42,20 +50,37 @@ class Upstream:
 
 @dataclass(frozen=True, kw_only=True)
 class CompatPack:
-    """One compat/<cnr_id>/ folder: its stand-in nodes, or for a patch-only folder the issue it fixes."""
+    """One compat/<cnr_id>/ folder: its stand-in nodes, or for a patch-only folder the issue it fixes.
+
+    other_folders: the original's other custom_nodes folder names, lowercase, such as its repo name when cloned.
+    """
 
     cnr_id: str
     upstream: Upstream
     nodes: tuple[CompatNode, ...] = ()
     issue: str | None = None
+    other_folders: tuple[str, ...] = ()
 
     def __post_init__(self):
         object.__setattr__(self, "nodes", tuple(self.nodes))
+        if isinstance(self.other_folders, str):
+            raise ValueError(f"{self.cnr_id}: other_folders must be a list of folder names, not one string")
+        object.__setattr__(self, "other_folders", tuple(self.other_folders))
         if bool(self.issue) == bool(self.nodes):
             raise ValueError(f"{self.cnr_id}: declare either stand-in nodes or, for a patch-only folder, issue")
         if self.cnr_id != self.cnr_id.lower():
             raise ValueError(f"cnr_id must be lowercase: {self.cnr_id!r}")
+        for folder in self.other_folders:
+            if not folder or folder != folder.lower():
+                raise ValueError(f"{self.cnr_id}: other_folders must be lowercase folder names, not {folder!r}")
+        if len(set(self.folders)) != len(self.folders):
+            raise ValueError(f"{self.cnr_id}: each folder name must be declared once, cnr_id included")
         for field_name in ("original_type", "compat_type"):
             types = [getattr(node, field_name) for node in self.nodes]
             if len(set(types)) != len(types):
                 raise ValueError(f"{self.cnr_id}: each {field_name} must be declared once")
+
+    @property
+    def folders(self) -> tuple[str, ...]:
+        """Every custom_nodes folder name the original installs under, lowercase, cnr_id first."""
+        return (self.cnr_id, *self.other_folders)
