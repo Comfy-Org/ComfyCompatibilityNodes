@@ -1,0 +1,221 @@
+import assert from 'node:assert/strict'
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { after, beforeEach, test } from 'node:test'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+
+const web = fileURLToPath(new URL('../../web/', import.meta.url))
+const root = mkdtempSync(join(tmpdir(), 'custom-scripts-autocomplete-'))
+after(() => rmSync(root, { recursive: true, force: true }))
+const PACK_SCRIPTS = [
+  '/extensions/ComfyUI-Custom-Scripts/js/autocompleter.js',
+  '/extensions/ComfyUI-Custom-Scripts/js/common/autocomplete.js'
+]
+
+function served(path) {
+  return join(root, ...path.split('/'))
+}
+
+function serve(path, text) {
+  mkdirSync(join(served(path), '..'), { recursive: true })
+  writeFileSync(served(path), text)
+}
+
+serve('/package.json', '{ "type": "module" }\n')
+serve('/scripts/app.js', 'export const app = new Proxy({}, { get: (_, key) => globalThis.fakeApp[key] })\n')
+serve('/scripts/api.js', 'export const api = new Proxy({}, { get: (_, key) => globalThis.fakeApi[key] })\n')
+serve(
+  PACK_SCRIPTS[1],
+  'export class TextAreaAutoComplete {\n' +
+    "  static enabled = true\n  static globalSeparator = ', '\n  static suggestionCount = 20\n" +
+    '  static replacer = undefined\n  static groups = {}\n  static globalWords = {}\n}\n'
+)
+mkdirSync(served('/extensions/ccn/global'), { recursive: true })
+copyFileSync(join(web, 'compatExtension.js'), served('/extensions/ccn/compatExtension.js'))
+copyFileSync(
+  join(web, 'global', 'comfyui-custom-scripts.js'),
+  served('/extensions/ccn/global/comfyui-custom-scripts.js')
+)
+
+const { TextAreaAutoComplete } = await import(pathToFileURL(served(PACK_SCRIPTS[1])).href)
+
+function words(...texts) {
+  return Object.fromEntries(texts.map((text) => [text, { text }]))
+}
+
+beforeEach(() => {
+  Object.assign(TextAreaAutoComplete, {
+    enabled: true,
+    replacer: undefined,
+    suggestionCount: 20,
+    groups: {},
+    globalWords: {}
+  })
+})
+
+const CLIP = {
+  name: 'CLIPTextEncode',
+  input: { required: { text: ['STRING', { multiline: true }], clip: ['CLIP'] } }
+}
+
+let loads = 0
+async function load({
+  packExtension = { name: 'pysssss.AutoCompleter' },
+  disabledExtensions = [],
+  vueNodes = true,
+  defs = [CLIP]
+} = {}) {
+  const registered = []
+  const settings = new Map([
+    ['Comfy.VueNodes.Enabled', vueNodes],
+    ['Comfy.Extension.Disabled', disabledExtensions]
+  ])
+  globalThis.fakeApp = {
+    extensions: packExtension ? [packExtension] : [],
+    extensionManager: { setting: { get: (id) => settings.get(id) } },
+    registerExtension: (extension) => registered.push(extension)
+  }
+  globalThis.fakeApi = {
+    getExtensions: async () => [...PACK_SCRIPTS, '/extensions/ccn/global/comfyui-custom-scripts.js'],
+    fileURL: (path) => pathToFileURL(served(path)).href
+  }
+  loads += 1
+  await import(`${pathToFileURL(served('/extensions/ccn/global/comfyui-custom-scripts.js')).href}?load=${loads}`)
+  const [extension] = registered
+  for (const def of defs) await extension.beforeRegisterNodeDef?.({}, def)
+  const [completion] = extension.widgetAugmentations
+  return {
+    extension,
+    settings,
+    offered: (nodeType, widgetName) => completion.target({ nodeType, widgetName }),
+    suggest: (query, widget = { nodeType: 'CLIPTextEncode', widgetName: 'text' }, textAfter = '') =>
+      completion.suggest(query, { widget, textAfter })
+  }
+}
+
+test('completes the multiline prompts the pack completes, on Vue nodes only', async () => {
+  const defs = [
+    CLIP,
+    {
+      name: 'ttN xyPlot',
+      input: { required: { x_values: ['STRING', { multiline: true }] } }
+    },
+    {
+      name: 'Notes',
+      input: {
+        required: { note: ['STRING', { multiline: true, 'pysssss.autocomplete': false }] },
+        optional: { title: ['STRING', {}], extra: ['STRING', { multiline: true }] }
+      }
+    },
+    { name: 'Markdown', input: { required: { body: ['MARKDOWN', { multiline: true }] } } }
+  ]
+  const { offered, settings } = await load({ defs })
+  assert.equal(offered('CLIPTextEncode', 'text'), true)
+  assert.equal(offered('CLIPTextEncode', 'clip'), false)
+  assert.equal(offered('ttN xyPlot', 'x_values'), false)
+  assert.equal(offered('Notes', 'note'), false)
+  assert.equal(offered('Notes', 'title'), false)
+  assert.equal(offered('Notes', 'extra'), true)
+  assert.equal(offered('Markdown', 'body'), false)
+  settings.set('Comfy.VueNodes.Enabled', false)
+  assert.equal(offered('CLIPTextEncode', 'text'), false)
+})
+
+test('stands down when the pack is missing or brings its own completion', async () => {
+  const missing = await load({ packExtension: null })
+  assert.equal(missing.offered('CLIPTextEncode', 'text'), false)
+  const ownCompletion = await load({ packExtension: { name: 'pysssss.AutoCompleter', widgetAugmentations: [] } })
+  assert.equal(ownCompletion.offered('CLIPTextEncode', 'text'), false)
+  const disabled = await load({ disabledExtensions: ['pysssss.AutoCompleter'] })
+  assert.equal(disabled.offered('CLIPTextEncode', 'text'), false)
+})
+
+test('suggests and inserts the pack’s words as the pack does', async () => {
+  TextAreaAutoComplete.globalWords = {
+    ...words('embedding:', 'embedding:easynegative', 'my_embed', 'lora:'),
+    hi_res: { text: 'hi_res', value: 'highres (detailed)' },
+    red_hair: { text: 'red_hair', use_replacer: false }
+  }
+  TextAreaAutoComplete.replacer = (value) => value.replaceAll('_', ' ')
+  const { suggest } = await load()
+  assert.deepEqual(suggest('embed'), [
+    { label: 'embedding:', insert: 'embedding:, ' },
+    { label: 'embedding:easynegative', insert: 'embedding:easynegative, ' },
+    { label: 'my_embed', insert: 'my embed, ' }
+  ])
+  assert.deepEqual(suggest('lora:'), [])
+  assert.deepEqual(suggest('hi r'), [{ label: 'hi_res', insert: 'highres \\(detailed\\), ' }])
+  assert.deepEqual(suggest('red', undefined, ' , blue'), [{ label: 'red_hair', insert: 'red_hair' }])
+  TextAreaAutoComplete.enabled = false
+  assert.deepEqual(suggest('embed'), [])
+})
+
+test('uses an input’s own words, groups and separator', async () => {
+  TextAreaAutoComplete.globalWords = words('global_tag')
+  TextAreaAutoComplete.groups = { 'Styles.style': words('style_noir'), artists: words('artist_noir') }
+  const config = { words: ['style_noir'], groups: ['artists', '*'], separator: ' | ' }
+  const { suggest } = await load({
+    defs: [
+      {
+        name: 'Styles',
+        input: { required: { style: ['STRING', { multiline: true, 'pysssss.autocomplete': config }] } }
+      },
+      { name: 'Bare', input: { required: { text: ['STRING', { multiline: true, 'pysssss.autocomplete': {} }] } } }
+    ]
+  })
+  const style = { nodeType: 'Styles', widgetName: 'style' }
+  assert.deepEqual(
+    suggest('noir', style).map(({ insert }) => insert),
+    ['style_noir | ', 'artist_noir | ']
+  )
+  assert.deepEqual(suggest('glob', style), [{ label: 'global_tag', insert: 'global_tag | ' }])
+  assert.deepEqual(suggest('glob', { nodeType: 'Bare', widgetName: 'text' }), [])
+})
+
+test('orders priority, prefix and inner matches as the pack does, up to its suggestion count', async () => {
+  TextAreaAutoComplete.globalWords = {
+    ...words('skyline', 'Sky Tree', 'blue_sky', 'sky'),
+    night_sky: { text: 'night_sky', priority: 1 },
+    sky_blue: { text: 'sky_blue', priority: 3 },
+    skyward: { text: 'skyward', priority: 3 },
+    sky_high: { text: 'sky_high', priority: 5 },
+    skyscraper: { text: 'skyscraper', priority: 9 }
+  }
+  const { suggest } = await load()
+  function labels(query) {
+    return suggest(query).map(({ label }) => label)
+  }
+  assert.deepEqual(labels('SKY'), [
+    'skyscraper',
+    'skyline',
+    'Sky Tree',
+    'sky_high',
+    'skyward',
+    'sky_blue',
+    'night_sky',
+    'blue_sky'
+  ])
+  TextAreaAutoComplete.suggestionCount = 3
+  assert.deepEqual(labels('SKY'), ['skyscraper', 'skyline', 'Sky Tree'])
+  TextAreaAutoComplete.globalWords = words('lora:', '<lora:detail:1.0>')
+  assert.deepEqual(labels('detail'), ['<lora:detail:1.0>'])
+})
+
+test('forgets an input a refreshed node definition no longer completes', async () => {
+  const { extension, offered } = await load()
+  await extension.beforeRegisterNodeDef({}, {
+    name: 'CLIPTextEncode',
+    input: { required: { text: ['STRING', { multiline: true, 'pysssss.autocomplete': false }] } }
+  })
+  assert.equal(offered('CLIPTextEncode', 'text'), false)
+})
+
+test('offers the pack’s words when the pack turns on after start-up', async () => {
+  TextAreaAutoComplete.globalWords = words('embedding:')
+  const { extension, offered, suggest } = await load({ packExtension: null })
+  globalThis.fakeApp.extensions.push({ name: 'pysssss.AutoCompleter' })
+  await extension.beforeRegisterNodeDef({}, CLIP)
+  assert.equal(offered('CLIPTextEncode', 'text'), true)
+  assert.deepEqual(suggest('embed'), [{ label: 'embedding:', insert: 'embedding:, ' }])
+})
