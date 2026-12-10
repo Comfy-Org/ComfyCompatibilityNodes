@@ -1,25 +1,35 @@
-const TYPE_OF_HOOK = new Map([
+function comfyClassOf(node) {
+  return node.comfyClass
+}
+
+const NODE_TYPE_FROM_HOOK_ARGS = new Map([
   ['beforeRegisterNodeDef', (nodeType, nodeData) => nodeData.name],
-  ['nodeCreated', (node) => node.comfyClass]
+  ['nodeCreated', comfyClassOf],
+  ['loadedGraphNode', comfyClassOf]
 ])
 
 /**
- * The extension a web/<pack id>/ file registers: named `Comfy.Compat.<pack>.<name>`,
- * with per-node hooks that run only for the folder's own stand-in types.
+ * Named `Comfy.Compat.<pack>.<name>`; its hooks run only for nodes of a type in `types`.
+ * Throws on any other hook, an empty or non-string pack or name, or unless `types` is a non-empty list of ` (Compat)` names.
  */
 export function scopedExtension({ pack, name, types, ...hooks }) {
+  if (typeof pack !== 'string' || !pack || typeof name !== 'string' || !name)
+    throw new Error('scopedExtension: pack and name must be non-empty strings')
   const extensionName = `Comfy.Compat.${pack}.${name}`
+  if (!Array.isArray(types) || !types.length || [...types].some((type) => typeof type !== 'string'))
+    throw new Error(`${extensionName}: types must list this folder's stand-ins`)
   const own = new Set(types)
   for (const type of own)
     if (!type.endsWith(' (Compat)'))
       throw new Error(`${extensionName}: ${type} is not a compat type`)
   const extension = { name: extensionName }
   for (const [hook, run] of Object.entries(hooks)) {
-    const typeOf = TYPE_OF_HOOK.get(hook)
+    const typeOf = NODE_TYPE_FROM_HOOK_ARGS.get(hook)
     if (!typeOf)
       throw new Error(`${extensionName}: ${hook} is not a per-node hook`)
-    extension[hook] = (...args) =>
-      own.has(typeOf(...args)) ? run(...args) : undefined
+    extension[hook] = function (...args) {
+      return own.has(typeOf(...args)) ? run.apply(this, args) : undefined
+    }
   }
   return extension
 }

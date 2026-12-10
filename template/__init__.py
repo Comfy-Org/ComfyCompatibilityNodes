@@ -1,4 +1,4 @@
-# Copy this folder into compat/, named for the original pack's custom_nodes folder, lowercase.
+# Copy this folder into compat/, named for the original pack's registry id (cnr_id), lowercase.
 from ...comfy_compat.declarations import CompatNode, CompatPack, Upstream
 
 PACK = CompatPack(
@@ -20,4 +20,7 @@ PACK = CompatPack(
         ),
     ],
     # A folder with only an upstream patch: drop nodes and set issue to what the patch fixes.
+    # Other custom_nodes folder names the original installs under, lowercase, such as its repo name when it
+    # differs from cnr_id once lowercased (comfy-mtb is cloned as comfy_mtb).
+    other_folders=[],
 )

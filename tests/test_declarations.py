@@ -15,11 +15,11 @@ def test_a_pack_keeps_its_nodes_as_a_tuple():
 
 def test_a_compat_type_must_differ_from_its_original():
     with pytest.raises(ValueError, match="must differ"):
-        node(compat="Original")
+        node(original="Original (Compat)", compat="Original (Compat)")
 
 
 @pytest.mark.parametrize("second", [
-    pytest.param(node(compat="Other"), id="original_type"),
+    pytest.param(node(compat="Other (Compat)"), id="original_type"),
     pytest.param(node(original="Other"), id="compat_type"),
 ])
 def test_each_original_and_compat_type_is_declared_once_per_pack(second, request):
@@ -27,9 +27,31 @@ def test_each_original_and_compat_type_is_declared_once_per_pack(second, request
         CompatPack(cnr_id="example-pack", upstream=UPSTREAM, nodes=[node(), second])
 
 
+def test_a_compat_type_ends_in_compat_so_web_code_can_name_it():
+    with pytest.raises(ValueError, match="must end in ' \\(Compat\\)'"):
+        node(compat="OriginalV2")
+
+
 def test_cnr_id_must_be_lowercase():
     with pytest.raises(ValueError, match="lowercase"):
         CompatPack(cnr_id="Example-Pack", upstream=UPSTREAM, nodes=[node()])
+
+
+def test_a_pack_lists_its_registry_id_first_then_its_other_folders():
+    pack = CompatPack(cnr_id="comfy-mtb", upstream=UPSTREAM, nodes=[node()], other_folders=["comfy_mtb"])
+    assert pack.folders == ("comfy-mtb", "comfy_mtb")
+
+
+@pytest.mark.parametrize("other_folders, message", [
+    pytest.param(["Comfy_MTB"], "lowercase folder names", id="not-lowercase"),
+    pytest.param([""], "lowercase folder names", id="empty"),
+    pytest.param(["comfy-mtb"], "declared once", id="repeats-cnr_id"),
+    pytest.param(["comfy_mtb", "comfy_mtb"], "declared once", id="repeated"),
+    pytest.param("comfy_mtb", "not one string", id="a-string"),
+])
+def test_other_folders_are_distinct_lowercase_names(other_folders, message):
+    with pytest.raises(ValueError, match=message):
+        CompatPack(cnr_id="comfy-mtb", upstream=UPSTREAM, nodes=[node()], other_folders=other_folders)
 
 
 @pytest.mark.parametrize("kwargs", [
