@@ -8,7 +8,7 @@ from typing import Iterable
 
 from .declarations import CompatPack
 from .delegate import comfyui_node_mappings
-from .registration import Registration, add_pack
+from .registration import InstalledPack, Registration, add_pack
 
 
 def compat_folders(compat_dir: Path) -> list[Path]:
@@ -34,14 +34,18 @@ def _installed_pack_ids(custom_nodes_dirs: Iterable[str | Path]) -> set[str]:
 
 
 def load_registration(package: str, compat_dir: Path, custom_nodes_dirs: Iterable[str | Path]) -> Registration:
-    """The registration for every compat folder whose original pack is installed; a failing folder is skipped."""
+    """The registration for every compat folder whose original is installed under one of its folder names.
+
+    Every compat folder is imported to read its folder names; a failing folder is logged and skipped.
+    """
     installed = _installed_pack_ids(custom_nodes_dirs)
     registration = Registration()
     for folder in compat_folders(compat_dir):
-        if folder.name not in installed:
-            continue
         try:
-            add_pack(registration, load_pack(package, folder), comfyui_node_mappings)
+            pack = load_pack(package, folder)
+            found = tuple(name for name in pack.folders if name in installed)
+            if found:
+                add_pack(registration, InstalledPack(pack, found), comfyui_node_mappings)
         except Exception:
             logging.exception("[ComfyCompatibilityNodes] Skipping compat/%s", folder.name)
     return registration

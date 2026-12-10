@@ -1,6 +1,7 @@
 """A V1 node class whose schema and execution are the installed original's."""
 from __future__ import annotations
 
+import copy
 from typing import Callable, Mapping
 
 from .declarations import CompatNode
@@ -61,16 +62,48 @@ class _OriginalFunction(_FromOriginal):
         return source.FUNCTION
 
 
-def make_delegate_class(pack_id: str, node: CompatNode, mappings: NodeMappings) -> type:
-    """A class that reads every V1 attribute from the original; each class read resolves it from mappings."""
-    module = f"custom_nodes.{pack_id}"
+def _drop_widget_types(value) -> None:
+    """Remove widgetType from every input's options, in required and optional inputs at any depth."""
+    if isinstance(value, (list, tuple)):
+        for item in value:
+            _drop_widget_types(item)
+    elif isinstance(value, dict):
+        for key, child in value.items():
+            if key in ("required", "optional") and isinstance(child, dict):
+                for spec in child.values():
+                    if isinstance(spec, (list, tuple)) and len(spec) > 1 and isinstance(spec[1], dict):
+                        spec[1].pop("widgetType", None)
+            _drop_widget_types(child)
+
+
+class _CoreWidgetInputTypes(_FromOriginal):
+    """The original's INPUT_TYPES, deep-copied without any widgetType."""
+
+    def __get__(self, instance, owner):
+        input_types = super().__get__(instance, owner)
+
+        def core_widget_input_types(*args, **kwargs):
+            copied = copy.deepcopy(input_types(*args, **kwargs))
+            _drop_widget_types(copied)
+            return copied
+
+        return core_widget_input_types
+
+
+def make_delegate_class(folders: tuple[str, ...], node: CompatNode, mappings: NodeMappings) -> type:
+    """A class that reads every V1 attribute from the original; each class read resolves it from mappings.
+
+    The original must be loaded from one of folders, the lowercased custom_nodes folders its pack is installed in.
+    """
+    modules = {f"custom_nodes.{folder}" for folder in folders}
+    expected = " or ".join(sorted(modules))
 
     def resolve_original() -> type:
         cls = mappings().get(node.original_type)
         if cls is None:
             raise AttributeError(f"{node.original_type} is not registered; is its pack installed and loading?")
-        if (getattr(cls, "RELATIVE_PYTHON_MODULE", None) or "").lower() != module:
-            raise AttributeError(f"{node.original_type} is registered by another pack, not {module}")
+        if (getattr(cls, "RELATIVE_PYTHON_MODULE", None) or "").lower() not in modules:
+            raise AttributeError(f"{node.original_type} is registered by another pack, not {expected}")
         if hasattr(cls, "GET_NODE_INFO_V1"):
             raise AttributeError(f"{node.original_type} is a V3 node; compat nodes support V1 originals only")
         return cls
@@ -84,4 +117,6 @@ def make_delegate_class(pack_id: str, node: CompatNode, mappings: NodeMappings) 
         "FUNCTION": "run_original",
         "run_original": _OriginalFunction(resolve_original),
     }
+    if node.core_widgets:
+        namespace["INPUT_TYPES"] = _CoreWidgetInputTypes(resolve_original)
     return type(f"Compat_{node.compat_type}", (), namespace)

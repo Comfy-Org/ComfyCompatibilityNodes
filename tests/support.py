@@ -49,7 +49,7 @@ def forget_package(name: str) -> None:
         del sys.modules[module]
 
 
-def pack_source(cnr_id: str, original: str) -> str:
+def pack_source(cnr_id: str, original: str, other_folders: tuple[str, ...] = ()) -> str:
     return f'''
 from ComfyCompatibilityNodes.comfy_compat.declarations import CompatNode, CompatPack, Upstream
 
@@ -57,5 +57,6 @@ PACK = CompatPack(
     cnr_id={cnr_id!r},
     upstream=Upstream(repo="https://example.invalid/{cnr_id}", base_commit="0" * 40),
     nodes=[CompatNode(original_type={original!r}, compat_type="{original} (Compat)", issue="broken")],
+    other_folders={other_folders!r},
 )
 '''

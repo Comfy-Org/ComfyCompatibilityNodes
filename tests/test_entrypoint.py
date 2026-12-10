@@ -19,8 +19,12 @@ class MxSlider(Original):
 @pytest.fixture
 def load_entrypoint(tmp_path, monkeypatch):
     registered = []
-    install_fake_comfy_api(monkeypatch, lambda new, old, *, old_pack, kind: (old, new, old_pack, kind),
-                           registered.append)
+    install_fake_comfy_api(
+        monkeypatch,
+        lambda new, old, *, old_pack, kind: types.SimpleNamespace(
+            new_node_id=new, old_node_id=old, old_pack=old_pack, kind=kind),
+        lambda entry: registered.append((entry.old_node_id, entry.new_node_id, entry.old_pack, entry.kind)),
+    )
     custom_nodes = tmp_path / "custom_nodes"
     custom_nodes.mkdir()
     monkeypatch.chdir(tmp_path)
