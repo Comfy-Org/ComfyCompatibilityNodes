@@ -27,6 +27,7 @@ compat/<pack id>/        one folder per original pack: its registry id (cnr_id),
   __init__.py            PACK = CompatPack(...)
   upstream.patch         the fix for the original pack, against Upstream.base_commit
   UPSTREAM.md            what the author should change, in plain words
+  overrides.py           optional: execute overrides for V3 stand-ins, imported only when one runs
 PATCHES.md               generated: every node's issue, patch, base commit and state
 scripts/                 generate.py, make_patch.py
 template/                copy this folder to start a new compat/<pack id>/
@@ -57,11 +58,13 @@ PACK = CompatPack(
 )
 ```
 - The compat class delegates the attributes ComfyUI reads from a V1 node (`V1_NODE_ATTRIBUTES` in `comfy_compat/delegate.py`), except `FUNCTION`, which runs the original, and `RELATIVE_PYTHON_MODULE`, which stays the compat pack's. Each class read looks the original up in `NODE_CLASS_MAPPINGS`, never at import, so load order doesn't matter; an instance keeps the original instance it was created with. The original must be a V1 class loaded from one of the pack's installed folders (its `RELATIVE_PYTHON_MODULE`); otherwise the compat node is invalid. Execution is the original instance's own `FUNCTION` method, so an async original stays async.
-- A stand-in whose only difference is that it uses core's widgets sets `core_widgets=True`: its `INPUT_TYPES()` is a deep copy of the original's with every input's `widgetType` removed, in required and optional inputs at any depth. A `widgetType` only picks the frontend widget, so the input's type and stored value stay the original's and a swap keeps every value; the frontend's interface check leaves `widgetType` out too. Everything else is still delegated.
+- A stand-in for a V3 original (`io.ComfyNode`) sets `v3=True`, because its class is built before the original loads. It is an `io.ComfyNode` whose schema is the original's `define_schema()` with the stand-in's `node_id` and `display_name`; its `execute`, its `INPUT_TYPES` and anything else `io.ComfyNode` lacks, such as a helper the original's `execute` calls, are read from the original when used. ComfyUI's locked class clone with its hidden inputs is what each of them gets as `cls`. An original that defines `validate_inputs`, `fingerprint_inputs` or `check_lazy_status` is refused, as is a V1 original declared `v3=True` or a V3 original declared without it.
+- A V3 stand-in that must run differently sets `execute="<name>"`, a function in `compat/<pack id>/overrides.py` called as `fn(original_module, cls, **inputs)`, where `original_module` is the module that defines the original class. That module is imported only when the stand-in runs. The V3 tests need ComfyUI's `comfy_api`, so they run only with `COMFYUI_PATH` set to a ComfyUI checkout and its Python; CI skips them.
+- A stand-in whose only difference is that it uses core's widgets sets `core_widgets=True`: its `INPUT_TYPES()` is a deep copy of the original's with every input's `widgetType` removed, in required and optional inputs at any depth. Use it only when core has a widget for each such input's type: a `widgetType` then only picks which widget is shown, so the input's type and stored value stay the original's and a swap keeps every value. An input whose type has no core widget gets a socket and no widget, and the frontend's interface check refuses that swap. Everything else is still delegated.
 - A folder with only an upstream patch and no stand-in nodes sets `issue="<what the patch fixes>"` instead of `nodes`. PATCHES.md still lists it.
 - `state` is set by hand. Nothing in this pack reads upstream repos.
 - The original is found by its custom_nodes folder name, lowercased: `cnr_id` (a registry install uses the registry id as the folder name) or one of `other_folders` (a git clone uses the repo name, which can differ, as `comfy_mtb` does from `comfy-mtb`). Each entry's `old_pack` is the folder actually found, which is what the frontend compares with the node's `python_module`. If the original is installed under more than one of the names, each gets its own entry. A folder named anything else is not matched.
-- Every compat folder's `__init__.py` is imported at load to read its folder names, so it declares `PACK` and nothing else.
+- Every compat folder's `__init__.py` is imported at load to read its folder names, so it imports only from `comfy_compat.declarations` and runs no code beyond building `PACK` (plain constants are fine).
 
 | Original pack | Nodes | `NodeReplace` entries |
 | --- | --- | --- |

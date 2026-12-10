@@ -82,3 +82,19 @@ def test_upstream_refuses_anything_but_a_full_lowercase_hash(base_commit):
 def test_a_compat_node_must_say_what_is_broken():
     with pytest.raises(ValueError, match="issue must say"):
         CompatNode(original_type="Original", compat_type="Original (Compat)", issue="")
+
+
+@pytest.mark.parametrize(("kwargs", "message"), [
+    ({"v3": True, "core_widgets": True}, "core_widgets is for V1 originals only"),
+    ({"execute": "run"}, "execute must name a function in overrides.py, for a V3 stand-in"),
+    ({"v3": True, "execute": "not a name"}, "execute must name a function in overrides.py, for a V3 stand-in"),
+    ({"v3": True, "execute": ""}, "execute must name a function in overrides.py, for a V3 stand-in"),
+])
+def test_v3_options_are_refused_where_they_cannot_apply(kwargs, message):
+    with pytest.raises(ValueError, match=message):
+        CompatNode(original_type="Original", compat_type="Original (Compat)", issue="broken", **kwargs)
+
+
+def test_a_v3_stand_in_may_name_an_execute_override():
+    assert CompatNode(original_type="Original", compat_type="Original (Compat)", issue="broken", v3=True,
+                      execute="run").execute == "run"
