@@ -94,6 +94,7 @@ def test_a_compat_node_must_say_what_is_broken():
     ({"execute": "run"}, "execute must name a function in overrides.py, for a V3 stand-in"),
     ({"v3": True, "execute": "not a name"}, "execute must name a function in overrides.py, for a V3 stand-in"),
     ({"v3": True, "execute": ""}, "execute must name a function in overrides.py, for a V3 stand-in"),
+    ({"v3": True, "execute": "class"}, "execute must name a function in overrides.py, for a V3 stand-in"),
 ])
 def test_v3_options_are_refused_where_they_cannot_apply(kwargs, message):
     with pytest.raises(ValueError, match=message):

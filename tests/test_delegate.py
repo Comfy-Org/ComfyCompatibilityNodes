@@ -9,10 +9,11 @@ from ComfyCompatibilityNodes.comfy_compat.delegate import V1_NODE_ATTRIBUTES, ma
 from support import Original
 
 NODE = CompatNode(original_type="Original", compat_type="Original (Compat)", issue="broken")
+OVERRIDES = "example_pack_overrides"
 
 
 def delegate(mappings):
-    return make_delegate_class(("example-pack",), NODE, lambda: mappings)
+    return make_delegate_class(("example-pack",), NODE, lambda: mappings, OVERRIDES)
 
 
 def test_schema_comes_from_the_original_class_and_instance():
@@ -144,7 +145,7 @@ class ClonedOriginal(Original):
 
 @pytest.mark.parametrize("original", [Original, ClonedOriginal])
 def test_an_original_from_any_installed_folder_of_its_pack_is_used(original):
-    compat = make_delegate_class(("example-pack", "example_pack"), NODE, lambda: {"Original": original})
+    compat = make_delegate_class(("example-pack", "example_pack"), NODE, lambda: {"Original": original}, OVERRIDES)
     assert isinstance(compat().original, original)
 
 
@@ -175,7 +176,7 @@ class ColourOriginal(Original):
             ]}),
             "value": ("INT", {"default": 1}),
         },
-        "optional": {"plain": ("STRING",)},
+        "optional": {"plain": ("STRING",), "shade": ("COLOR", {"widgetType": "MTB_COLOR"})},
     }
 
     @classmethod
@@ -189,13 +190,13 @@ CORE_WIDGETS_EXPECTED = {
         "mode": ("COMFY_DYNAMICCOMBO_V3", {"options": [{"key": "a", "inputs": {"required": {"tint": ("COLOR", {})}}}]}),
         "value": ("INT", {"default": 1}),
     },
-    "optional": {"plain": ("STRING",)},
+    "optional": {"plain": ("STRING",), "shade": ("COLOR", {})},
 }
 
 
 def test_core_widgets_serves_the_original_inputs_without_widget_types_and_delegates_the_rest():
     node = CompatNode(original_type="Original", compat_type="Original (Compat)", issue="broken", core_widgets=True)
-    compat = make_delegate_class(("example-pack",), node, lambda: {"Original": ColourOriginal})
+    compat = make_delegate_class(("example-pack",), node, lambda: {"Original": ColourOriginal}, OVERRIDES)
     assert compat.INPUT_TYPES() == CORE_WIDGETS_EXPECTED
     assert compat().INPUT_TYPES() == CORE_WIDGETS_EXPECTED
     assert ColourOriginal.INPUT_TYPES()["required"]["color"][1]["widgetType"] == "MTB_COLOR"
@@ -209,5 +210,5 @@ def test_without_core_widgets_the_inputs_keep_their_widget_types():
 
 def test_core_widgets_leaves_inputs_absent_when_the_original_is_not_its_packs():
     node = CompatNode(original_type="Original", compat_type="Original (Compat)", issue="broken", core_widgets=True)
-    compat = make_delegate_class(("example-pack",), node, lambda: {"Original": OtherPacksOriginal})
+    compat = make_delegate_class(("example-pack",), node, lambda: {"Original": OtherPacksOriginal}, OVERRIDES)
     assert not hasattr(compat, "INPUT_TYPES")
