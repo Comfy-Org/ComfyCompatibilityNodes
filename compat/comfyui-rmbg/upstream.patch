@@ -1,15 +1,15 @@
-From ae513eeb27a4069f46ce1d1ad80c589a737b0bdf Mon Sep 17 00:00:00 2001
+From a6071d2a26cf8a33cd4d8415d8d8240ae297cc32 Mon Sep 17 00:00:00 2001
 From: Comfy Compatibility <compat@comfy.org>
-Date: Thu, 10 Dec 2026 05:24:45 -0800
+Date: Thu, 10 Dec 2026 05:30:27 -0800
 Subject: [PATCH] Size the Canvas node from computeSize instead of the drawn
  panel position, and listen for upstream execution per node
 
 ---
- web/js/Canvas.js | 111 +++++++++++++++++++++++++----------------------
- 1 file changed, 58 insertions(+), 53 deletions(-)
+ web/js/Canvas.js | 138 ++++++++++++++++++++++++++++-------------------
+ 1 file changed, 82 insertions(+), 56 deletions(-)
 
 diff --git a/web/js/Canvas.js b/web/js/Canvas.js
-index 6938986..e5f6ab8 100644
+index 6938986..bf0b818 100644
 --- a/web/js/Canvas.js
 +++ b/web/js/Canvas.js
 @@ -13,7 +13,6 @@ const STYLE_ID = "ailab-canvas-styles";
@@ -20,7 +20,33 @@ index 6938986..e5f6ab8 100644
  const DOM_CHROME_HEIGHT = 146; // 90 (Deck) + 30 (Toolbar) + 12 (Gaps) + 12 (Paddings) + 2 (Borders)
  
  function snap8(v) {
-@@ -485,30 +484,13 @@ app.registerExtension({
+@@ -55,6 +54,25 @@ function clampFromHeight(targetH, ratio) {
+     return clampDimensions(w, ratio);
+ }
+ 
++// The node an "executed" event names. Inside a subgraph the id is an execution path ("12:5"):
++// the root graph's resolveSubgraphIdPath resolves the subgraph instances on it.
++function nodeForExecutionId(graph, executionId) {
++    if (executionId == null || executionId === "" || !graph) return null;
++    const rootGraph = graph.rootGraph ?? graph;
++    const path = String(executionId).split(":");
++    const localId = path.pop();
++    let owner = rootGraph;
++    if (path.length) {
++        if (typeof rootGraph.resolveSubgraphIdPath !== "function") return null;
++        try {
++            owner = rootGraph.resolveSubgraphIdPath(path).at(-1)?.subgraph;
++        } catch {
++            return null;
++        }
++    }
++    return owner?.getNodeById?.(localId) ?? null;
++}
++
+ function injectStyles() {
+     if (document.getElementById(STYLE_ID)) return;
+     const style = document.createElement("style");
+@@ -485,30 +503,13 @@ app.registerExtension({
                  hideOnZoom: false,
              });
  
@@ -57,7 +83,7 @@ index 6938986..e5f6ab8 100644
              };
  
              node.getCurrentAspectRatio = function () {
-@@ -559,7 +541,7 @@ app.registerExtension({
+@@ -559,7 +560,7 @@ app.registerExtension({
                  stageWrap.style.height = h + "px";
  
                  const nodeW = w + SIDE_SPACING * 2;
@@ -66,7 +92,7 @@ index 6938986..e5f6ab8 100644
                  node.size = [nodeW, nodeH];
  
                  node.saveCanvasState();
-@@ -597,7 +579,7 @@ app.registerExtension({
+@@ -597,7 +598,7 @@ app.registerExtension({
                      const ratio = node.bgImage.naturalWidth / node.bgImage.naturalHeight;
                      const minDims = clampDimensions(0, ratio);
                      const minNodeW = minDims.w + SIDE_SPACING * 2;
@@ -75,7 +101,7 @@ index 6938986..e5f6ab8 100644
                      if (out) {
                          out[0] = minNodeW;
                          out[1] = minNodeH;
-@@ -606,7 +588,7 @@ app.registerExtension({
+@@ -606,7 +607,7 @@ app.registerExtension({
                      return [minNodeW, minNodeH];
                  }
                  const minNodeW = MIN_DIM + SIDE_SPACING * 2;
@@ -84,7 +110,7 @@ index 6938986..e5f6ab8 100644
                  if (out) {
                      out[0] = minNodeW;
                      out[1] = minNodeH;
-@@ -619,23 +601,25 @@ app.registerExtension({
+@@ -619,23 +620,25 @@ app.registerExtension({
                  if (node.bgImage && node.bgImage.naturalWidth && node.bgImage.naturalHeight) {
                      const ratio = node.bgImage.naturalWidth / node.bgImage.naturalHeight;
                      const targetW = width ? Math.max(MIN_DIM, width - SIDE_SPACING * 2) : (node.currentW || 640);
@@ -118,7 +144,7 @@ index 6938986..e5f6ab8 100644
                      node.setCanvasDimensions(targetW, targetH);
                  }
                  newSize[0] = node.size[0];
-@@ -1377,6 +1361,36 @@ app.registerExtension({
+@@ -1377,14 +1380,46 @@ app.registerExtension({
              });
          };
  
@@ -128,12 +154,13 @@ index 6938986..e5f6ab8 100644
 +            const res = origOnAdded?.apply(this, arguments);
 +            if (!this.upstreamExecutedListener) {
 +                this.upstreamExecutedListener = (e) => {
-+                    const executedId = e?.detail?.node;
-+                    if (executedId == null || !this.inputs) return;
++                    const graph = this.graph;
++                    const executedNode = nodeForExecutionId(graph, e?.detail?.display_node || e?.detail?.node);
++                    if (!executedNode || !this.inputs) return;
 +                    for (const inp of this.inputs) {
 +                        if (inp.link == null) continue;
-+                        const link = this.graph?.getLink?.(inp.link) ?? this.graph?.links?.[inp.link];
-+                        if (link && String(link.origin_id) === String(executedId)) {
++                        const link = graph.links[inp.link];
++                        if (link && graph.getNodeById(link.origin_id) === executedNode) {
 +                            this.tryLoadUpstreamImage(inp.name);
 +                        }
 +                    }
@@ -154,8 +181,20 @@ index 6938986..e5f6ab8 100644
 +
          nodeType.prototype.tryLoadUpstreamImage = function (slotName) {
              const node = this;
-             if (!node.inputs || !app.graph) return;
-@@ -1462,7 +1476,13 @@ app.registerExtension({
+-            if (!node.inputs || !app.graph) return;
++            const graph = node.graph ?? app.graph;
++            if (!node.inputs || !graph) return;
+             const inp = node.inputs.find(i => i.name === slotName);
+             if (!inp || inp.link == null) return;
+-            const link = app.graph.links[inp.link];
++            const link = graph.links[inp.link];
+             if (!link) return;
+-            const originNode = app.graph.getNodeById(link.origin_id);
++            const originNode = graph.getNodeById(link.origin_id);
+             if (!originNode) return;
+ 
+             let imgSrc = null;
+@@ -1462,7 +1497,13 @@ app.registerExtension({
              for (let i = 2; i <= desiredSlots; i++) {
                  const name = `layer_${i}`;
                  if (!this.inputs.find(inp => inp.name === name)) {
@@ -170,7 +209,7 @@ index 6938986..e5f6ab8 100644
                  }
              }
  
-@@ -1475,6 +1495,8 @@ app.registerExtension({
+@@ -1475,6 +1516,8 @@ app.registerExtension({
                          const hasLink = input.link != null && (!app.graph || !app.graph.links || app.graph.links[input.link] != null);
                          if (num > desiredSlots && !hasLink) {
                              this.removeInput(i);
@@ -179,7 +218,7 @@ index 6938986..e5f6ab8 100644
                          }
                      }
                  }
-@@ -1483,20 +1505,3 @@ app.registerExtension({
+@@ -1483,20 +1526,3 @@ app.registerExtension({
      }
  });
  

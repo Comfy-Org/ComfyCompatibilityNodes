@@ -8,8 +8,9 @@
 
 /* Derived from 1038lab/ComfyUI-RMBG web/js/Canvas.js at 4d738d23, GNU General Public License v3.0 (see LICENSE).
  * Modified by Comfy Compatibility: registered for the AILab_Canvas (Compat) stand-in only, with the upstream
- * patch's sizing (the node height comes from computeSize, not from the panel's drawn position), and with the
- * patch's per-node "executed" listener (upstreamExecuted.js) instead of the module-level one. */
+ * patch's sizing (the node height comes from computeSize, not from the panel's drawn position), with the
+ * patch's per-node "executed" listener (upstreamExecuted.js) instead of the module-level one, and reading an
+ * input's upstream image from the node's own graph, so it works inside a subgraph. */
 import { app } from "../../../scripts/app.js";
 import { api } from "../../../scripts/api.js";
 import { scopedExtension } from "../compatExtension.js";
@@ -1384,12 +1385,13 @@ app.registerExtension(scopedExtension({
 
         nodeType.prototype.tryLoadUpstreamImage = function (slotName) {
             const node = this;
-            if (!node.inputs || !app.graph) return;
+            const graph = node.graph ?? app.graph;
+            if (!node.inputs || !graph) return;
             const inp = node.inputs.find(i => i.name === slotName);
             if (!inp || inp.link == null) return;
-            const link = app.graph.links[inp.link];
+            const link = graph.links[inp.link];
             if (!link) return;
-            const originNode = app.graph.getNodeById(link.origin_id);
+            const originNode = graph.getNodeById(link.origin_id);
             if (!originNode) return;
 
             let imgSrc = null;
