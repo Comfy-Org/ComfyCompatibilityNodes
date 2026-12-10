@@ -50,6 +50,9 @@ def register_replacements(packs: list[InstalledPack]) -> None:
             for folder in installed.folders
             for node in installed.pack.nodes
         ]
+        kinds = {getattr(entry, "kind", None) for entry in entries}
+        if kinds != {"compatibility"}:
+            raise ValueError(f"it registers the compatibility kind as {', '.join(sorted(map(str, kinds)))}")
         api = ComfyAPISync()
     except Exception as error:
         logging.error("[ComfyCompatibilityNodes] This ComfyUI cannot register compatibility replacements: %r", error)

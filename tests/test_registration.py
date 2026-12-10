@@ -105,6 +105,20 @@ def test_a_comfyui_without_the_kind_registers_nothing_and_logs_once(host, monkey
     assert caplog.records[0].exc_info is None
 
 
+def test_a_comfyui_that_turns_the_kind_into_unknown_registers_nothing_and_logs_once(host, monkeypatch, caplog):
+    def falls_back_to_unknown(new_node_id, old_node_id, *, old_pack, kind):
+        return types.SimpleNamespace(old_node_id=old_node_id, kind="unknown")
+
+    monkeypatch.setattr(sys.modules["comfy_api.latest"].io, "NodeReplace", falls_back_to_unknown)
+    with caplog.at_level(logging.ERROR):
+        register_replacements([INSTALLED])
+    assert host.registered == []
+    assert [record.message for record in caplog.records] == [
+        "[ComfyCompatibilityNodes] This ComfyUI cannot register compatibility replacements: "
+        "ValueError('it registers the compatibility kind as unknown')"
+    ]
+
+
 def test_a_comfyui_whose_node_replace_has_no_pack_or_kind_registers_nothing_and_logs_once(host, monkeypatch, caplog):
     def node_replace_without_pack_or_kind(new_node_id, old_node_id, old_widget_ids=None, input_mapping=None,
                                           output_mapping=None):
