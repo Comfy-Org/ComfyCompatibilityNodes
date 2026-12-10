@@ -49,6 +49,7 @@ ROUTE_PATH = re.compile(r"(?!(?:extensions|api|internal|scripts)/)(?:[\w@~+-][\w
 SPECIFIER_LITERAL = re.compile(r"""(?:(?<![\w$.])(?:from|import)\s*\(?|(?<![\w$.])original(?:Module|Route)\s*\("""
                                r"""(?:\s*(['"])[^'"\n]*\1\s*,)?|\bpack:)\s*$""")
 KEEP_REACH = 200
+ARROW_BODY = re.compile(r"=>\s*(?:await\s+)?\Z")
 COMPUTED_IMPORT = (f"imports a computed path; reach an original's modules through {HELPER}'s "
                    "originalModule or originalRoute")
 
@@ -59,7 +60,7 @@ REGEX_KEYWORDS = {"return", "typeof", "case", "do", "else", "in", "of", "yield",
 
 def regex_may_start(out):
     """Whether a / here opens a regex literal rather than dividing, from what precedes it."""
-    before = "".join(out).rstrip()
+    before = "".join(out[-KEEP_REACH:]).rstrip()
     if before.endswith(("++", "--")):
         return False
     word = re.search(r"[\w$]+$", before)
@@ -325,7 +326,7 @@ def web_problems(web, stand_ins):
                 problems.append(f"{name}: {COMPUTED_IMPORT}")
             problems += [f"{name}: calls {call.group(1)}() when it loads; call it inside a hook"
                          for statement in top_level_statements(text) for call in LOADS_A_MODULE.finditer(statement)
-                         if "=>" not in statement[:call.start()]]
+                         if not ARROW_BODY.search(statement[:call.start()])]
             problems += outside_web_imports(name, code)
             problems += shared_import_problems(name, script, folder, web, code)
             if len(REGISTRATION.findall(code)) != len(SCOPED_REGISTRATION.findall(code)):
@@ -599,6 +600,7 @@ def test_a_static_import_reaches_outside_web_only_for_comfyuis_own_modules(tmp_p
     ("export const load = () => originalModule('pack-a', 'utils.js')\n", None),
     ("export const load = async () =>\n  await originalRoute('pack-a', 'rgthree/common/dialog.js')\n", None),
     ("export const load = () => import('./b.js')\n", None),
+    ("const id = (x) => x; export const utils = await originalModule('pack-a', 'utils.js')\n", "originalModule"),
 ])
 def test_import_is_called_only_inside_a_hook(tmp_path, source, name):
     (tmp_path / "pack-a").mkdir()
