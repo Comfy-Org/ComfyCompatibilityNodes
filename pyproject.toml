@@ -27,6 +27,4 @@ line-length = 120
 select = ["F", "E", "B"]
 
 [tool.ruff.lint.per-file-ignores]
-# overrides.py copies the pin's execute unchanged but for one marked line, which a test checks, so its long line 77 keeps
-# no noqa. Only that line is over the limit; the compat-written lines 1-33 are all within it.
 "compat/comfyui-deno-custom-nodes/overrides.py" = ["E501"]
