@@ -1,4 +1,4 @@
-/* Derived from Deno2026/comfyui-deno-custom-nodes web/js/deno_minimax_h3_audio.js at e5b4fe12, GNU General Public License v3.0 (see LICENSE). Modified by Comfy Compatibility: the H3 Reference Image Loader stand-in's audio panel. It registers nothing and exports only setupH3AudioPanel. It no longer depends on drawing: audio_sources gets a value accessor that re-renders the panel after a programmatic set (the panel's own commits and configure skip it; configure keeps the pack's re-render after onConfigure), and the connection note counts both the original and the stand-in MiniMax H3 Reference to Video, and refreshes on the node's connection changes and when the pointer enters the panel, besides on every draw as before. Its user edits (commit) are recorded as one undo step each. It adds no listeners on window: a row drag holds pointer capture on the row's handle, Escape is heard on the panel, and the input-folder dialog hears Escape on its own focused overlay. */
+/* Derived from Deno2026/comfyui-deno-custom-nodes web/js/deno_minimax_h3_audio.js at e5b4fe12, GNU General Public License v3.0 (see LICENSE). Modified by Comfy Compatibility: the H3 Reference Image Loader stand-in's audio panel. It registers nothing and exports only setupH3AudioPanel. It no longer depends on drawing: a programmatic set of audio_sources re-renders the panel through the loader's sync hook (the panel's own commits and configure skip it; configure keeps the pack's re-render after onConfigure), and the connection note counts both the original and the stand-in MiniMax H3 Reference to Video, and refreshes on the node's connection changes and when the pointer enters the panel, besides on every draw as before. Its user edits (commit) are recorded as one undo step each. It adds no listeners on window: a row drag holds pointer capture on the row's handle, Escape is heard on the panel, and the input-folder dialog hears Escape on its own focused overlay. */
 import { capturePointerDrag } from "./pointer_drag.js";
 // The serialized order chooses backend slots; stable IDs keep every cable on
 // its original file when the user moves or removes a row. Displayed Audio N is
@@ -310,10 +310,10 @@ export function setupH3AudioPanel(node, container, { app, api, createActionButto
             committing = true;
             try {
                 widget.value = JSON.stringify(next);
+                widget.callback?.(widget.value);
             } finally {
                 committing = false;
             }
-            widget.callback?.(widget.value);
             rows = next;
             renderedValue = unrendered;
             sync();

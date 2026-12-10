@@ -1,3 +1,5 @@
+import { registerHooks } from 'node:module'
+
 export class FakeElement extends EventTarget {
   constructor(tagName) {
     super()
@@ -98,4 +100,22 @@ export function installFakeDocument() {
     addEventListener() {},
     removeEventListener() {}
   }
+}
+
+export function stubComfyModules() {
+  const stubs = {
+    '/scripts/app.js': 'export const app = globalThis.__denoTestApp',
+    '/scripts/api.js': 'export const api = globalThis.__denoTestApi'
+  }
+  registerHooks({
+    resolve(specifier, context, nextResolve) {
+      const stub = Object.keys(stubs).find((suffix) => specifier.endsWith(suffix))
+      if (stub)
+        return {
+          url: `data:text/javascript,${encodeURIComponent(stubs[stub])}`,
+          shortCircuit: true
+        }
+      return nextResolve(specifier, context)
+    }
+  })
 }

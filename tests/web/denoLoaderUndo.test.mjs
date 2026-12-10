@@ -1,24 +1,9 @@
 import assert from 'node:assert/strict'
-import { registerHooks } from 'node:module'
 import { test } from 'node:test'
 
-import { FakeElement, installFakeDocument } from './denoFakeDom.mjs'
+import { FakeElement, installFakeDocument, stubComfyModules } from './denoFakeDom.mjs'
 
-const stubs = {
-  '/scripts/app.js': 'export const app = globalThis.__denoTestApp',
-  '/scripts/api.js': 'export const api = globalThis.__denoTestApi'
-}
-registerHooks({
-  resolve(specifier, context, nextResolve) {
-    const stub = Object.keys(stubs).find((suffix) => specifier.endsWith(suffix))
-    if (stub)
-      return {
-        url: `data:text/javascript,${encodeURIComponent(stubs[stub])}`,
-        shortCircuit: true
-      }
-    return nextResolve(specifier, context)
-  }
-})
+stubComfyModules()
 
 installFakeDocument()
 globalThis.Image = class extends FakeElement {

@@ -1,4 +1,4 @@
-From 13b46ad171a7f2447dd7e1d64153107a6fd48cb4 Mon Sep 17 00:00:00 2001
+From 94af768d95eabfdef2ca091abbfd1b42505d0d35 Mon Sep 17 00:00:00 2001
 From: Comfy Compatibility <compat@comfy.org>
 Date: Thu, 10 Dec 2026 02:45:05 -0800
 Subject: [PATCH] Give Resize Box's collapsed size widgets no row, fit LTX
@@ -8,13 +8,13 @@ Subject: [PATCH] Give Resize Box's collapsed size widgets no row, fit LTX
  reference loader by its interface
 
 ---
- deno_minimax_h3_reference.py    |  23 +++++-
- tests/test_minimax_h3_audio.py  |  40 ++++++++++
- web/js/deno_extra_nodes.js      | 131 ++++++++++++++++++++++++++++++--
- web/js/deno_minimax_h3_audio.js |  33 +++++++-
+ deno_minimax_h3_reference.py    |  23 ++++-
+ tests/test_minimax_h3_audio.py  |  40 +++++++++
+ web/js/deno_extra_nodes.js      | 144 ++++++++++++++++++++++++++++++--
+ web/js/deno_minimax_h3_audio.js |  35 +++++++-
  web/js/deno_res_helper.js       |   6 +-
- web/js/deno_video_compare.js    |  28 ++++---
- 6 files changed, 239 insertions(+), 22 deletions(-)
+ web/js/deno_video_compare.js    |  28 +++++--
+ 6 files changed, 253 insertions(+), 23 deletions(-)
 
 diff --git a/deno_minimax_h3_reference.py b/deno_minimax_h3_reference.py
 index 6881343..a78af4f 100644
@@ -106,7 +106,7 @@ index 0c3a5cc..81cd17a 100644
 +        ["loader", 2], ["loader", 3],
 +    ]
 diff --git a/web/js/deno_extra_nodes.js b/web/js/deno_extra_nodes.js
-index 83fa39d..1e5fdf6 100644
+index 83fa39d..c1f725c 100644
 --- a/web/js/deno_extra_nodes.js
 +++ b/web/js/deno_extra_nodes.js
 @@ -1089,7 +1089,10 @@ function setupMultiImageLoader(node, options = {}) {
@@ -238,7 +238,7 @@ index 83fa39d..1e5fdf6 100644
          if (typeof loaderNode._denoImageCount === "number") {
              return loaderNode._denoImageCount;
          }
-@@ -4784,6 +4840,69 @@ function hideWidget(widget) {
+@@ -4784,6 +4840,82 @@ function hideWidget(widget) {
      }
  }
  
@@ -255,7 +255,11 @@ index 83fa39d..1e5fdf6 100644
 +}
 +
 +function syncLoaderStateWhenSet(widget, sync) {
-+    if (!widget || Object.prototype.hasOwnProperty.call(widget, "value")) {
++    if (!widget) {
++        return;
++    }
++    if (Object.prototype.hasOwnProperty.call(widget, "value")) {
++        syncAfterCallback(widget, sync);
 +        return;
 +    }
 +    let inherited = null;
@@ -276,6 +280,15 @@ index 83fa39d..1e5fdf6 100644
 +            sync();
 +        },
 +    });
++}
++
++function syncAfterCallback(widget, sync) {
++    const callback = widget.callback;
++    widget.callback = function () {
++        const result = callback?.apply(this, arguments);
++        sync();
++        return result;
++    };
 +}
 +
 +function isOnlySelectedNode(node) {
@@ -309,7 +322,7 @@ index 83fa39d..1e5fdf6 100644
      if (!widget) {
          return;
 diff --git a/web/js/deno_minimax_h3_audio.js b/web/js/deno_minimax_h3_audio.js
-index 2d59c9d..441fe99 100644
+index 2d59c9d..b63334b 100644
 --- a/web/js/deno_minimax_h3_audio.js
 +++ b/web/js/deno_minimax_h3_audio.js
 @@ -144,7 +144,7 @@ function validAudioFile(file) {
@@ -329,7 +342,7 @@ index 2d59c9d..441fe99 100644
  
      const section = document.createElement("section");
      section.dataset.denoH3AudioPanel = "true";
-@@ -297,13 +298,18 @@ export function setupH3AudioPanel(node, container, { app, api, createActionButto
+@@ -297,14 +298,19 @@ export function setupH3AudioPanel(node, container, { app, api, createActionButto
          app.graph?.setDirtyCanvas?.(true, true);
          node.graph?.change?.();
      };
@@ -341,15 +354,17 @@ index 2d59c9d..441fe99 100644
              node.__denoBeginLoaderContentChange?.();
              reconcileH3AudioOutputs(node, next, tr("Audio · off", "Audio · 꺼짐"));
 -            widget.value = JSON.stringify(next);
+-            widget.callback?.(widget.value);
 +            committing = true;
 +            try {
 +                widget.value = JSON.stringify(next);
++                widget.callback?.(widget.value);
 +            } finally {
 +                committing = false;
 +            }
-             widget.callback?.(widget.value);
              rows = next;
              renderedValue = unrendered;
+             sync();
 @@ -315,6 +321,7 @@ export function setupH3AudioPanel(node, container, { app, api, createActionButto
              return false;
          }
