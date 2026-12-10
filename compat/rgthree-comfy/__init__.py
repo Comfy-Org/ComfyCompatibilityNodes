@@ -13,9 +13,9 @@ PACK = CompatPack(
             compat_type="Power Lora Loader (rgthree) (Compat)",
             display_name="Power Lora Loader (rgthree, compatible)",
             issue=(
-                "Each lora row's menu (toggle, move up or down, remove) opens only from a right-click that the "
-                "canvas hit-tests against the row, which Nodes 2.0 never does, so on Nodes 2.0 a row can't be "
-                "moved or removed"
+                "Each lora row's menu (show info, toggle, move up or down, remove) opens only from a right-click "
+                "that the canvas hit-tests against the row, which Nodes 2.0 never does, so on Nodes 2.0 a row "
+                "can't be moved or removed."
             ),
         ),
     ],

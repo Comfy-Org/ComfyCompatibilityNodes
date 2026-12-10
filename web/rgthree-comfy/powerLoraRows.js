@@ -1,3 +1,4 @@
+// From rgthree-comfy at bc48c6a (MIT, see LICENSE): web/comfyui/power_lora_loader.js and web/common/shared_utils.js.
 import { rowsSubmenu } from '../shared/rowMenu.js'
 
 export function isLoraRow(widget) {
@@ -12,18 +13,27 @@ export function removeArrayItem(array, item) {
   array.splice(array.indexOf(item), 1)
 }
 
-/** The row menu of one lora row; each change is one canvas change, so undo captures it. */
+function hasRowBeside(node, widget, step) {
+  return isLoraRow(node.widgets[node.widgets.indexOf(widget) + step])
+}
+
+function moveRow(node, widget, step) {
+  if (hasRowBeside(node, widget, step)) moveArrayItem(node.widgets, widget, node.widgets.indexOf(widget) + step)
+}
+
+/** The row menu of one lora row; each change is one canvas change, so undo captures it.
+ *  Each item finds its row when clicked, and does nothing once the row is gone. */
 export function loraRowItems(node, widget, canvas) {
-  const index = node.widgets.indexOf(widget)
-  const canMoveUp = isLoraRow(node.widgets[index - 1])
-  const canMoveDown = isLoraRow(node.widgets[index + 1])
   const change = (mutate) => () => {
+    if (!node.widgets.includes(widget)) return
     canvas.emitBeforeChange?.()
     mutate()
     node.setDirtyCanvas(true, true)
     canvas.emitAfterChange?.()
   }
   return [
+    { content: 'ℹ️ Show Info', callback: () => widget.showLoraInfoDialog() },
+    null,
     {
       content: `${widget.value.on ? '⚫' : '🟢'} Toggle ${widget.value.on ? 'Off' : 'On'}`,
       callback: change(() => {
@@ -32,13 +42,13 @@ export function loraRowItems(node, widget, canvas) {
     },
     {
       content: '⬆️ Move Up',
-      disabled: !canMoveUp,
-      callback: change(() => moveArrayItem(node.widgets, widget, index - 1))
+      disabled: !hasRowBeside(node, widget, -1),
+      callback: change(() => moveRow(node, widget, -1))
     },
     {
       content: '⬇️ Move Down',
-      disabled: !canMoveDown,
-      callback: change(() => moveArrayItem(node.widgets, widget, index + 1))
+      disabled: !hasRowBeside(node, widget, 1),
+      callback: change(() => moveRow(node, widget, 1))
     },
     {
       content: '🗑️ Remove',
