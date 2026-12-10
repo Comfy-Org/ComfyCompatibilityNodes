@@ -47,6 +47,10 @@ function makeLoader() {
   const calls = []
   const nodeType = function () {}
   patchMultiImageLoader(nodeType, { inputFolderBrowser: true, notifySequencers: false })
+  Object.assign(globalThis.__denoTestApp.canvas, {
+    emitBeforeChange: () => calls.push('before'),
+    emitAfterChange: () => calls.push('after')
+  })
   const node = Object.create(nodeType.prototype)
   Object.assign(node, {
     id: 1,
@@ -57,8 +61,6 @@ function makeLoader() {
     inputs: [],
     widgets: [new Widget('image_paths', ''), new Widget('disabled_image_paths', '')],
     graph: {
-      beforeChange: () => calls.push('before'),
-      afterChange: () => calls.push('after'),
       setDirtyCanvas() {}
     },
     addDOMWidget(name, type, element) {

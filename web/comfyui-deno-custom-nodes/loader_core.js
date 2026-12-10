@@ -431,8 +431,8 @@ function setupMultiImageLoader(node, options = {}) {
         renderedDisabledValue = disabledWidget?.value;
     }
 
-    const setDisabledPaths = asUndoStep(() => node.graph, writeDisabledPaths);
-    const setPaths = asUndoStep(() => node.graph, writePaths);
+    const setDisabledPaths = asUndoStep(() => app.canvas, writeDisabledPaths);
+    const setPaths = asUndoStep(() => app.canvas, writePaths);
 
     function writeWidgets(write) {
         writingWidgets = true;

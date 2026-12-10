@@ -1,6 +1,6 @@
-From a816f8c60b334cbc2c1369ff25d70b7ab3cc3e58 Mon Sep 17 00:00:00 2001
+From 6a40440a13de1029e46e7657a805fed6bcbf763c Mon Sep 17 00:00:00 2001
 From: Comfy Compatibility <compat@comfy.org>
-Date: Thu, 10 Dec 2026 02:45:05 -0800
+Date: Thu, 10 Dec 2026 07:41:23 -0800
 Subject: [PATCH] Give Resize Box's collapsed size widgets no row, fit LTX
  Sequencer to its rows on Nodes 2.0, keep the loaders, the H3 audio panel and
  Video Compare in sync without drawing, record loader edits as undo steps,
@@ -106,7 +106,7 @@ index 0c3a5cc..81cd17a 100644
 +        ["loader", 2], ["loader", 3],
 +    ]
 diff --git a/web/js/deno_extra_nodes.js b/web/js/deno_extra_nodes.js
-index 83fa39d..e346e4f 100644
+index 83fa39d..67b143a 100644
 --- a/web/js/deno_extra_nodes.js
 +++ b/web/js/deno_extra_nodes.js
 @@ -1030,6 +1030,7 @@ function setupMultiImageLoader(node, options = {}) {
@@ -122,8 +122,8 @@ index 83fa39d..e346e4f 100644
      }
  
 -    function setDisabledPaths(paths) {
-+    const setDisabledPaths = asUndoStep(() => node.graph, writeDisabledPaths);
-+    const setPaths = asUndoStep(() => node.graph, writePaths);
++    const setDisabledPaths = asUndoStep(() => app.canvas, writeDisabledPaths);
++    const setPaths = asUndoStep(() => app.canvas, writePaths);
 +
 +    function writeWidgets(write) {
 +        writingWidgets = true;
@@ -292,14 +292,14 @@ index 83fa39d..e346e4f 100644
      }
  }
  
-+function asUndoStep(getGraph, change) {
++function asUndoStep(getCanvas, change) {
 +    return function (...args) {
-+        const graph = getGraph();
-+        graph?.beforeChange?.();
++        const canvas = getCanvas();
++        canvas?.emitBeforeChange?.();
 +        try {
 +            return change.apply(this, args);
 +        } finally {
-+            graph?.afterChange?.();
++            canvas?.emitAfterChange?.();
 +        }
 +    };
 +}
@@ -372,7 +372,7 @@ index 83fa39d..e346e4f 100644
      if (!widget) {
          return;
 diff --git a/web/js/deno_minimax_h3_audio.js b/web/js/deno_minimax_h3_audio.js
-index 2d59c9d..b63334b 100644
+index 2d59c9d..bd192c3 100644
 --- a/web/js/deno_minimax_h3_audio.js
 +++ b/web/js/deno_minimax_h3_audio.js
 @@ -144,7 +144,7 @@ function validAudioFile(file) {
@@ -419,7 +419,7 @@ index 2d59c9d..b63334b 100644
              return false;
          }
      };
-+    const commit = asUndoStep ? asUndoStep(() => node.graph, writeCommit) : writeCommit;
++    const commit = asUndoStep ? asUndoStep(() => app.canvas, writeCommit) : writeCommit;
  
      function cancelDrag() {
          if (!drag) return;
@@ -531,6 +531,3 @@ index cfacdfd..048057d 100644
  function hydrateFromWidgets(node, state) {
    const st = state || getState(node);
    if (!st) return;
--- 
-2.50.1 (Apple Git-155)
-
