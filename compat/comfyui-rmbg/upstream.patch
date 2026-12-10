@@ -1,0 +1,241 @@
+From a6071d2a26cf8a33cd4d8415d8d8240ae297cc32 Mon Sep 17 00:00:00 2001
+From: Comfy Compatibility <compat@comfy.org>
+Date: Thu, 10 Dec 2026 05:30:27 -0800
+Subject: [PATCH] Size the Canvas node from computeSize instead of the drawn
+ panel position, and listen for upstream execution per node
+
+---
+ web/js/Canvas.js | 138 ++++++++++++++++++++++++++++-------------------
+ 1 file changed, 82 insertions(+), 56 deletions(-)
+
+diff --git a/web/js/Canvas.js b/web/js/Canvas.js
+index 6938986..bf0b818 100644
+--- a/web/js/Canvas.js
++++ b/web/js/Canvas.js
+@@ -13,7 +13,6 @@ const STYLE_ID = "ailab-canvas-styles";
+ const MIN_DIM = 320;
+ const MAX_DIM = 4096;
+ const SIDE_SPACING = 10;
+-const BOTTOM_SPACING = 10;
+ const DOM_CHROME_HEIGHT = 146; // 90 (Deck) + 30 (Toolbar) + 12 (Gaps) + 12 (Paddings) + 2 (Borders)
+ 
+ function snap8(v) {
+@@ -55,6 +54,25 @@ function clampFromHeight(targetH, ratio) {
+     return clampDimensions(w, ratio);
+ }
+ 
++// The node an "executed" event names. Inside a subgraph the id is an execution path ("12:5"):
++// the root graph's resolveSubgraphIdPath resolves the subgraph instances on it.
++function nodeForExecutionId(graph, executionId) {
++    if (executionId == null || executionId === "" || !graph) return null;
++    const rootGraph = graph.rootGraph ?? graph;
++    const path = String(executionId).split(":");
++    const localId = path.pop();
++    let owner = rootGraph;
++    if (path.length) {
++        if (typeof rootGraph.resolveSubgraphIdPath !== "function") return null;
++        try {
++            owner = rootGraph.resolveSubgraphIdPath(path).at(-1)?.subgraph;
++        } catch {
++            return null;
++        }
++    }
++    return owner?.getNodeById?.(localId) ?? null;
++}
++
+ function injectStyles() {
+     if (document.getElementById(STYLE_ID)) return;
+     const style = document.createElement("style");
+@@ -485,30 +503,13 @@ app.registerExtension({
+                 hideOnZoom: false,
+             });
+ 
+-            const origWidgetDraw = domWidget.draw;
+-            domWidget.draw = function (ctx, n, widget_width, y, widget_height) {
+-                if (typeof y === "number" && y > 30) {
+-                    domWidget.last_y = y;
+-                    const stageH = stageCanvas.height || 360;
+-                    const domH = DOM_CHROME_HEIGHT + stageH;
+-                    const expectedH = Math.ceil(y + domH + BOTTOM_SPACING);
+-                    if (node.size && Math.abs(node.size[1] - expectedH) > 2) {
+-                        node.size[1] = expectedH;
+-                    }
+-                }
+-                return origWidgetDraw ? origWidgetDraw.apply(this, arguments) : undefined;
+-            };
++            const stageHeight = () => node.currentH || 360;
+ 
+-            node.getNativeHeaderHeight = function () {
+-                if (domWidget && typeof domWidget.last_y === "number" && domWidget.last_y > 30) {
+-                    return domWidget.last_y;
+-                }
+-                const numInputs = node.inputs ? node.inputs.length : 1;
+-                const numOutputs = node.outputs ? node.outputs.length : 1;
+-                const slotsH = Math.max(numInputs, numOutputs) * 20;
+-                const startY = Math.max(30, slotsH + 10);
+-                const regularWidgets = (node.widgets || []).filter(w => w !== domWidget && w.type !== "hidden").length;
+-                return startY + regularWidgets * 24 + 4;
++            // Node height for a stage stageH tall. The default computeSize measures every visible row,
++            // the panel included (domWidget.computeSize), on both the classic canvas and Nodes 2.0.
++            node.heightForStage = function (stageH) {
++                const contentH = Object.getPrototypeOf(node).computeSize.call(node)[1];
++                return contentH - stageHeight() + stageH;
+             };
+ 
+             node.getCurrentAspectRatio = function () {
+@@ -559,7 +560,7 @@ app.registerExtension({
+                 stageWrap.style.height = h + "px";
+ 
+                 const nodeW = w + SIDE_SPACING * 2;
+-                const nodeH = node.getNativeHeaderHeight() + DOM_CHROME_HEIGHT + h + BOTTOM_SPACING;
++                const nodeH = node.heightForStage(h);
+                 node.size = [nodeW, nodeH];
+ 
+                 node.saveCanvasState();
+@@ -597,7 +598,7 @@ app.registerExtension({
+                     const ratio = node.bgImage.naturalWidth / node.bgImage.naturalHeight;
+                     const minDims = clampDimensions(0, ratio);
+                     const minNodeW = minDims.w + SIDE_SPACING * 2;
+-                    const minNodeH = node.getNativeHeaderHeight() + DOM_CHROME_HEIGHT + minDims.h + BOTTOM_SPACING;
++                    const minNodeH = node.heightForStage(minDims.h);
+                     if (out) {
+                         out[0] = minNodeW;
+                         out[1] = minNodeH;
+@@ -606,7 +607,7 @@ app.registerExtension({
+                     return [minNodeW, minNodeH];
+                 }
+                 const minNodeW = MIN_DIM + SIDE_SPACING * 2;
+-                const minNodeH = node.getNativeHeaderHeight() + DOM_CHROME_HEIGHT + MIN_DIM + BOTTOM_SPACING;
++                const minNodeH = node.heightForStage(MIN_DIM);
+                 if (out) {
+                     out[0] = minNodeW;
+                     out[1] = minNodeH;
+@@ -619,23 +620,25 @@ app.registerExtension({
+                 if (node.bgImage && node.bgImage.naturalWidth && node.bgImage.naturalHeight) {
+                     const ratio = node.bgImage.naturalWidth / node.bgImage.naturalHeight;
+                     const targetW = width ? Math.max(MIN_DIM, width - SIDE_SPACING * 2) : (node.currentW || 640);
+-                    const { w, h } = clampDimensions(targetW, ratio);
+-                    return [w + SIDE_SPACING * 2, DOM_CHROME_HEIGHT + h];
++                    const { w } = clampDimensions(targetW, ratio);
++                    return [w + SIDE_SPACING * 2, DOM_CHROME_HEIGHT + stageHeight()];
+                 }
+                 const w = width ? Math.max(MIN_DIM, width - SIDE_SPACING * 2) : (node.currentW || 640);
+-                const h = node.currentH || 360;
+-                return [w + SIDE_SPACING * 2, DOM_CHROME_HEIGHT + h];
++                return [w + SIDE_SPACING * 2, DOM_CHROME_HEIGHT + stageHeight()];
+             };
+ 
+             node.onResize = function (newSize) {
+-                if (wFitBg) wFitBg.value = false;
+-                if (node.bgImage && node.bgImage.naturalWidth && node.bgImage.naturalHeight) {
++                if (node.refittingSlots) {
++                    // A slot was added: keep the stage and grow the node around it
++                    node.setCanvasDimensions(node.currentW || 640, stageHeight());
++                } else if (node.bgImage && node.bgImage.naturalWidth && node.bgImage.naturalHeight) {
++                    if (wFitBg) wFitBg.value = false;
+                     const targetW = newSize[0] - SIDE_SPACING * 2;
+                     node.syncGeometry(targetW);
+                 } else {
++                    if (wFitBg) wFitBg.value = false;
+                     const targetW = newSize[0] - SIDE_SPACING * 2;
+-                    const headerH = node.getNativeHeaderHeight();
+-                    const targetH = newSize[1] - headerH - DOM_CHROME_HEIGHT - BOTTOM_SPACING;
++                    const targetH = newSize[1] - node.heightForStage(0);
+                     node.setCanvasDimensions(targetW, targetH);
+                 }
+                 newSize[0] = node.size[0];
+@@ -1377,14 +1380,46 @@ app.registerExtension({
+             });
+         };
+ 
++        // Reload an input's image when the node feeding it executes: one listener per Canvas, while it is in a graph
++        const origOnAdded = nodeType.prototype.onAdded;
++        nodeType.prototype.onAdded = function () {
++            const res = origOnAdded?.apply(this, arguments);
++            if (!this.upstreamExecutedListener) {
++                this.upstreamExecutedListener = (e) => {
++                    const graph = this.graph;
++                    const executedNode = nodeForExecutionId(graph, e?.detail?.display_node || e?.detail?.node);
++                    if (!executedNode || !this.inputs) return;
++                    for (const inp of this.inputs) {
++                        if (inp.link == null) continue;
++                        const link = graph.links[inp.link];
++                        if (link && graph.getNodeById(link.origin_id) === executedNode) {
++                            this.tryLoadUpstreamImage(inp.name);
++                        }
++                    }
++                };
++                api.addEventListener("executed", this.upstreamExecutedListener);
++            }
++            return res;
++        };
++
++        const origOnRemoved = nodeType.prototype.onRemoved;
++        nodeType.prototype.onRemoved = function () {
++            if (this.upstreamExecutedListener) {
++                api.removeEventListener("executed", this.upstreamExecutedListener);
++                this.upstreamExecutedListener = null;
++            }
++            return origOnRemoved?.apply(this, arguments);
++        };
++
+         nodeType.prototype.tryLoadUpstreamImage = function (slotName) {
+             const node = this;
+-            if (!node.inputs || !app.graph) return;
++            const graph = node.graph ?? app.graph;
++            if (!node.inputs || !graph) return;
+             const inp = node.inputs.find(i => i.name === slotName);
+             if (!inp || inp.link == null) return;
+-            const link = app.graph.links[inp.link];
++            const link = graph.links[inp.link];
+             if (!link) return;
+-            const originNode = app.graph.getNodeById(link.origin_id);
++            const originNode = graph.getNodeById(link.origin_id);
+             if (!originNode) return;
+ 
+             let imgSrc = null;
+@@ -1462,7 +1497,13 @@ app.registerExtension({
+             for (let i = 2; i <= desiredSlots; i++) {
+                 const name = `layer_${i}`;
+                 if (!this.inputs.find(inp => inp.name === name)) {
+-                    this.addInput(name, "IMAGE");
++                    // addInput resizes the node (expandToFitContent): keep the stage, grow the node
++                    this.refittingSlots = true;
++                    try {
++                        this.addInput(name, "IMAGE");
++                    } finally {
++                        this.refittingSlots = false;
++                    }
+                 }
+             }
+ 
+@@ -1475,6 +1516,8 @@ app.registerExtension({
+                         const hasLink = input.link != null && (!app.graph || !app.graph.links || app.graph.links[input.link] != null);
+                         if (num > desiredSlots && !hasLink) {
+                             this.removeInput(i);
++                            // removeInput leaves the node size: shrink it to the remaining rows
++                            this.setCanvasDimensions?.(this.currentW || 640, this.currentH || 360);
+                         }
+                     }
+                 }
+@@ -1483,20 +1526,3 @@ app.registerExtension({
+     }
+ });
+ 
+-api.addEventListener("executed", (e) => {
+-    const detail = e?.detail;
+-    if (!detail || !app.graph) return;
+-    const canvasNodes = app.graph.findNodesByType("AILab_Canvas");
+-    if (!canvasNodes) return;
+-    for (const cNode of canvasNodes) {
+-        if (!cNode.inputs) continue;
+-        for (const inp of cNode.inputs) {
+-            if (inp.link != null) {
+-                const link = app.graph.links[inp.link];
+-                if (link && link.origin_id === detail.node) {
+-                    cNode.tryLoadUpstreamImage(inp.name);
+-                }
+-            }
+-        }
+-    }
+-});
