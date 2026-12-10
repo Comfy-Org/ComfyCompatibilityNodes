@@ -99,16 +99,6 @@ class _CoreWidgetInputTypes(_FromOriginal):
         return core_widget_input_types
 
 
-class _ReadOnUse:
-    """A V3 stand-in's method, made from the class that asks (the stand-in or its locked clone) on each read."""
-
-    def __init__(self, method_of: Callable[[type], Callable]):
-        self._method_of = method_of
-
-    def __get__(self, instance, owner):
-        return self._method_of(owner)
-
-
 V3_HOOKS = ("validate_inputs", "fingerprint_inputs", "check_lazy_status")
 
 
@@ -184,6 +174,7 @@ def make_delegate_class(
 def _make_v3_class(node: CompatNode, resolve_original: Callable[[], type], overrides_module: str) -> type:
     """An io.ComfyNode whose schema is the original's under the stand-in's id, and whose execute is the original's,
     run on a locked clone of the original that holds the stand-in's hidden inputs."""
+    from comfy_api.internal import classproperty
     from comfy_api.latest import io
 
     def resolve_v3_original() -> type:
@@ -208,7 +199,7 @@ def _make_v3_class(node: CompatNode, resolve_original: Callable[[], type], overr
         (io.ComfyNode,),
         {
             "define_schema": classmethod(define_schema),
-            "execute": _ReadOnUse(execute),
+            "execute": classproperty(execute),
             "INPUT_TYPES": classmethod(input_types),
         },
     )
