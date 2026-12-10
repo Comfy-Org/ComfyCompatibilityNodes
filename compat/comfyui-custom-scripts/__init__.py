@@ -9,6 +9,6 @@ PACK = CompatPack(
     ),
     issue=(
         "Workflow Image export repaints the graph onto its own canvas, so on Nodes 2.0 the exported image has no nodes "
-        "in it."
+        "in it; autocomplete attaches to the classic textarea, so Nodes 2.0 prompts offer no words."
     ),
 )

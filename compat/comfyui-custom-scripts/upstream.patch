@@ -1,12 +1,135 @@
-From bde1e8bcae48e7d661133b9c212ab956e378f74b Mon Sep 17 00:00:00 2001
+From ad4160c4327fa2cb6c2fc18b83df020157c18c08 Mon Sep 17 00:00:00 2001
 From: Comfy Compatibility <compat@comfy.org>
-Date: Tue, 8 Dec 2026 04:15:59 -0800
-Subject: [PATCH] Export workflow images through the core exporter on Nodes 2.0
+Date: Thu, 10 Dec 2026 15:50:34 -0800
+Subject: [PATCH] Export workflow images and complete prompts on Nodes 2.0
 
 ---
- web/js/workflowImage.js | 13 ++++++++++++-
- 1 file changed, 12 insertions(+), 1 deletion(-)
+ web/js/autocompleter.js       | 16 ++++++++++++++
+ web/js/common/autocomplete.js | 40 +++++++++++++++++++++++------------
+ web/js/workflowImage.js       | 13 +++++++++++-
+ 3 files changed, 55 insertions(+), 14 deletions(-)
 
+diff --git a/web/js/autocompleter.js b/web/js/autocompleter.js
+index 20d6920..ab1b7d7 100644
+--- a/web/js/autocompleter.js
++++ b/web/js/autocompleter.js
+@@ -271,9 +271,24 @@ class CustomWordsDialog extends ComfyDialog {
+ }
+ 
+ const id = "pysssss.AutoCompleter";
++const autocompletedWidgets = new Map();
+ 
+ app.registerExtension({
+ 	name: id,
++	widgetAugmentations: [
++		{
++			id: "words",
++			kind: "text-completion",
++			delimiters: ',;"|{}()\n',
++			minQueryLength: 1,
++			target: ({ nodeType, widgetName }) =>
++				!!app.ui.settings.getSettingValue("Comfy.VueNodes.Enabled") && autocompletedWidgets.has(`${nodeType}.${widgetName}`),
++			suggest: (query, { widget, textAfter }) => {
++				const { words, separator } = autocompletedWidgets.get(`${widget.nodeType}.${widget.widgetName}`);
++				return TextAreaAutoComplete.suggest(query, textAfter, words, separator);
++			},
++		},
++	],
+ 	init() {
+ 		const STRING = ComfyWidgets.STRING;
+ 		const SKIP_WIDGETS = new Set(["ttN xyPlot.x_values", "ttN xyPlot.y_values"]);
+@@ -311,6 +326,7 @@ app.registerExtension({
+ 				}
+ 
+ 				new TextAreaAutoComplete(r.widget.inputEl ?? r.widget.element, words, separator);
++				autocompletedWidgets.set(id, { words, separator });
+ 			}
+ 
+ 			return r;
+diff --git a/web/js/common/autocomplete.js b/web/js/common/autocomplete.js
+index ac5fb1d..a1994e0 100644
+--- a/web/js/common/autocomplete.js
++++ b/web/js/common/autocomplete.js
+@@ -493,13 +493,13 @@ export class TextAreaAutoComplete {
+ 		this.selected.el.click();
+ 	}
+ 
+-	#getFilteredWords(term) {
++	static filterWords(words, term) {
+ 		term = term.toLocaleLowerCase();
+ 
+ 		const priorityMatches = [];
+ 		const prefixMatches = [];
+ 		const includesMatches = [];
+-		for (const word of Object.keys(this.words)) {
++		for (const word of Object.keys(words)) {
+ 			const lowerWord = word.toLocaleLowerCase();
+ 			if (lowerWord === term) {
+ 				// Dont include exact matches
+@@ -512,7 +512,7 @@ export class TextAreaAutoComplete {
+ 				continue;
+ 			}
+ 
+-			const wordInfo = this.words[word];
++			const wordInfo = words[word];
+ 			if (wordInfo.priority) {
+ 				priorityMatches.push({ pos, wordInfo });
+ 			} else if (pos) {
+@@ -551,7 +551,7 @@ export class TextAreaAutoComplete {
+ 			return;
+ 		}
+ 
+-		this.currentWords = this.#getFilteredWords(before);
++		this.currentWords = TextAreaAutoComplete.filterWords(this.words, before);
+ 		if (!this.currentWords.length) {
+ 			this.#hide();
+ 			return;
+@@ -615,12 +615,7 @@ export class TextAreaAutoComplete {
+ 				{
+ 				  onclick: () => {
+ 					this.el.focus();
+-					let value = wordInfo.value ?? wordInfo.text;
+-					const use_replacer = wordInfo.use_replacer ?? true;
+-					if (TextAreaAutoComplete.replacer && use_replacer) {
+-					  value = TextAreaAutoComplete.replacer(value);
+-					}
+-					value = this.#escapeParentheses(value);
++					const value = TextAreaAutoComplete.insertText(wordInfo);
+ 					
+ 					const afterCursor = this.helper.getAfterCursor();
+ 					const shouldAddSeparator = !afterCursor.trim().startsWith(this.separator.trim());
+@@ -660,9 +655,28 @@ export class TextAreaAutoComplete {
+ 		this.dropdown.style.maxHeight = (window.innerHeight - position.top) + "px";
+ 	}
+ 
+-	#escapeParentheses(text) {
+-		return text.replace(/\(/g, '\\(').replace(/\)/g, '\\)');
+-	  }
++	static insertText(wordInfo) {
++		let value = wordInfo.value ?? wordInfo.text;
++		const use_replacer = wordInfo.use_replacer ?? true;
++		if (TextAreaAutoComplete.replacer && use_replacer) {
++			value = TextAreaAutoComplete.replacer(value);
++		}
++		return value.replace(/\(/g, "\\(").replace(/\)/g, "\\)");
++	}
++
++	/**
++	 * Suggestions for a Nodes 2.0 text-completion widget augmentation: each shows the word and inserts its value and the separator.
++	 * Words and separator default to the global ones, as they do for a textarea.
++	 */
++	static suggest(query, textAfter, words, separator) {
++		if (!TextAreaAutoComplete.enabled) return [];
++		separator ??= TextAreaAutoComplete.globalSeparator;
++		const suffix = textAfter.trim().startsWith(separator.trim()) ? "" : separator;
++		return TextAreaAutoComplete.filterWords(words ?? TextAreaAutoComplete.globalWords, query.replace(/\s/g, "_")).map(({ wordInfo }) => ({
++			label: wordInfo.text,
++			insert: TextAreaAutoComplete.insertText(wordInfo) + suffix,
++		}));
++	}
+ 
+ 	#hide() {
+ 		this.selected = null;
 diff --git a/web/js/workflowImage.js b/web/js/workflowImage.js
 index ff19c6a..9ccbed0 100644
 --- a/web/js/workflowImage.js
@@ -31,6 +154,3 @@ index ff19c6a..9ccbed0 100644
  										{
  											content: f.name.replace("WorkflowImage", "").toLocaleLowerCase(),
  											callback: () => {
--- 
-2.50.1 (Apple Git-155)
-
