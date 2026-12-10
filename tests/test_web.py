@@ -28,6 +28,9 @@ CLASS_KEYWORD = re.compile(r"(?<![\w$])class(?![\w$])")
 STATIC_AT_LOAD = re.compile(r"\bstatic\s*\{|\bstatic\s+(?:async\s+)?[\w$#]+\s*=")
 APP_OR_API = re.compile(r"(?<![\w$.])(?:app|api)(?![\w$])")
 APP_OR_API_MODULE = re.compile(r"/scripts/(?:app|api)\.js$")
+DYNAMIC_IMPORT = re.compile(r"(?<![\w$])(?<![^.]\.)import\s*\(")
+LITERAL_ARGUMENT = re.compile(r"\s*(?:''|\"\"|``)\s*[,)]")
+COMPUTED_IMPORT = f"imports a computed path; reach an original's loaded module through {HELPER}'s originalModule"
 
 
 REGEX_MAY_FOLLOW = set("(,=:[!&|?{};+-*%<>~^") | {""}
@@ -156,6 +159,12 @@ def runs_at_import(text):
     return None
 
 
+def has_computed_import(text):
+    """Whether an import() takes anything but one string literal; a template that interpolates is not one."""
+    stripped = without_comments(text, empty_strings=True)
+    return any(not LITERAL_ARGUMENT.match(stripped, call.end()) for call in DYNAMIC_IMPORT.finditer(stripped))
+
+
 def import_targets(script, web):
     """Each import of the script that resolves inside web/, as (specifier, path relative to web/)."""
     for _, specifier in IMPORT_SPECIFIER.findall(without_comments(script.read_text(encoding="utf-8"))):
@@ -176,6 +185,8 @@ def shared_problems(folder, web):
             problems.append(f"{name}: a shared file must sit directly in web/{SHARED}/, where packs can import it")
         if NON_RELATIVE_IMPORT.search(text):
             problems.append(f"{name}: imports by a non-relative path")
+        if has_computed_import(text):
+            problems.append(f"{name}: {COMPUTED_IMPORT}")
         reason = runs_at_import(text)
         if reason:
             problems.append(f"{name}: {reason}")
@@ -224,6 +235,8 @@ def web_problems(web, stand_ins):
             scoped_to = SCOPED_REGISTRATION.findall(text)
             if NON_RELATIVE_IMPORT.search(text):
                 problems.append(f"{name}: imports by a non-relative path")
+            if has_computed_import(text):
+                problems.append(f"{name}: {COMPUTED_IMPORT}")
             problems += shared_import_problems(name, script, folder, web)
             if text.count("registerExtension(") != len(scoped_to):
                 problems.append(f"{name}: {UNSCOPED}")
@@ -351,6 +364,29 @@ def test_shared_files_that_run_code_or_reach_a_pack_are_reported(tmp_path):
         "shared/statement.js: runs code at the top level: window.rows = 1",
         "shared/uses_app.js: uses app or api at the top level: export const graph = app",
     ]
+
+
+@pytest.mark.parametrize(("source", "refused"), [
+    ("const m = await import(x)\n", True),
+    ("const m = await import(a + 'b')\n", True),
+    ("const m = await import(`/x/${y}`)\n", True),
+    ("const m = await import(api.fileURL(entry))\n", True),
+    ("const m = await import('./a.js' + v)\n", True),
+    ("const m = await import('./a.js')\n", False),
+    ("const m = await import(\"./a.js\")\n", False),
+    ("const m = await import(`./a.js`)\n", False),
+    ("const m = await loader.import(x)\n", False),
+    ("const m = await obj.import(x)\n", False),
+    ("// import(x)\nconst s = 'import(x)'\n", False),
+])
+def test_an_import_of_a_computed_path_is_refused_outside_the_helper(tmp_path, source, refused):
+    (tmp_path / HELPER).write_text(source, encoding="utf-8")
+    for folder in ("pack-a", SHARED):
+        (tmp_path / folder).mkdir()
+        (tmp_path / folder / "dynamic.js").write_text(f"export async function load() {{\n  {source}}}\n",
+                                                       encoding="utf-8")
+    expected = [f"{folder}/dynamic.js: {COMPUTED_IMPORT}" for folder in ("pack-a", SHARED)] if refused else []
+    assert [problem for problem in web_problems(tmp_path, {"pack-a": set()}) if "computed" in problem] == expected
 
 
 @pytest.mark.parametrize("source", [
