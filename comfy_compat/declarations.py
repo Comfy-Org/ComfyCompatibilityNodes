@@ -7,6 +7,7 @@ from dataclasses import dataclass
 PATCH_AUTHOR = "Comfy Compatibility <compat@comfy.org>"
 PATCH_STATES = ("prepared", "sent", "merged upstream", "fixed upstream")
 PATCH_FILE = "upstream.patch"
+COMPAT_SUFFIX = " (Compat)"
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -23,8 +24,8 @@ class CompatNode:
             raise ValueError(f"{self.original_type}: issue must say what is broken")
         if self.compat_type == self.original_type:
             raise ValueError(f"compat_type must differ from {self.original_type!r}")
-        if not self.compat_type.endswith(" (Compat)"):
-            raise ValueError(f"compat_type must end in ' (Compat)': {self.compat_type!r}")
+        if not self.compat_type.endswith(COMPAT_SUFFIX):
+            raise ValueError(f"compat_type must end in {COMPAT_SUFFIX!r}: {self.compat_type!r}")
 
 
 @dataclass(frozen=True, kw_only=True)

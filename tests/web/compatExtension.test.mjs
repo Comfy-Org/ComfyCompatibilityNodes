@@ -8,9 +8,15 @@ const extension = scopedExtension({
   pack: 'comfyui-mxtoolkit',
   name: 'titleButtons',
   types: ['mxSeed (Compat)'],
-  beforeRegisterNodeDef: (nodeType, nodeData) => calls.push(nodeData.name),
-  nodeCreated: (node) => calls.push(node.comfyClass),
-  loadedGraphNode: (node) => calls.push(`loaded ${node.comfyClass}`)
+  beforeRegisterNodeDef(nodeType, nodeData) {
+    calls.push(nodeData.name)
+  },
+  nodeCreated(node) {
+    calls.push(node.comfyClass)
+  },
+  loadedGraphNode(node) {
+    calls.push(`loaded ${node.comfyClass}`)
+  }
 })
 
 test('is named for its pack', () => {
@@ -61,14 +67,28 @@ test('passes on the host arguments, this and the hook result', async () => {
 })
 
 test('refuses app-wide hooks and types not named as stand-ins', () => {
-  const scoped = (options) => () =>
-    scopedExtension({ pack: 'p', name: 'n', types: ['A (Compat)'], ...options })
+  function scoped(options) {
+    return () =>
+      scopedExtension({ pack: 'p', name: 'n', types: ['A (Compat)'], ...options })
+  }
   assert.throws(scoped({ setup() {} }), /setup is not a per-node hook/)
   assert.throws(scoped({ constructor() {} }), /not a per-node hook/)
   assert.throws(scoped({ types: ['KSampler'] }), /KSampler is not a compat type/)
+  assert.throws(scoped({ types: ['A (Compat)', 'KSampler'] }), /KSampler is not a compat type/)
   assert.throws(scoped({ types: ['A (Compat) x'] }), /is not a compat type/)
   assert.throws(scoped({ types: ['A(Compat)'] }), /is not a compat type/)
-  assert.throws(scoped({ types: [3] }), /Comfy\.Compat\.p\.n: 3 is not a compat type/)
+  assert.throws(scoped({ types: [3] }), /Comfy\.Compat\.p\.n: types must list/)
+  assert.throws(scoped({ types: [Symbol('A (Compat)')] }), /Comfy\.Compat\.p\.n: types must list/)
+  assert.throws(scoped({ types: [['A (Compat)']] }), /Comfy\.Compat\.p\.n: types must list/)
+  assert.throws(
+    scoped({ types: ['A (Compat)', , 'B (Compat)'] }),
+    /Comfy\.Compat\.p\.n: types must list/
+  )
+  assert.throws(scoped({ name: undefined }), /scopedExtension: pack and name must be non-empty strings/)
+  assert.throws(scoped({ name: '' }), /pack and name must be non-empty strings/)
+  assert.throws(scoped({ pack: 3 }), /pack and name must be non-empty strings/)
+  assert.throws(scoped({ name: Symbol('n') }), /pack and name must be non-empty strings/)
+  assert.throws(scoped({ pack: '' }), /pack and name must be non-empty strings/)
   assert.throws(scoped({ types: undefined }), /types must list/)
   assert.throws(scoped({ types: [] }), /types must list/)
   assert.throws(scoped({ types: 'A (Compat)' }), /types must list/)

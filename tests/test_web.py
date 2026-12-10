@@ -1,19 +1,207 @@
+import os
 import re
 import shutil
 import subprocess
+from pathlib import Path
 
 import pytest
 
+from ComfyCompatibilityNodes.comfy_compat.declarations import COMPAT_SUFFIX
 from ComfyCompatibilityNodes.comfy_compat.patch_index import load_packs
 
 from _package import PACKAGE, ROOT
 
 HELPER = "compatExtension.js"
 SCOPED_REGISTRATION = re.compile(r"""registerExtension\(\s*scopedExtension\(\{\s*pack:\s*['"]([^'"]*)['"]""")
-COMPAT_TYPE = re.compile(r"""['"`]([^'"`\n]* \(Compat\))['"`]""")
+COMPAT_TYPE = re.compile(r"""['"`]([^'"`\n]*""" + re.escape(COMPAT_SUFFIX) + r""")['"`]""")
 UNSCOPED = "registers an extension not written as registerExtension(scopedExtension({ pack: ..."
-NON_RELATIVE_IMPORT = re.compile(r"""(?<!\.)\b(?:from|import\s*\(?)\s*['"`](?!\.\.?/)""")
+NON_RELATIVE_IMPORT = re.compile(r"""(?<![^.]\.)\b(?:from|import\s*\(?)\s*['"`](?!\.\.?/)""")
 SCRIPTS = ("*.js", "*.mjs")
+SHARED = "shared"
+IMPORT_SPECIFIER = re.compile(r"""(?:\bfrom|\bimport)\s*\(?\s*(['"`])([^'"`\n]+)\1""")
+TOP_LEVEL_CALL = re.compile(r"([\w$]+|\)|\])\s*\(\)")
+DECLARED_NAME = re.compile(r"\bfunction\s*\*?\s*$")
+NOT_A_CALL = {"function", "async"}
+DECLARATION_STARTS = {"import", "export", "function", "async", "class", "const", "let"}
+LOAD_TIME_SYNTAX = re.compile(r"\$\{|/\./|\?\.\(|[\w$\])]\s*``")
+CLASS_KEYWORD = re.compile(r"(?<![\w$])class(?![\w$])")
+STATIC_AT_LOAD = re.compile(r"\bstatic\s*\{|\bstatic\s+(?:async\s+)?[\w$#]+\s*=")
+APP_OR_API = re.compile(r"(?<![\w$.])(?:app|api)(?![\w$])")
+APP_OR_API_MODULE = re.compile(r"/scripts/(?:app|api)\.js$")
+
+
+REGEX_MAY_FOLLOW = set("(,=:[!&|?{};+-*%<>~^") | {""}
+REGEX_KEYWORDS = {"return", "typeof", "case", "do", "else", "in", "of", "yield", "await", "void", "delete", "new"}
+
+
+def regex_may_start(out):
+    """Whether a / here opens a regex literal rather than dividing, from what precedes it."""
+    before = "".join(out).rstrip()
+    if before.endswith(("++", "--")):
+        return False
+    word = re.search(r"[\w$]+$", before)
+    return (before[-1:] in REGEX_MAY_FOLLOW) or bool(word and word.group(0) in REGEX_KEYWORDS)
+
+
+def literal_end(text, i):
+    """The index just past the string, template or regex literal that starts at i."""
+    quote, i = text[i], i + 1
+    in_class = False
+    while i < len(text) and (in_class or text[i] != quote):
+        if text[i] == "\\":
+            i += 1
+        elif quote == "/" and text[i] in "[]":
+            in_class = text[i] == "["
+        i += 1
+    i += 1
+    if quote == "/":
+        while i < len(text) and text[i].isalpha():
+            i += 1
+    return i
+
+
+def without_comments(text, empty_strings=False):
+    """The text with comments removed and, if asked, every literal emptied; a template that interpolates keeps ${}."""
+    out, i = [], 0
+    while i < len(text):
+        if text.startswith("//", i):
+            i = text.find("\n", i)
+            i = len(text) if i < 0 else i
+        elif text.startswith("/*", i):
+            end = text.find("*/", i + 2)
+            i = len(text) if end < 0 else end + 2
+        elif text[i] in "'\"`" or (text[i] == "/" and regex_may_start(out)):
+            start, i = i, literal_end(text, i)
+            literal = text[start:i]
+            if not empty_strings:
+                out.append(literal)
+            elif literal[0] == "/":
+                out.append("/./")
+            elif literal[0] == "`" and "${" in literal:
+                out.append("`${}`")
+            else:
+                out.append(literal[0] * 2)
+        else:
+            out.append(text[i])
+            i += 1
+    return "".join(out)
+
+
+def collapse(text):
+    """The text with every bracketed part emptied, keeping only its outermost brackets."""
+    flat, depth = [], 0
+    for char in text:
+        if char in "([{":
+            depth += 1
+            if depth == 1:
+                flat.append(char)
+        elif char in ")]}":
+            depth = max(depth - 1, 0)
+            if depth == 0:
+                flat.append(char)
+        elif depth == 0:
+            flat.append(char)
+    return "".join(flat)
+
+
+def top_level_statements(text):
+    """Each statement at the top of a module, with bracketed parts emptied; a continuation line is indented."""
+    statements = []
+    for line in collapse(without_comments(text, empty_strings=True)).splitlines():
+        if not line.strip():
+            continue
+        if line[0].isspace() and statements:
+            statements[-1] += " " + line.strip()
+        else:
+            statements.append(line.strip())
+    return statements
+
+
+def top_level_class_bodies(text):
+    """The body of each class written at the top of a module, with its own bracketed parts emptied."""
+    stripped, bodies, depth, in_class, body_start = without_comments(text, empty_strings=True), [], 0, False, None
+    for index, char in enumerate(stripped):
+        if depth == 0 and CLASS_KEYWORD.match(stripped, index):
+            in_class = True
+        if char in "([{":
+            if depth == 0 and char == "{" and in_class:
+                body_start, in_class = index + 1, False
+            depth += 1
+        elif char in ")]}":
+            depth = max(depth - 1, 0)
+            if depth == 0 and body_start is not None:
+                bodies.append(collapse(stripped[body_start:index]))
+                body_start = None
+    return bodies
+
+
+def runs_at_import(text):
+    """Why a module would do anything but import, export and declare when it loads, if it would."""
+    for statement in top_level_statements(text):
+        first = re.match(r"[\w$]*", statement).group(0)
+        if first not in DECLARATION_STARTS:
+            return f"runs code at the top level: {statement[:40]}"
+        if re.search(r"\b(?:new|await)\b", statement):
+            return f"runs code at the top level: {statement[:40]}"
+        if LOAD_TIME_SYNTAX.search(statement):
+            return f"may run code at load; write it inside a function: {statement[:40]}"
+        for call in TOP_LEVEL_CALL.finditer(statement):
+            if call.group(1) not in NOT_A_CALL and not DECLARED_NAME.search(statement[:call.start()]):
+                return f"calls at the top level: {statement[:40]}"
+        if first != "import" and APP_OR_API.search(statement):
+            return f"uses app or api at the top level: {statement[:40]}"
+    for body in top_level_class_bodies(text):
+        if STATIC_AT_LOAD.search(body):
+            return "may run code at load; write it inside a function: a static field or block"
+    return None
+
+
+def import_targets(script, web):
+    """Each import of the script that resolves inside web/, as (specifier, path relative to web/)."""
+    for _, specifier in IMPORT_SPECIFIER.findall(without_comments(script.read_text(encoding="utf-8"))):
+        if not specifier.startswith("."):
+            continue
+        target = Path(os.path.normpath(script.parent / specifier))
+        if target.is_relative_to(web):
+            yield specifier, target.relative_to(web)
+
+
+def shared_problems(folder, web):
+    """What breaks the rules for web/shared/: plain helpers that register nothing and reach no pack."""
+    problems = []
+    for script in sorted(script for pattern in SCRIPTS for script in folder.rglob(pattern)):
+        name = script.relative_to(web).as_posix()
+        text = script.read_text(encoding="utf-8")
+        if script.parent != folder:
+            problems.append(f"{name}: a shared file must sit directly in web/{SHARED}/, where packs can import it")
+        if NON_RELATIVE_IMPORT.search(text):
+            problems.append(f"{name}: imports by a non-relative path")
+        reason = runs_at_import(text)
+        if reason:
+            problems.append(f"{name}: {reason}")
+        if "registerExtension" in text:
+            problems.append(f"{name}: a shared file registers no extension")
+        problems += [f"{name}: names {compat_type}; a shared file names no stand-in"
+                     for compat_type in COMPAT_TYPE.findall(text)]
+        for _, specifier in IMPORT_SPECIFIER.findall(without_comments(text)):
+            if APP_OR_API_MODULE.search(specifier):
+                problems.append(f"{name}: imports {specifier}; pass app or api in instead")
+        problems += [f"{name}: imports {specifier} from outside web/{SHARED}/"
+                     for specifier, target in import_targets(script, web) if target.parts[0] != SHARED]
+    return problems
+
+
+def shared_import_problems(name, script, folder, web):
+    """A pack's imports inside web/ stay in its folder, or name one web/shared/ file as ../shared/<name>.js."""
+    problems = []
+    for specifier, target in import_targets(script, web):
+        if target.parts[0] in (folder.name, HELPER):
+            continue
+        if target.parts[0] != SHARED:
+            problems.append(f"{name}: imports {specifier} from another folder")
+        elif len(target.parts) != 2 or target.suffix != ".js" or not (web / target).is_file():
+            problems.append(f"{name}: imports {specifier}; a shared file is imported as ../{SHARED}/<name>.js")
+    return problems
 
 
 def web_problems(web, stand_ins):
@@ -21,7 +209,12 @@ def web_problems(web, stand_ins):
     problems = [f"{script.name}: only {HELPER} may sit at the top of web/"
                 for script in sorted(script for pattern in SCRIPTS for script in web.glob(pattern))
                 if script.name != HELPER]
+    if SHARED in stand_ins:
+        problems.append(f"compat/{SHARED}: {SHARED} is reserved for web/{SHARED}/ and is no pack id")
     for folder in sorted(path for path in web.iterdir() if path.is_dir()):
+        if folder.name == SHARED:
+            problems += shared_problems(folder, web)
+            continue
         if folder.name not in stand_ins:
             problems.append(f"{folder.name}: no compat/{folder.name}/ folder")
             continue
@@ -31,6 +224,7 @@ def web_problems(web, stand_ins):
             scoped_to = SCOPED_REGISTRATION.findall(text)
             if NON_RELATIVE_IMPORT.search(text):
                 problems.append(f"{name}: imports by a non-relative path")
+            problems += shared_import_problems(name, script, folder, web)
             if text.count("registerExtension(") != len(scoped_to):
                 problems.append(f"{name}: {UNSCOPED}")
             problems += [f"{name}: scoped to {pack}" for pack in scoped_to if pack != folder.name]
@@ -66,7 +260,8 @@ def test_web_code_reaching_past_its_own_stand_ins_is_reported(tmp_path):
     )
     (own / "imports.js").write_text("await import(`/scripts/app.js`)\n", encoding="utf-8")
     (own / "remote.js").write_text("import 'https://cdn.example/x.js'\n", encoding="utf-8")
-    (own / "array.js").write_text("const letters = Array.from('abc')\n", encoding="utf-8")
+    (own / "calls.js").write_text("Array.from('abc')\nfrom('abc')\nloader.import('lib')\n", encoding="utf-8")
+    (own / "spread.js").write_text("const module = {...import('/x.js')}\n", encoding="utf-8")
     (own / "neighbour.js").write_text("const types = [\"B (Compat)\", `${a} (Compat)`]\n", encoding="utf-8")
     (own / "absolute.js").write_text(
         "import { app } from '/scripts/app.js'\n"
@@ -94,13 +289,96 @@ def test_web_code_reaching_past_its_own_stand_ins_is_reported(tmp_path):
         "pack-a/neighbour.js: ${a} (Compat) is not one of pack-a's stand-ins",
         f"pack-a/nested/unscoped.js: {UNSCOPED}",
         "pack-a/remote.js: imports by a non-relative path",
+        "pack-a/spread.js: imports by a non-relative path",
         f"pack-a/unscoped.js: {UNSCOPED}",
         "unknown-pack: no compat/unknown-pack/ folder",
     ]
 
 
+def test_shared_files_that_run_code_or_reach_a_pack_are_reported(tmp_path):
+    (tmp_path / HELPER).write_text("", encoding="utf-8")
+    shared = tmp_path / SHARED
+    shared.mkdir()
+    (shared / "helpers.js").write_text(
+        "// a call() in a comment, or in a 'string()', is fine\n"
+        "const sub = (content, options) => ({ content, submenu: { options } })\n"
+        "export const LABEL = `rows`\n"
+        "export async function load(app) {\n  return await app.graph.toJSON()\n}\n"
+        "export function rows({ title }) {\n  return sub(title, [])\n}\n",
+        encoding="utf-8",
+    )
+    (shared / "uses_sibling.js").write_text(
+        "import { rows } from './helpers.js'\nexport { rows as siblingRows }\n", encoding="utf-8")
+    (shared / "calls.js").write_text("export const rows = makeRows()\n", encoding="utf-8")
+    (shared / "iife.js").write_text(";(() => {})()\n", encoding="utf-8")
+    (shared / "statement.js").write_text("window.rows = 1\n", encoding="utf-8")
+    (shared / "constructs.js").write_text("export const seen = new Set()\n", encoding="utf-8")
+    (shared / "uses_app.js").write_text("export const graph = app\n", encoding="utf-8")
+    (shared / "imports_app.js").write_text("import { app } from '../../../scripts/app.js'\n", encoding="utf-8")
+    (shared / "registers.js").write_text(
+        "export function register(app) {\n  app.registerExtension({ name: 'n' })\n}\n", encoding="utf-8")
+    (shared / "names.js").write_text("export const TYPE = 'A (Compat)'\n", encoding="utf-8")
+    (shared / "reaches.js").write_text("import { a } from '../pack-a/good.js'\n", encoding="utf-8")
+    (shared / "nested").mkdir()
+    (shared / "nested" / "deep.js").write_text("export const deep = 1\n", encoding="utf-8")
+    pack = tmp_path / "pack-a"
+    (pack / "nested").mkdir(parents=True)
+    (pack / "good.js").write_text(
+        "import { scopedExtension } from '../compatExtension.js'\n"
+        "import { rows } from '../shared/helpers.js'\n",
+        encoding="utf-8",
+    )
+    (pack / "nested" / "deeper.js").write_text("import { rows } from '../../shared/helpers.js'\n", encoding="utf-8")
+    (pack / "otherpack.js").write_text("import { b } from '../pack-b/x.js'\n", encoding="utf-8")
+    (pack / "no_extension.js").write_text("import { rows } from '../shared/helpers'\n", encoding="utf-8")
+    (pack / "missing.js").write_text("import { rows } from '../shared/missing.js'\n", encoding="utf-8")
+    (tmp_path / "pack-b").mkdir()
+    (tmp_path / "pack-b" / "x.js").write_text("export const b = 1\n", encoding="utf-8")
+
+    assert web_problems(tmp_path, {"pack-a": {"A (Compat)"}, "pack-b": set(), SHARED: set()}) == [
+        f"compat/{SHARED}: {SHARED} is reserved for web/{SHARED}/ and is no pack id",
+        "pack-a/missing.js: imports ../shared/missing.js; a shared file is imported as ../shared/<name>.js",
+        "pack-a/no_extension.js: imports ../shared/helpers; a shared file is imported as ../shared/<name>.js",
+        "pack-a/otherpack.js: imports ../pack-b/x.js from another folder",
+        "shared/calls.js: calls at the top level: export const rows = makeRows()",
+        "shared/constructs.js: runs code at the top level: export const seen = new Set()",
+        "shared/iife.js: runs code at the top level: ;()()",
+        "shared/imports_app.js: imports ../../../scripts/app.js; pass app or api in instead",
+        "shared/names.js: names A (Compat); a shared file names no stand-in",
+        "shared/nested/deep.js: a shared file must sit directly in web/shared/, where packs can import it",
+        "shared/reaches.js: imports ../pack-a/good.js from outside web/shared/",
+        "shared/registers.js: a shared file registers no extension",
+        "shared/statement.js: runs code at the top level: window.rows = 1",
+        "shared/uses_app.js: uses app or api at the top level: export const graph = app",
+    ]
+
+
+@pytest.mark.parametrize("source", [
+    "export class A {\n  static x = foo()\n}\n",
+    "export class A {\n  static { foo() }\n}\n",
+    "export const s = `${foo()}`\n",
+    "const re = /[\"']/\nfoo()\n",
+    "export const x = a?.()\n",
+    "export const x = tag`y`\n",
+    "export function q(t) {\n  return /[\"']/.test(t)\n}\nfoo()\n",
+    "export function f(i) {\n  return i++ / 2 + \"'\"\n}\nfoo()\n",
+])
+def test_code_that_runs_at_load_is_reported(source):
+    assert runs_at_import(source) is not None
+
+
+@pytest.mark.parametrize("source", [
+    "export class A {\n  static make() {\n    return new A()\n  }\n}\n",
+    "export function label(index) {\n  return `${index + 1}.`\n}\n",
+    "export function quoted(text) {\n  return /[\"']/.test(text)\n}\n",
+    "export const PLAIN = `rows`\n",
+])
+def test_code_that_runs_only_when_called_is_allowed(source):
+    assert runs_at_import(source) is None
+
+
 @pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
-def test_a_scoped_extension_acts_only_on_the_types_it_lists():
+def test_the_web_helper_tests_pass_under_node():
     tests = sorted(str(path) for path in (ROOT / "tests" / "web").glob("*.test.mjs"))
     result = subprocess.run(["node", "--no-experimental-detect-module", "--test", *tests],
                             capture_output=True, text=True, cwd=ROOT)

@@ -6,7 +6,7 @@ Nothing is swapped silently. When a workflow with an affected node opens while N
 
 > Some nodes in this workflow are incompatible with the latest version of ComfyUI. Would you like to use Comfy compatible replacement nodes until the pack author provides an update?
 
-With Nodes 2.0 on, you can also swap a single node from its **Repair** menu. Undo restores the original. Classic-canvas users are never asked, because the originals work there. A stand-in still runs on the classic canvas, but without the original pack's canvas UI (a stand-in mxSlider shows its raw widgets), and there is no swap back yet.
+With Nodes 2.0 on, you can also swap a single node from its **Repair** menu. Undo restores the original. Classic-canvas users are never asked, because the originals work there. A stand-in still runs on the classic canvas, but without the original pack's canvas UI (a stand-in mxSlider shows its raw widgets). A frontend with **Use Original Node** offers the swap back from a stand-in's Repair menu, on either canvas.
 
 Each folder can carry a patch for the original pack (`compat/<pack id>/upstream.patch`). [PATCHES.md](PATCHES.md) lists every patch, including those not prepared yet.
 
@@ -30,10 +30,11 @@ compat/<pack id>/        one folder per original pack: its custom_nodes folder n
 web/compatExtension.js   scopedExtension(): the only way a web/<pack id>/ file registers an extension
 web/package.json         marks web/ as ES modules for Node.js, which runs the tests/web/ tests
 web/<pack id>/           frontend code for that pack's stand-ins, if they need any
+web/shared/              helpers more than one pack's stand-ins import; they register nothing
 PATCHES.md               generated: every node's issue, patch, base commit and state
 scripts/                 generate.py, make_patch.py
 template/                copy this folder to start a new compat/<pack id>/
-tests/                   pytest; tests/web/*.test.mjs run under Node.js 20.10 or later when it is installed
+tests/                   pytest; runs tests/web/*.test.mjs when node is on PATH, which must then be 20.10 or later
 ```
 
 ## Frontend code for a stand-in
@@ -51,11 +52,20 @@ app.registerExtension(
   })
 )
 ```
-- `scopedExtension` accepts only `beforeRegisterNodeDef` (matched on `nodeData.name`), `nodeCreated` and `loadedGraphNode` (matched on `node.comfyClass`), and only types ending in ` (Compat)`. Anything app-wide, such as `setup`, or a missing `types` list, throws when the file loads: the browser console shows the error and that extension is not registered.
+- `scopedExtension` accepts only `beforeRegisterNodeDef` (matched on `nodeData.name`), `nodeCreated` and `loadedGraphNode` (matched on `node.comfyClass`), and only types ending in ` (Compat)`. Anything app-wide, such as `setup`, throws when the file loads, as does a `types` value that isn't a non-empty list or a `pack` or `name` that isn't a non-empty string: the browser console shows the error, and neither that extension nor any after it in the same file is registered.
 - A stand-in is registered only when its original pack is installed, so code for a folder whose original is missing matches nothing and does nothing.
 - Import everything relatively, as above. `compatExtension.js` sits under this pack's install folder, whose name varies, and ComfyUI may be served under a path prefix. A file in a nested folder needs one more `../`.
 - Nothing else global either: no patching of LiteGraph or app prototypes, and no listeners outside the node's own widgets.
-- `tests/test_web.py` checks every `.js` and `.mjs` file in `web/`: its folder must match a `compat/<pack id>/`, every extension it registers must be written as `registerExtension(scopedExtension({ pack: '<its folder>', ...`, every `(Compat)` type it names must be one of that folder's stand-ins, and every import must be relative. A module that only exports helpers for the folder's other files registers nothing and is allowed. These are text checks that catch mistakes, not a sandbox; review still decides.
+- `tests/test_web.py` checks every `.js` and `.mjs` file in `web/`: its folder must match a `compat/<pack id>/`, every extension it registers must be written as `registerExtension(scopedExtension({ pack: '<its folder>', ...`, every `(Compat)` type it names must be one of that folder's stand-ins, and every import must be relative. A module that only exports helpers for the folder's other files registers nothing and is allowed. A pack's imports inside `web/` stay in its own folder, apart from `../compatExtension.js` and `../shared/<name>.js` (written that way, with the extension; one more `../` from a nested folder). These are text checks that catch mistakes, not a sandbox; review still decides.
+
+### Shared helpers
+`web/shared/` holds helpers that stand-ins of more than one pack use, such as `rowMenu.js`, which puts the menu of each canvas-drawn row on the node menu for Nodes 2.0. ComfyUI loads these files at boot like every other `.js` file in `web/`, so a shared file must do nothing when it loads:
+- at the top level, only imports, exports and declarations: no calls, no `new`, no `await`, and no use of `app` or `api`. Interpolating templates, tagged templates, optional calls, regex literals, and static fields or blocks also count as running code at load; put them inside a function. Pass `app` or `api` into a function that needs them; a shared file never imports them. Computed class keys and decorators are left to review.
+- it registers no extension and names no `(Compat)` type;
+- it imports nothing from a pack's folder, though it may import another shared file as `./<name>.js`;
+- it sits directly in `web/shared/`, not in a subfolder, since packs import shared files only as `../shared/<name>.js`.
+
+`shared` is never a pack id, so `compat/shared/` must not exist. `tests/test_web.py` checks all of this as text.
 
 ## The contract for a compat folder
 ```python
@@ -79,6 +89,7 @@ PACK = CompatPack(
 )
 ```
 - The compat class delegates the attributes ComfyUI reads from a V1 node (`V1_NODE_ATTRIBUTES` in `comfy_compat/delegate.py`), except `FUNCTION`, which runs the original, and `RELATIVE_PYTHON_MODULE`, which stays the compat pack's. Each class read looks the original up in `NODE_CLASS_MAPPINGS`, never at import, so load order doesn't matter; an instance keeps the original instance it was created with. The original must be a V1 class loaded from `custom_nodes/<pack id>` (its `RELATIVE_PYTHON_MODULE`); otherwise the compat node is invalid. Execution is the original instance's own `FUNCTION` method, so an async original stays async.
+- `compat_type` must end in ` (Compat)`; `CompatNode` refuses any other name, because `scopedExtension` and `tests/test_web.py` recognise stand-ins by that suffix.
 - A folder with only an upstream patch and no stand-in nodes sets `issue="<what the patch fixes>"` instead of `nodes`. PATCHES.md still lists it.
 - `state` is set by hand. Nothing in this pack reads upstream repos.
 - The pack is matched by its lowercased folder name. A registry install uses the registry id as the folder name. A clone renamed to something else is not matched.
@@ -90,7 +101,7 @@ PACK = CompatPack(
 
 - Entries are registered while this pack loads. If the running ComfyUI doesn't support the `compatibility` kind (or has no node replacement API), none are registered and one error is logged.
 - Compatibility entries are offered only for installed nodes, and are never applied to API prompts.
-- A saved workflow that uses a stand-in depends on this pack and on the original pack: a stand-in is only registered when its original is installed. An explicit swap back to the original is designed but not built yet.
+- A saved workflow that uses a stand-in depends on this pack and on the original pack: a stand-in is only registered when its original is installed. The swap back is the frontend's **Use Original Node**, which the frontend derives from the compatibility entry, so this pack registers nothing more for it.
 - Known limit: if the original pack is on disk but doesn't load (an import error, `--disable-all-custom-nodes` without it in the whitelist, a Manager policy, or any other reason ComfyUI skips it), its compat node is still registered and ComfyUI logs it as invalid on each `/object_info` request. The same happens if the pack loads but no longer registers the type as a V1 node from its own folder (the node was renamed, moved to V3, or taken over by another pack). A V1 pack has no hook that runs after all packs have loaded.
 - Single-file packs (`custom_nodes/<name>.py`) are not supported.
 
