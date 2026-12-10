@@ -9,7 +9,7 @@ const secondCopy = await import('../../web/comfyui_fill-nodes/canvas_game.js?sec
 
 const ctx = { save() {}, restore() {}, translate() {} }
 
-function addGame({ add = addCanvasGame, takesKeys = true } = {}) {
+function addGame({ add = addCanvasGame, takesKeys = true, onAdded } = {}) {
   const calls = []
   const node = {
     graph: { list_of_graphcanvas: [{}] },
@@ -25,6 +25,7 @@ function addGame({ add = addCanvasGame, takesKeys = true } = {}) {
       calls.push('dirty')
     }
   }
+  if (onAdded) node.onAdded = onAdded
   function keydown(event) {
     calls.push(['key', event.which])
     return true
@@ -108,16 +109,18 @@ test('a primary press in the field starts a hold that follows the pointer until 
 })
 
 const HOLD_ENDINGS = [
-  ['a pointercancel', 'pointercancel', 1],
-  ['a move with no button held', 'pointermove', 0]
+  ['a pointercancel', 'pointercancel', [70, 90], { buttons: 1 }],
+  ['a move with no button held', 'pointermove', [70, 90], { buttons: 0 }],
+  ['a non-primary press', 'pointerdown', [70, 90], { button: 2 }],
+  ['a press outside the field', 'pointerdown', [5, 80], {}]
 ]
 
-HOLD_ENDINGS.forEach(([name, type, buttons]) =>
+HOLD_ENDINGS.forEach(([name, type, pos, options]) =>
   test(`${name} ends the hold`, () => {
     const { calls, drawAt, pointer } = addGame()
     drawAt(40)
     pointer('pointerdown', [60, 80])
-    pointer(type, [70, 90], { buttons })
+    pointer(type, pos, options)
     pointer('pointermove', [80, 100])
     assert.deepEqual(calls.slice(2), [['press', 50, 30]])
   })
@@ -168,6 +171,17 @@ test('runs its loop and its document listeners from onAdded to onRemoved, and re
   assert.equal(documentListenerCount(), 0)
   assert.equal(pointer('pointermove', [70, 90]), false)
   assert.equal(calls.at(-1), 'original onRemoved')
+})
+
+test('the node\'s own onAdded runs with its arguments', () => {
+  const added = []
+  function onAdded(graph) {
+    added.push(graph)
+  }
+  const { node } = addGame({ onAdded })
+  node.onAdded('graph')
+  node.onRemoved()
+  assert.deepEqual(added, ['graph'])
 })
 
 test('a game without keydown adds no keydown listener', (t) => {
