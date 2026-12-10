@@ -155,7 +155,7 @@ export function rowsMenu(node) {
 /**
  * Loads the real stand-in with ComfyUI's app and api and rgthree's modules served as stubs (with
  * RGTHREE_PACK_PATH, partly as rgthree's own files), and registers it on a stub node class.
- * ComfyUI lists rgthree's folder only if rgthreeFolderLoaded.
+ * ComfyUI lists all of rgthree's folder if rgthreeFolderLoaded is true, or only the files it lists.
  */
 export async function loadStandIn({ rgthreeFolderLoaded }) {
   if (RGTHREE_PACK_PATH) {
@@ -183,7 +183,8 @@ export async function loadStandIn({ rgthreeFolderLoaded }) {
     ]),
     esmUnder: RGTHREE_PACK_PATH ? [pathToFileURL(`${RGTHREE_PACK_PATH}/web/`).href] : []
   })
-  const rgthreeFiles = rgthreeFolderLoaded ? Object.keys(RGTHREE_FOLDER).map((file) => FOLDER + file) : []
+  const folderFiles = rgthreeFolderLoaded === true ? Object.keys(RGTHREE_FOLDER) : rgthreeFolderLoaded || []
+  const rgthreeFiles = folderFiles.map((file) => FOLDER + file)
   globalThis.LiteGraph = {
     NODE_WIDGET_HEIGHT: 20,
     ContextMenu: class {
