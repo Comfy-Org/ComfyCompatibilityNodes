@@ -129,7 +129,7 @@ function allLorasState(node) {
 }
 
 function toggleAllLoras(node) {
-  const toggledTo = !allLorasState(node)
+  const toggledTo = !node.allLorasState()
   for (const widget of node.widgets) {
     if (isLoraRow(widget) && widget.value?.on != null) widget.value.on = toggledTo
   }
@@ -184,11 +184,11 @@ function powerLoraLoaderParts(m) {
     }
 
     draw(ctx, node, w, posY, height) {
-      if (!node.widgets.some(isLoraRow)) return
+      if (!node.hasLoraWidgets()) return
       this.showModelAndClip = node.properties[PROP_LABEL_SHOW_STRENGTHS] === PROP_VALUE_SHOW_STRENGTHS_SEPARATE
       const margin = 10
       const innerMargin = margin * 0.33
-      const allLoraState = allLorasState(node)
+      const allLoraState = node.allLorasState()
       posY += 2
       const midY = posY + height * 0.5
       let posX = 10
@@ -213,7 +213,7 @@ function powerLoraLoaderParts(m) {
     }
 
     onToggleDown(event, pos, node) {
-      toggleAllLoras(node)
+      node.toggleAllLoras()
       this.cancelMouseDown()
       return true
     }
@@ -361,7 +361,7 @@ function powerLoraLoaderParts(m) {
     }
 
     onLoraClick(event, pos, node) {
-      showLoraChooser(node, event, (value) => {
+      node.showLoraChooser(event, (value) => {
         this.value.lora = value
         this.loraInfo = null
         this.getLoraInfo()
@@ -430,9 +430,9 @@ function powerLoraLoaderParts(m) {
     node.widgetButtonSpacer = node.addCustomWidget(new RgthreeDividerWidget(spacing))
     node.addCustomWidget(
       new RgthreeBetterButtonWidget('➕ Add Lora', (event) => {
-        showLoraChooser(node, event, (value) => {
+        node.showLoraChooser(event, (value) => {
           if (value.includes('Power Lora Chooser') || value === 'NONE') return
-          addNewLoraWidget(node, value)
+          node.addNewLoraWidget(value)
           const computed = node.computeSize()
           node.size[1] = Math.max(node._tempHeight ?? 15, computed[1])
           node.setDirtyCanvas(true, true)
@@ -442,11 +442,11 @@ function powerLoraLoaderParts(m) {
     )
   }
 
-  return { addNewLoraWidget, addNonLoraWidgets }
+  return { addNewLoraWidget, addNonLoraWidgets, showLoraChooser }
 }
 
 function patchPowerLoraLoader(nodeType, m) {
-  const { addNewLoraWidget, addNonLoraWidgets } = powerLoraLoaderParts(m)
+  const { addNewLoraWidget, addNonLoraWidgets, showLoraChooser } = powerLoraLoaderParts(m)
   const { rgthreeApi } = m.api
   const { moveArrayItem } = m.shared
   m.utils.addConnectionLayoutSupport(nodeType, app, [
@@ -469,7 +469,7 @@ function patchPowerLoraLoader(nodeType, m) {
     this.properties[PROP_LABEL_SHOW_STRENGTHS] = PROP_VALUE_SHOW_STRENGTHS_SINGLE
     this.properties[PROP_LABEL_LORA_MATCH] = ''
     void rgthreeApi.getLoras()
-    addNonLoraWidgets(this)
+    this.addNonLoraWidgets()
     const computed = this.computeSize()
     this.size = this.size || [0, 0]
     this.size[0] = Math.max(this.size[0], computed[0])
@@ -489,8 +489,36 @@ function patchPowerLoraLoader(nodeType, m) {
     return result
   }
 
+  proto.addNewLoraWidget = function (lora) {
+    return addNewLoraWidget(this, lora)
+  }
+
+  proto.addNonLoraWidgets = function () {
+    addNonLoraWidgets(this)
+  }
+
+  proto.showLoraChooser = function (event, onChoose) {
+    return showLoraChooser(this, event, onChoose)
+  }
+
+  proto.hasLoraWidgets = function () {
+    return !!this.widgets?.find((w) => w.name?.startsWith('lora_'))
+  }
+
+  proto.allLorasState = function () {
+    return allLorasState(this)
+  }
+
+  proto.toggleAllLoras = function () {
+    toggleAllLoras(this)
+  }
+
+  proto.getHelp = function () {
+    return helpFor(this)
+  }
+
   proto.showHelp = function () {
-    this.helpDialog = new m.dialog.RgthreeHelpDialog(this, helpFor(this)).show()
+    this.helpDialog = new m.dialog.RgthreeHelpDialog(this, this.getHelp()).show()
     this.helpDialog.addEventListener('close', () => (this.helpDialog = null))
   }
 
@@ -505,16 +533,16 @@ function patchPowerLoraLoader(nodeType, m) {
     this._tempWidth = this.size[0]
     this._tempHeight = this.size[1]
     for (const widgetValue of info.widgets_values || []) {
-      if (widgetValue?.lora !== undefined) addNewLoraWidget(this).value = { ...widgetValue }
+      if (widgetValue?.lora !== undefined) this.addNewLoraWidget().value = { ...widgetValue }
     }
-    addNonLoraWidgets(this)
+    this.addNonLoraWidgets()
     this.size[0] = this._tempWidth
     this.size[1] = Math.max(this._tempHeight, this.computeSize()[1])
   }
 
   proto.getExtraMenuOptions = function (canvas, options) {
     const result = getExtraMenuOptions?.apply(this, arguments)
-    m.utils.addHelpMenuItem(this, helpFor(this), options)
+    m.utils.addHelpMenuItem(this, this.getHelp(), options)
     const entry = loraRowsEntry(this, app.canvas, moveArrayItem)
     if (entry) options.unshift(entry, null)
     return result
