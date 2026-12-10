@@ -120,6 +120,14 @@ test("is null with a warning when the original's module throws as it loads", asy
   assert.match(warnings[0], /broken\.js.*broken on load/)
 })
 
+test("finds the original's module past a malformed entry in the extension list", async () => {
+  const originalModule = await freshOriginalModule()
+  listing = async () => ['/extensions/100%/x.js', ...LOADED]
+  const module = await originalModule('rgthree-comfy', 'rgthree.js')
+  assert.equal(module.url, BASE + '/extensions/rgthree-comfy/rgthree.js')
+  assert.deepEqual(warnings, [])
+})
+
 test('gives the module instance the extension loader imported, not a copy', async () => {
   const originalModule = await freshOriginalModule()
   const loaded = await import(BASE + '/extensions/rgthree-comfy/rgthree.js')
@@ -145,11 +153,19 @@ test('is null with a warning when a route is missing or throws as it loads', asy
 })
 
 const BAD_PATHS = ['', '/rgthree.js', '../rgthree.js', 'a/../rgthree.js', './rgthree.js', 'a//b.js',
-  'https://cdn.example/x.js', 'data:text/javascript,1', 'rgthree.js?v=2', 'rgthree.js#x', 'a\\b.js', null, ['rgthree.js'], {}]
+  'https://cdn.example/x.js', 'data:text/javascript,1', 'rgthree.js?v=2', 'rgthree.js#x', 'a\\b.js', null, ['rgthree.js'], {},
+  '%2e%2e/x.js', '\t/evil.example/x.js', 'a\n/b.js']
 for (const file of BAD_PATHS) {
   test(`rejects the file or path ${JSON.stringify(file)}`, async () => {
     await assert.rejects(originalModule('rgthree-comfy', file), /not a plain path/)
     await assert.rejects(originalRoute('rgthree-comfy', file), /not a plain path/)
+  })
+}
+
+for (const path of ['extensions/rgthree-comfy/rgthree.js', 'api/rgthree/common/dialog.js', 'internal/logs',
+  'scripts/app.js']) {
+  test(`rejects the route path ${path}, which ComfyUI serves itself`, async () => {
+    await assert.rejects(originalRoute('rgthree-comfy', path), /not a plain path/)
   })
 }
 
