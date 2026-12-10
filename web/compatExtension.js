@@ -1,3 +1,5 @@
+import { PACK_FOLDERS } from './packFolders.js'
+
 function comfyClassOf(node) {
   return node.comfyClass
 }
@@ -32,4 +34,78 @@ export function scopedExtension({ pack, name, types, ...hooks }) {
     }
   }
   return extension
+}
+
+const SCHEME = /^[a-z][a-z\d+.-]*:/i
+const EXTENSION_ENTRY = /^\/extensions\/([^/]+)\/(.+)$/
+
+let loadedExtensions = null
+
+function extensionList(api) {
+  loadedExtensions ??= api
+    .getExtensions()
+    .then((extensions) => {
+      if (!Array.isArray(extensions)) throw new Error('the extension list is not a list')
+      return extensions
+    })
+    .catch((error) => {
+      loadedExtensions = null
+      throw error
+    })
+  return loadedExtensions
+}
+
+function isPlainPath(file) {
+  return (
+    typeof file === 'string' &&
+    !SCHEME.test(file) &&
+    !/[\\?#]/.test(file) &&
+    file.split('/').every((part) => part && part !== '.' && part !== '..')
+  )
+}
+
+function isEntryFor(extension, folder, file) {
+  const [, quotedFolder, path] = EXTENSION_ENTRY.exec(extension) ?? []
+  return path === file && decodeURIComponent(quotedFolder).toLowerCase() === folder.toLowerCase()
+}
+
+function foldersOf(helper, pack) {
+  if (typeof pack !== 'string' || !Object.hasOwn(PACK_FOLDERS, pack))
+    throw new Error(`${helper}: ${String(pack)} is not a compat pack id`)
+  return PACK_FOLDERS[pack]
+}
+
+/** The original's module `file` (a plain path), the instance the extension loader imported from one of `pack`'s
+ *  custom_nodes folders, else null. Rejects on bad arguments; a failed list or import warns and gives null. */
+export async function originalModule(pack, file) {
+  const folders = foldersOf('originalModule', pack)
+  if (!isPlainPath(file))
+    throw new Error(`originalModule: ${String(file)} is not a plain path inside the original's folder`)
+  try {
+    const { api } = await import('../../scripts/api.js')
+    const extensions = await extensionList(api)
+    for (const folder of folders) {
+      const entry = extensions.find((extension) => isEntryFor(extension, folder, file))
+      if (entry) return await import(api.fileURL(entry))
+    }
+    return null
+  } catch (error) {
+    console.warn(`originalModule: could not load ${file} from ${pack}`, error)
+    return null
+  }
+}
+
+/** The module the original serves at `path` (a plain path below ComfyUI's root), by the URL its own imports
+ *  use, so the same instance, else null. Rejects on bad arguments; a failed import warns and gives null. */
+export async function originalRoute(pack, path) {
+  foldersOf('originalRoute', pack)
+  if (!isPlainPath(path))
+    throw new Error(`originalRoute: ${String(path)} is not a plain path below ComfyUI's root`)
+  try {
+    const { api } = await import('../../scripts/api.js')
+    return await import(api.fileURL('/' + path))
+  } catch (error) {
+    console.warn(`originalRoute: could not load ${path} for ${pack}`, error)
+    return null
+  }
 }

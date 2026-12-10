@@ -22,15 +22,19 @@ Each folder can carry a patch for the original pack (`compat/<pack id>/upstream.
 ## Layout
 ```
 __init__.py              loads compat/*/ and registers their nodes and replacements
-comfy_compat/            declarations, the delegate node class, the loader, registration, the patch index, patching
+comfy_compat/            declarations, the delegate node class, the loader, registration, the patch index,
+                         the pack folders map, patching
 compat/<pack id>/        one folder per original pack: its registry id (cnr_id), lowercase
   __init__.py            PACK = CompatPack(...)
   upstream.patch         the fix for the original pack, against Upstream.base_commit
   UPSTREAM.md            what the author should change, in plain words
   overrides.py           optional: execute overrides for V3 stand-ins, imported only when one runs
-web/compatExtension.js   scopedExtension(): the only way a web/<pack id>/ file registers an extension
+web/compatExtension.js   scopedExtension(): the only way a web/<pack id>/ file registers an extension;
+                         originalModule() and originalRoute(): an original's loaded modules and routes
+web/packFolders.js       generated: each pack id's custom_nodes folder names, for originalModule()
 web/package.json         marks web/ as ES modules for Node.js, which runs the tests/web/ tests
 web/<pack id>/           frontend code for that pack's stand-ins, if they need any
+web/shared/              helpers more than one pack's stand-ins import; they register nothing
 PATCHES.md               generated: every node's issue, patch, base commit and state
 scripts/                 generate.py, make_patch.py
 template/                copy this folder to start a new compat/<pack id>/
@@ -56,7 +60,19 @@ app.registerExtension(
 - A stand-in is registered only when its original pack is installed, so code for a folder whose original is missing matches nothing and does nothing.
 - Import everything relatively, as above. `compatExtension.js` sits under this pack's install folder, whose name varies, and ComfyUI may be served under a path prefix. A file in a nested folder needs one more `../`.
 - Nothing else global either: no patching of LiteGraph or app prototypes, and no listeners outside the node's own widgets.
-- `tests/test_web.py` checks every `.js` and `.mjs` file in `web/`: its folder must match a `compat/<pack id>/`, every extension it registers must be written as `registerExtension(scopedExtension({ pack: '<its folder>', ...`, every `(Compat)` type it names must be one of that folder's stand-ins, and every import must be relative. A module that only exports helpers for the folder's other files registers nothing and is allowed. These are text checks that catch mistakes, not a sandbox; review still decides.
+- A stand-in may reuse the original's loaded modules, such as a dialog or a menu helper, only through `originalModule(pack, file)` from `compatExtension.js`. `pack` is the stand-in folder's pack id as a string literal, as in `scopedExtension`'s `pack:`, and `file` a plain path inside the original's web folder. `originalModule` looks up the pack's custom_nodes folder names (`cnr_id`, then `other_folders`, as `PACK` lists them) in `web/packFolders.js`, which `scripts/generate.py` writes from `PACK`, finds the first of them in ComfyUI's extension list, matching a served folder name without regard to case, and imports the file by the URL the extension loader used. So the stand-in gets the module instance already running, not a second copy that runs the module's load-time code again (rgthree's `utils.js`, for one, replaces `api.getNodeDefs` when it runs). It reads ComfyUI's extension list once per page load. It resolves to null if the original's folder or file isn't loaded, and also, with a console warning, if the list or the module fails to load; the stand-in must then do without it. Bad arguments reject. Two known limits: a pack served only under a `pyproject.toml` `project.name` that differs from all of its folder names isn't found; and a pack served under two names runs two instances, and the one `originalModule` returns may be the one whose extension failed to register.
+- Never import a file from another extension folder (`../../<folder>/...`), statically or with `import()`: that folder's name varies between installs, and the original may be missing. Use `originalModule`.
+- A static import reaches outside `web/` only for ComfyUI's own `/scripts/` modules, which are always there. A module the original serves from its own API route (rgthree's `/rgthree/...`) is reached only through `originalRoute(pack, path)` from `compatExtension.js`, inside a hook that runs for the stand-in. `path` is a string-literal plain path below ComfyUI's root, such as `'rgthree/common/dialog.js'`; it is imported by the URL the original's own imports use, so it is the same instance. Like `originalModule`, it resolves to null with a console warning if the route fails to load, and bad arguments reject. Review decides whether a route belongs to the stand-in's pack. A static import of such a route would make the file fail to load whenever the original is missing, and ComfyUI loads every file in `web/` either way.
+- `tests/test_web.py` is a lint over every `.js` and `.mjs` file in `web/`. Its folder must match a `compat/<pack id>/`, every extension it registers must be written as `registerExtension(scopedExtension({ pack: '<its folder>', ...`, every `(Compat)` type it names must be one of that folder's stand-ins, and every import must be relative. Outside `compatExtension.js`, `import()` takes only one string literal inside a hook, never a computed path, and never one from outside `web/`; there is no bare `eval(` or `Function(`. A static import that ComfyUI would serve from outside `web/`, other than its `/scripts/` modules, is refused. `originalModule` and `originalRoute` are imported by name from `compatExtension.js`, under their own names, and used only as direct calls whose first argument is the folder's pack id as a string literal. The checks read the code with comments removed, so comments and prose in strings don't trip them. A module that only exports helpers for the folder's other files registers nothing and is allowed. A pack's imports inside `web/` stay in its own folder, apart from `../compatExtension.js` and `../shared/<name>.js` (written that way, with the extension; one more `../` from a nested folder). These are text checks that catch mistakes, not a sandbox, and review still decides. Known gaps, which the lint does not try to close: code inside a template's `${}` is read only for computed imports; a regex that follows `)` is read as a division, which can hide what follows on that line; and escaped or quoted names, `window.eval` or a computed property reach past it.
+
+### Shared helpers
+`web/shared/` holds helpers that stand-ins of more than one pack use, such as `rowMenu.js`, which puts the menu of each canvas-drawn row on the node menu for Nodes 2.0. ComfyUI loads these files at boot like every other `.js` file in `web/`, so a shared file must do nothing when it loads:
+- at the top level, only imports, exports and declarations: no calls, no `new`, no `await`, and no use of `app` or `api`. Interpolating templates, tagged templates, optional calls, regex literals, and static fields or blocks also count as running code at load; put them inside a function. Pass `app` or `api` into a function that needs them; a shared file never imports them. Computed class keys and decorators are left to review.
+- it registers no extension and names no `(Compat)` type;
+- it imports nothing from a pack's folder, though it may import another shared file as `./<name>.js`;
+- it sits directly in `web/shared/`, not in a subfolder, since packs import shared files only as `../shared/<name>.js`.
+
+`shared` is never a pack id, so `compat/shared/` must not exist. `tests/test_web.py` checks all of this as text.
 
 ## The contract for a compat folder
 ```python
@@ -104,7 +120,7 @@ PACK = CompatPack(
 ## Adding a replacement
 1. Copy `template/` to `compat/<pack id>/` and fill in `PACK`.
 2. Write the fix in a fresh clone of the original at `base_commit`, and mark any new file with `git add -N <file>`. Then run `python scripts/make_patch.py <pack id> <clone> "<commit subject>"`. The patch holds every change to a tracked file, authored as `Comfy Compatibility <compat@comfy.org>`; no commit hook runs and your git identity is not used. Pass the clone's top folder. Untracked files that git doesn't ignore are refused, so delete them (or mark them) first. On success, `upstream.patch` is written and the clone is back at `base_commit` with a clean work tree; on failure, its work tree, index and HEAD are left as they were. Nothing is pushed. Set `Upstream.state="prepared"`. The patch keeps carriage returns, so apply it with `git am --keep-cr` (or `git apply`); plain `git am` fails on CRLF files.
-3. Say in `UPSTREAM.md` what the author should change, then run `python scripts/generate.py` to update `PATCHES.md`.
+3. Say in `UPSTREAM.md` what the author should change, then run `python scripts/generate.py` to update `PATCHES.md` and `web/packFolders.js`.
 4. Run `python -m pytest` (pytest 8.4 or later). The generated files must be up to date, and a folder with a `state` must have its patch.
 
 Each pack's work goes on its own branch, `compat/<pack id>`, and reaches `main` through a PR to this repo.
