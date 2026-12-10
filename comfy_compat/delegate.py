@@ -164,17 +164,12 @@ def _make_v3_class(node: CompatNode, resolve_original: Callable[[], type], overr
             raise AttributeError(f"{node.original_type} defines {', '.join(hooks)}, which V3 stand-ins don't support")
         return original
 
-    def define_schema(owner: type) -> Callable:
-        original = resolve_v3_original()
-        return types.MethodType(
-            lambda cls: dataclasses.replace(
-                original.define_schema(), node_id=node.compat_type, display_name=node.display_name
-            ),
-            owner,
-        )
+    def define_schema(cls):
+        schema = resolve_v3_original().define_schema()
+        return dataclasses.replace(schema, node_id=node.compat_type, display_name=node.display_name)
 
-    def input_types(owner: type) -> Callable:
-        return resolve_v3_original().INPUT_TYPES
+    def input_types(cls):
+        return resolve_v3_original().INPUT_TYPES()
 
     def execute(owner: type) -> Callable:
         original = resolve_v3_original()
@@ -193,8 +188,8 @@ def _make_v3_class(node: CompatNode, resolve_original: Callable[[], type], overr
         f"Compat_{node.compat_type}",
         (io.ComfyNode,),
         {
-            "define_schema": _ReadOnUse(define_schema),
+            "define_schema": classmethod(define_schema),
             "execute": _ReadOnUse(execute),
-            "INPUT_TYPES": _ReadOnUse(input_types),
+            "INPUT_TYPES": classmethod(input_types),
         },
     )
