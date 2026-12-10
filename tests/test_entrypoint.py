@@ -12,7 +12,7 @@ from support import Original, forget_package, install_fake_comfy_api
 ENTRY = "/opt/ComfyUI_x_v2/custom_nodes/ComfyCompatibilityNodes"
 
 
-class MxSlider(Original):
+class MxSeed(Original):
     RELATIVE_PYTHON_MODULE = "custom_nodes.ComfyUI-mxToolkit"
 
 
@@ -30,7 +30,7 @@ def load_entrypoint(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setitem(sys.modules, "folder_paths",
                         types.SimpleNamespace(get_folder_paths={"custom_nodes": [str(custom_nodes)]}.__getitem__))
-    monkeypatch.setitem(sys.modules, "nodes", types.SimpleNamespace(NODE_CLASS_MAPPINGS={"mxSlider": MxSlider}))
+    monkeypatch.setitem(sys.modules, "nodes", types.SimpleNamespace(NODE_CLASS_MAPPINGS={"mxSeed": MxSeed}))
 
     def load(*installed):
         for name in installed:
@@ -49,9 +49,9 @@ def load_entrypoint(tmp_path, monkeypatch):
 
 def test_comfyui_gets_the_compat_nodes_and_their_offers_for_installed_packs(load_entrypoint):
     module, registered = load_entrypoint("ComfyUI-mxToolkit")
-    assert module.NODE_CLASS_MAPPINGS["mxSlider (Compat)"].RETURN_TYPES == MxSlider.RETURN_TYPES
-    assert module.NODE_DISPLAY_NAME_MAPPINGS["mxSlider (Compat)"] == "Slider (mxToolkit, compatible)"
-    assert ("mxSlider", "mxSlider (Compat)", "comfyui-mxtoolkit", "compatibility") in registered
+    assert module.NODE_CLASS_MAPPINGS["mxSeed (Compat)"].RETURN_TYPES == MxSeed.RETURN_TYPES
+    assert module.NODE_DISPLAY_NAME_MAPPINGS["mxSeed (Compat)"] == "Seed (mxToolkit, compatible)"
+    assert ("mxSeed", "mxSeed (Compat)", "comfyui-mxtoolkit", "compatibility") in registered
 
 
 def test_nothing_is_registered_when_no_original_pack_is_installed(load_entrypoint):

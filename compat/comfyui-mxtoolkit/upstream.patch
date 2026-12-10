@@ -1,0 +1,181 @@
+From 23c131e22922a42d1096a3d778daeaf00113ed43 Mon Sep 17 00:00:00 2001
+From: Comfy Compatibility <compat@comfy.org>
+Date: Tue, 8 Dec 2026 14:40:35 -0800
+Subject: [PATCH] Draw the Seed and Stop run buttons as title buttons
+
+---
+ js/Seed.js     | 59 +++++++++++++++++++-------------------------------
+ js/StopProc.js | 47 +++++++---------------------------------
+ 2 files changed, 30 insertions(+), 76 deletions(-)
+
+diff --git a/js/Seed.js b/js/Seed.js
+index 982f7c3..bf4f394 100644
+--- a/js/Seed.js
++++ b/js/Seed.js
+@@ -12,6 +12,7 @@ class MXSeed {
+         this.node.widgets[0].type = "hidden";
+ 
+         this.seedWidget = this.node.widgets[0];
++        this.node.addTitleButton({ name: "mxSeed", text: "▶", label: "New seed", iconClass: "icon-[lucide--shuffle]" });
+ 
+         const fontsize = LiteGraph.NODE_TEXT_SIZE;
+ 
+@@ -31,12 +32,18 @@ class MXSeed {
+             this.configured = true;
+         }
+ 
+-        this.node.onMouseDown = function(e, pos, canvas)
++        const onTitleButtonClick = this.node.onTitleButtonClick;
++        this.node.onTitleButtonClick = function(button, canvas)
+         {
+-            let cWidth = this._collapsed_width || LiteGraph.NODE_COLLAPSED_WIDTH;
++            onTitleButtonClick?.apply(this, arguments);
++            if (button.name !== "mxSeed") return;
++            this.updateThisNodeGraph?.();
++            this.processSeed();
++        }
+ 
+-            if (this.flags.collapsed && (( e.canvasY-this.pos[1] > 0 ) || (e.canvasX-this.pos[0] < LiteGraph.NODE_TITLE_HEIGHT))) return false;
+-            if (!this.flags.collapsed && ( e.canvasY-this.pos[1] < 0 ) && ((e.canvasX-this.pos[0]) < (this.size[0]-cWidth+LiteGraph.NODE_TITLE_HEIGHT))) return false;
++        this.node.onMouseDown = function(e, pos, canvas)
++        {
++            if (this.flags.collapsed || ( e.canvasY-this.pos[1] < 0 )) return false;
+             if ((e.canvasX-this.pos[0]) < LiteGraph.NODE_TITLE_HEIGHT) return false;
+ 
+             this.updateThisNodeGraph?.();
+@@ -46,25 +53,19 @@ class MXSeed {
+ 
+         this.node.onTmpMouseUp = function(e, pos, canvas)
+         {
+-            if (!this.flags.collapsed && ( e.canvasY-this.pos[1] > 0 ))
++            let ps = Math.floor((e.canvasY-this.pos[1]-(LiteGraph.NODE_SLOT_HEIGHT-fontsize)/2)/LiteGraph.NODE_SLOT_HEIGHT);
++            if (ps > 0 && ps < this.history.length)
+             {
+-                let ps = Math.floor((e.canvasY-this.pos[1]-(LiteGraph.NODE_SLOT_HEIGHT-fontsize)/2)/LiteGraph.NODE_SLOT_HEIGHT);
+-                if (ps > 0 && ps < this.history.length)
+-                {
+-                    this.history.unshift(this.history[ps]);
+-                    this.history.splice(ps+1,1);
+-                    this.lastprocessed = null;
+-                    this.processSeed();
+-                }
+-                else if (ps === 0)
+-                {
+-                    if (this.configured) this.lastprocessed = this.history[0];
+-                    canvas.prompt("Seed", this.properties.seed, function(v) {if (!isNaN(Number(v))) this.processSeed(Number(v));}.bind(this), e);
+-                    return;
+-                }
++                this.history.unshift(this.history[ps]);
++                this.history.splice(ps+1,1);
++                this.lastprocessed = null;
++                this.processSeed();
++            }
++            else if (ps === 0)
++            {
++                if (this.configured) this.lastprocessed = this.history[0];
++                canvas.prompt("Seed", this.properties.seed, function(v) {if (!isNaN(Number(v))) this.processSeed(Number(v));}.bind(this), e);
+             }
+-            if ( e.canvasY-this.pos[1] < 0 ) if (e.shiftKey) { this.processSeed((this.properties.seed<this.properties.max)?this.properties.seed+1:this.properties.min) } else { this.processSeed() }
+-
+         }
+ 
+         this.node.onPropertyChanged = function ()
+@@ -104,22 +105,6 @@ class MXSeed {
+ 
+         this.node.onDrawForeground = function(ctx)
+         {
+-            let titleHeight = LiteGraph.NODE_TITLE_HEIGHT;
+-            let cWidth = this._collapsed_width || LiteGraph.NODE_COLLAPSED_WIDTH;
+-            let buttonWidth = cWidth-titleHeight-6;
+-            let cx = (this.flags.collapsed?cWidth:this.size[0])-buttonWidth-6;
+-
+-            ctx.fillStyle = this.color || LiteGraph.NODE_DEFAULT_COLOR;
+-            ctx.beginPath();
+-            ctx.rect(cx, 2-titleHeight, buttonWidth, titleHeight-4);
+-            ctx.fill();
+-
+-            cx += buttonWidth/2;
+-
+-            ctx.lineWidth = 1;
+-            ctx.fillStyle = this.mouseOver?LiteGraph.NODE_SELECTED_TITLE_COLOR:(this.boxcolor || LiteGraph.NODE_DEFAULT_BOXCOLOR);
+-            ctx.beginPath(); ctx.moveTo(cx-8,-titleHeight/2-8); ctx.lineTo(cx+3,-titleHeight/2); ctx.lineTo(cx-8,-titleHeight/2+8); ctx.fill();
+-
+             if (!this.flags.collapsed)
+             {
+                 ctx.fillStyle="rgba(20,20,20,0.5)";
+diff --git a/js/StopProc.js b/js/StopProc.js
+index 86327cc..c48da10 100644
+--- a/js/StopProc.js
++++ b/js/StopProc.js
+@@ -7,6 +7,7 @@ class MXStop
+     {
+         this.node = node;
+         this.node.properties = this.node.properties || {};
++        this.node.addTitleButton({ name: "mxStop", text: "▶", label: "Queue prompt", iconClass: "icon-[lucide--play]" });
+ 
+         this.node.onGraphConfigured = function ()
+         {
+@@ -50,56 +51,24 @@ class MXStop
+ 
+         this.node.onAdded = function ()
+         {
++            if (!app.configuringGraph) this.configured = true;
+             this.inputs[0].type = "*";
+             this.outputs[0].name = "";
+             this.outputs[0].type = "*";
+         };
+ 
+-        this.node.onMouseDown = function(e, pos, canvas)
++        const onTitleButtonClick = this.node.onTitleButtonClick;
++        this.node.onTitleButtonClick = function(button, canvas)
+         {
+-            let cWidth = this._collapsed_width || LiteGraph.NODE_COLLAPSED_WIDTH;
+-            if ( e.canvasY-this.pos[1] > 0 ) return false;
+-            if (this.flags.collapsed && (e.canvasX-this.pos[0] < LiteGraph.NODE_TITLE_HEIGHT)) return false;
+-            if (!this.flags.collapsed && ((e.canvasX-this.pos[0]) < (this.size[0]-cWidth+LiteGraph.NODE_TITLE_HEIGHT))) return false;
++            onTitleButtonClick?.apply(this, arguments);
++            if (button.name !== "mxStop") return;
+             this.updateThisNodeGraph?.();
+-            this.onTmpMouseUp(e, pos, canvas);
+-            return true;
+-        }
+-
+-        this.node.onTmpMouseUp = function(e, pos, canvas)
+-        {
+             app.queuePrompt(0);
+         }
+ 
+-        this.node.onDrawForeground = function(ctx)
++        this.node.onResize = function (size)
+         {
+-            this.configured = true;
+-            if (this.size[1] > LiteGraph.NODE_SLOT_HEIGHT*1.3) this.size[1] = LiteGraph.NODE_SLOT_HEIGHT*1.3;
+-            let titleHeight = LiteGraph.NODE_TITLE_HEIGHT;
+-            let cWidth = this._collapsed_width || LiteGraph.NODE_COLLAPSED_WIDTH;
+-            let buttonWidth = cWidth-titleHeight-6;
+-            let cx = (this.flags.collapsed?cWidth:this.size[0])-buttonWidth-6;
+-
+-            ctx.fillStyle = this.color || LiteGraph.NODE_DEFAULT_COLOR;
+-            ctx.beginPath();
+-            ctx.rect(cx, 2-titleHeight, buttonWidth, titleHeight-4);
+-            ctx.fill();
+-
+-            cx += buttonWidth/2;
+-
+-            ctx.lineWidth = 1;
+-            if (this.mouseOver)
+-            {
+-                ctx.fillStyle = LiteGraph.NODE_SELECTED_TITLE_COLOR
+-                ctx.beginPath(); ctx.moveTo(cx-8,-titleHeight/2-8); ctx.lineTo(cx+0,-titleHeight/2); ctx.lineTo(cx-8,-titleHeight/2+8); ctx.fill();
+-                ctx.beginPath(); ctx.moveTo(cx+1,-titleHeight/2-8); ctx.lineTo(cx+9,-titleHeight/2); ctx.lineTo(cx+1,-titleHeight/2+8); ctx.fill();
+-            }
+-            else
+-            {
+-                ctx.fillStyle = (this.boxcolor || LiteGraph.NODE_DEFAULT_BOXCOLOR);
+-                ctx.beginPath(); ctx.rect(cx-10,-titleHeight/2-8, 4, 16); ctx.fill();
+-                ctx.beginPath(); ctx.rect(cx-2,-titleHeight/2-8, 4, 16); ctx.fill();
+-            }
++            if (size[1] > LiteGraph.NODE_SLOT_HEIGHT*1.3) size[1] = LiteGraph.NODE_SLOT_HEIGHT*1.3;
+         }
+ 
+         this.node.computeSize = function()
