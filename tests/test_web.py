@@ -1,4 +1,5 @@
 import os
+import posixpath
 import re
 import shutil
 import subprocess
@@ -29,6 +30,9 @@ CLASS_KEYWORD = re.compile(r"(?<![\w$])class(?![\w$])")
 STATIC_AT_LOAD = re.compile(r"\bstatic\s*\{|\bstatic\s+(?:async\s+)?[\w$#]+\s*=")
 APP_OR_API = re.compile(r"(?<![\w$.])(?:app|api)(?![\w$])")
 APP_OR_API_MODULE = re.compile(r"/scripts/(?:app|api)\.js$")
+STATIC_IMPORT = re.compile(r"""(?:\bfrom|(?<![\w$.])import)\s*(['"])([^'"\n]+)\1""")
+WEB_URL = "/extensions/ComfyCompatibilityNodes/"
+COMFY_MODULES = "/scripts/"
 DYNAMIC_IMPORT = re.compile(r"(?<![\w$])(?<![^.]\.)import\s*\(")
 LITERAL_ARGUMENT = re.compile(r"\s*(?:''|\"\"|``)\s*[,)]")
 ORIGINAL_MODULE_CALL = re.compile(r"(?<![\w$.])originalModule\s*\(")
@@ -191,6 +195,16 @@ def original_module_problems(name, code, folders):
     return renamed + unwritten
 
 
+def static_imports_outside_web(name, code):
+    """Each static import that ComfyUI would serve from outside web/, other than its own /scripts/ modules."""
+    folder = posixpath.dirname(WEB_URL + name)
+    served = ((specifier, posixpath.normpath(posixpath.join(folder, specifier)))
+              for _, specifier in STATIC_IMPORT.findall(code) if specifier.startswith("."))
+    return [f"{name}: statically imports {specifier} from outside web/, so the file fails to load without it; "
+            f"use import() inside a hook" for specifier, url in served
+            if not url.startswith(WEB_URL) and not url.startswith(COMFY_MODULES)]
+
+
 def import_targets(script, web):
     """Each import of the script that resolves inside web/, as (specifier, path relative to web/)."""
     for _, specifier in IMPORT_SPECIFIER.findall(without_comments(script.read_text(encoding="utf-8"))):
@@ -214,6 +228,7 @@ def shared_problems(folder, web):
             problems.append(f"{name}: imports by a non-relative path")
         if has_computed_import(text):
             problems.append(f"{name}: {COMPUTED_IMPORT}")
+        problems += static_imports_outside_web(name, code)
         reason = runs_at_import(text)
         if reason:
             problems.append(f"{name}: {reason}")
@@ -266,6 +281,7 @@ def web_problems(web, stand_ins, folders=None):
                 problems.append(f"{name}: imports by a non-relative path")
             if has_computed_import(text):
                 problems.append(f"{name}: {COMPUTED_IMPORT}")
+            problems += static_imports_outside_web(name, code)
             problems += shared_import_problems(name, script, folder, web)
             if len(REGISTRATION.findall(code)) != len(scoped_to):
                 problems.append(f"{name}: {UNSCOPED}")
@@ -457,6 +473,31 @@ def test_original_module_is_imported_under_its_own_name(tmp_path, binding, refus
         f"import {binding} from '../compatExtension.js'\n", encoding="utf-8")
     expected = ["pack-a/reuse.js: import originalModule under its own name"]
     assert web_problems(tmp_path, {"pack-a": set()}, {"pack-a": FOLDERS}) == (expected if refused else [])
+
+
+@pytest.mark.parametrize(("path", "source", "refused"), [
+    ("pack-a/x.js", "import { a } from '../../../rgthree/common/dialog.js'\n", True),
+    ("pack-a/x.js", "import '../../../rgthree/config.js'\n", True),
+    ("pack-a/x.js", "export { a } from \"../../../rgthree/common/dialog.js\"\n", True),
+    ("pack-a/x.js", "import {\n  a\n} from '../../other-pack/x.js'\n", True),
+    ("pack-a/nested/x.js", "import { app } from '../../../scripts/app.js'\n", True),
+    ("pack-a/nested/x.js", "import { a } from '../../../../rgthree/x.js'\n", True),
+    ("shared/x.js", "import { a } from '../../../rgthree/common/dialog.js'\n", True),
+    ("pack-a/x.js", "import { app } from '../../../scripts/app.js'\n", False),
+    ("pack-a/nested/x.js", "import { api } from '../../../../scripts/api.js'\n", False),
+    ("pack-a/x.js", "import { scopedExtension } from '../compatExtension.js'\n", False),
+    ("pack-a/x.js", "import { rows } from '../shared/rowMenu.js'\n", False),
+    ("pack-a/x.js", "import { b } from './b.js'\n", False),
+    ("pack-a/x.js", "export function f() {\n  return import('../../../rgthree/common/dialog.js')\n}\n", False),
+    ("pack-a/x.js", "// import { a } from '../../../rgthree/common/dialog.js'\nexport const b = Array.from('c')\n",
+     False),
+])
+def test_a_static_import_reaches_outside_web_only_for_comfyuis_own_modules(tmp_path, path, source, refused):
+    script = tmp_path / path
+    script.parent.mkdir(parents=True)
+    script.write_text(source, encoding="utf-8")
+    problems = [problem for problem in web_problems(tmp_path, {"pack-a": set()}) if "statically imports" in problem]
+    assert len(problems) == (1 if refused else 0), problems
 
 
 @pytest.mark.parametrize(("source", "refused"), [
