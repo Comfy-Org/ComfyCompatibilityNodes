@@ -30,6 +30,7 @@ compat/<pack id>/        one folder per original pack: its registry id (cnr_id),
 web/compatExtension.js   scopedExtension(): the only way a web/<pack id>/ file registers an extension
 web/package.json         marks web/ as ES modules for Node.js, which runs the tests/web/ tests
 web/<pack id>/           frontend code for that pack's stand-ins, if they need any
+web/shared/              helpers more than one pack's stand-ins import; they register nothing
 PATCHES.md               generated: every node's issue, patch, base commit and state
 scripts/                 generate.py, make_patch.py
 template/                copy this folder to start a new compat/<pack id>/
@@ -55,7 +56,18 @@ app.registerExtension(
 - A stand-in is registered only when its original pack is installed, so code for a folder whose original is missing matches nothing and does nothing.
 - Import everything relatively, as above. `compatExtension.js` sits under this pack's install folder, whose name varies, and ComfyUI may be served under a path prefix. A file in a nested folder needs one more `../`.
 - Nothing else global either: no patching of LiteGraph or app prototypes, and no listeners outside the node's own widgets.
-- `tests/test_web.py` checks every `.js` and `.mjs` file in `web/`: its folder must match a `compat/<pack id>/`, every extension it registers must be written as `registerExtension(scopedExtension({ pack: '<its folder>', ...`, every `(Compat)` type it names must be one of that folder's stand-ins, and every import must be relative. A module that only exports helpers for the folder's other files registers nothing and is allowed. These are text checks that catch mistakes, not a sandbox; review still decides.
+- A stand-in may reuse the original's loaded modules, such as a dialog or a menu helper, only through `originalModule(folders, file)` from `compatExtension.js`. Give it the original's folders as an array literal, `cnr_id` first and then `other_folders`, exactly as its `PACK` lists them, and a plain path inside that folder. The folders are the names ComfyUI serves the original under, not only its folder on disk: a pack whose `pyproject.toml` sets `[tool.comfy] web` is served under its `project.name`, which is normally its `cnr_id`, and if it also sets `WEB_DIRECTORY` it is served, and loaded, under both names, so two instances run and `originalModule` returns the one under the first name that matches. It finds the folder in ComfyUI's extension list and imports the file by the URL the extension loader used, so the stand-in gets the module instance already running, not a second copy that runs the module's load-time code again (rgthree's `utils.js`, for one, replaces `api.getNodeDefs` when it runs). It reads ComfyUI's extension list once per page load. It resolves to null if the original's folder or file isn't loaded, and also, with a console warning, if the list or the module fails to load; the stand-in must then do without that feature. A bad path throws.
+- A static relative import that reaches outside `web/` is allowed only for a module the original serves from its own API route, such as `'../../../rgthree/common/dialog.js'` for rgthree's `/rgthree/...` routes, whose URL doesn't depend on the folder name.
+- `tests/test_web.py` checks every `.js` and `.mjs` file in `web/`: its folder must match a `compat/<pack id>/`, every extension it registers must be written as `registerExtension(scopedExtension({ pack: '<its folder>', ...`, every `(Compat)` type it names must be one of that folder's stand-ins, and every import must be relative. Outside `compatExtension.js`, `import()` takes only one string literal, never a computed path. Every `originalModule(` call writes out its pack's folders as above. Comments are removed before any of these checks. A module that only exports helpers for the folder's other files registers nothing and is allowed. A pack's imports inside `web/` stay in its own folder, apart from `../compatExtension.js` and `../shared/<name>.js` (written that way, with the extension; one more `../` from a nested folder). These are text checks that catch mistakes, not a sandbox; review still decides.
+
+### Shared helpers
+`web/shared/` holds helpers that stand-ins of more than one pack use, such as `rowMenu.js`, which puts the menu of each canvas-drawn row on the node menu for Nodes 2.0. ComfyUI loads these files at boot like every other `.js` file in `web/`, so a shared file must do nothing when it loads:
+- at the top level, only imports, exports and declarations: no calls, no `new`, no `await`, and no use of `app` or `api`. Interpolating templates, tagged templates, optional calls, regex literals, and static fields or blocks also count as running code at load; put them inside a function. Pass `app` or `api` into a function that needs them; a shared file never imports them. Computed class keys and decorators are left to review.
+- it registers no extension and names no `(Compat)` type;
+- it imports nothing from a pack's folder, though it may import another shared file as `./<name>.js`;
+- it sits directly in `web/shared/`, not in a subfolder, since packs import shared files only as `../shared/<name>.js`.
+
+`shared` is never a pack id, so `compat/shared/` must not exist. `tests/test_web.py` checks all of this as text.
 
 ## The contract for a compat folder
 ```python
