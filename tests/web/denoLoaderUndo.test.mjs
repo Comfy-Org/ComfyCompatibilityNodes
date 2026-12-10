@@ -116,3 +116,18 @@ test('an edit that throws still closes its undo step', async () => {
   assert.throws(edit, /edit failed/)
   assert.deepEqual(calls, ['before', 'after'])
 })
+
+test('an edit returns its result, and runs without a canvas', async () => {
+  const { asUndoStep } = await import('../../web/comfyui-deno-custom-nodes/undo_step.js')
+  assert.equal(asUndoStep(() => undefined, () => 'done')(), 'done')
+})
+
+test('a canvas without the change events fails before the edit', async () => {
+  const { asUndoStep } = await import('../../web/comfyui-deno-custom-nodes/undo_step.js')
+  let edited = false
+  const edit = asUndoStep(() => ({}), () => {
+    edited = true
+  })
+  assert.throws(edit, TypeError)
+  assert.equal(edited, false)
+})
