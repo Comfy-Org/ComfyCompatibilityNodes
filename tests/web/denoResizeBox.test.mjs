@@ -54,6 +54,22 @@ test('a crop drag holds the pointer on the element that got the pointerdown, as 
   assert.equal(appCanvas.capturedPointer, undefined)
 })
 
+test("a crop drag holds the pointer on the canvas when the canvas got the pointerdown, as on classic", () => {
+  const node = nodeWithCropPreview()
+  let handled
+  appCanvas.addEventListener(
+    'pointerdown',
+    (event) => {
+      Object.assign(event, { pointerId: 5, button: 0, buttons: 1 })
+      handled = node.onMouseDown(event, [50, 50])
+    },
+    { once: true }
+  )
+  appCanvas.dispatchEvent(new Event('pointerdown'))
+  assert.equal(handled, true)
+  assert.equal(appCanvas.capturedPointer, 5)
+})
+
 test('a crop drag called outside an event dispatch holds the pointer on the canvas', () => {
   const node = nodeWithCropPreview()
   assert.equal(node.onMouseDown({ pointerId: 4, button: 0, buttons: 1 }, [50, 50]), true)
