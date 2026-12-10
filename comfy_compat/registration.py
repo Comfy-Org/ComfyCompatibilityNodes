@@ -11,7 +11,7 @@ from .delegate import NodeMappings, make_delegate_class
 @dataclass(frozen=True)
 class InstalledPack:
     """A compat folder's PACK, the lowercased custom_nodes folders its original is installed in, and the module
-    that holds the folder's overrides (compat/<pack id>/overrides.py), imported only when a stand-in needs it."""
+    that holds the folder's overrides (compat/<pack id>/overrides.py), imported when ComfyUI first reads a stand-in's execute, not at load."""
 
     pack: CompatPack
     folders: tuple[str, ...]
