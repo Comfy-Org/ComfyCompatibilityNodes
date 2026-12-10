@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 
 import { documentListenerCount, frames, keyListeners, pressKey, runFrame } from './browserStubs.mjs'
@@ -201,4 +202,23 @@ test('with two copies of the module only the game pressed last takes keys', (t) 
   pressKey(37)
   assert.deepEqual(keysTaken(first), [])
   assert.deepEqual(keysTaken(second), [['key', 37]])
+})
+
+function readRepoFile(path) {
+  return readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8')
+}
+
+function fileAddedByPatch(patch, path) {
+  const [, hunk] = patch.split(`+++ b/${path}\n`)
+  const [added] = hunk.split('\ndiff --git ')
+  const lines = added.split('\n').filter((line) => line.startsWith('+'))
+  return lines.map((line) => line.slice(1)).join('\n') + '\n'
+}
+
+test('is the canvas_game.js that upstream.patch adds to the pack', () => {
+  const patch = readRepoFile('compat/comfyui_fill-nodes/upstream.patch')
+  assert.equal(
+    readRepoFile('web/comfyui_fill-nodes/canvas_game.js'),
+    fileAddedByPatch(patch, 'web/nodes/games/canvas_game.js')
+  )
 })
