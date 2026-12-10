@@ -25,6 +25,23 @@ export const rowWidgets = (node) => node.widgets.filter((widget) => widget.name.
 export const savedRows = (node) => rowWidgets(node).map((widget) => widget.serializeValue(node))
 export const contents = (items) => items.map((item) => item?.content ?? null)
 
+/** A canvas context that records the text and rounded boxes drawn on it, and the fill colour of each text. */
+export function recordingContext() {
+  const drawn = []
+  const context = {
+    drawn,
+    fillStyle: '',
+    measureText: (text) => ({ width: text.length * 6 }),
+    fillText(text, x) {
+      drawn.push({ text, x, color: this.fillStyle })
+    },
+    roundRect(x, y, width, height) {
+      drawn.push({ box: [x, y, width, height] })
+    }
+  }
+  return new Proxy(context, { get: (target, key) => (key in target ? target[key] : () => {}) })
+}
+
 export function rowsMenu(node) {
   const options = []
   node.getExtraMenuOptions(null, options)
@@ -39,7 +56,11 @@ export async function loadStandIn({ rgthreeFolderLoaded }) {
   const events = []
   const calls = []
   const extensions = []
+  const menus = []
+  const loras = ['a.safetensors']
+  const loraInfo = {}
   const rgthree = { loadingApiJson: null }
+  const rgthreeConfig = { nodes: { power_lora_loader: { show_info_badge: false } } }
   stubModules({
     paths: {
       '/scripts/app.js': 'export const app = globalThis.powerLoraTest.app',
@@ -47,16 +68,29 @@ export async function loadStandIn({ rgthreeFolderLoaded }) {
       '/rgthree/common/model_info_service.js':
         'export const LORA_INFO_SERVICE = globalThis.powerLoraTest.loraInfoService',
       '/rgthree/common/rgthree_api.js': 'export const rgthreeApi = globalThis.powerLoraTest.rgthreeApi',
-      '/rgthree/common/dialog.js': 'export class RgthreeHelpDialog {}',
-      '/rgthree/config.js': 'export const rgthreeConfig = {}'
+      '/rgthree/common/dialog.js': `
+        export class RgthreeHelpDialog extends EventTarget {
+          constructor(node) { super(); globalThis.powerLoraTest.calls.push(['help', node.type]) }
+          show() { return this }
+        }`,
+      '/rgthree/config.js': 'export const rgthreeConfig = globalThis.powerLoraTest.rgthreeConfig'
     },
     urls: Object.fromEntries(Object.entries(RGTHREE_FOLDER).map(([file, source]) => [BASE + FOLDER + file, source]))
   })
   const rgthreeFiles = rgthreeFolderLoaded ? Object.keys(RGTHREE_FOLDER).map((file) => FOLDER + file) : []
-  globalThis.LiteGraph = { NODE_WIDGET_HEIGHT: 20 }
+  globalThis.LiteGraph = {
+    NODE_WIDGET_HEIGHT: 20,
+    ContextMenu: class {
+      constructor(items, options) {
+        menus.push({ items, options })
+      }
+    }
+  }
+  globalThis.Path2D = class {}
   globalThis.powerLoraTest = {
     calls,
     rgthree,
+    rgthreeConfig,
     app: {
       canvas: {
         emitBeforeChange: () => events.push('before'),
@@ -68,8 +102,8 @@ export async function loadStandIn({ rgthreeFolderLoaded }) {
       getExtensions: async () => ['/extensions/other-pack/rgthree.js', ...rgthreeFiles],
       fileURL: (path) => BASE + path
     },
-    loraInfoService: { getInfo: async () => null },
-    rgthreeApi: { getLoras: async () => [{ file: 'a.safetensors' }] }
+    loraInfoService: { getInfo: async (file) => loraInfo[file] ?? null },
+    rgthreeApi: { getLoras: async () => loras.map((file) => ({ file })) }
   }
 
   class ComfyNodeStub {
@@ -126,5 +160,5 @@ export async function loadStandIn({ rgthreeFolderLoaded }) {
     return node
   }
 
-  return { events, calls, rgthree, register, newNode, loadedNode }
+  return { events, calls, menus, loras, loraInfo, rgthree, rgthreeConfig, register, newNode, loadedNode }
 }

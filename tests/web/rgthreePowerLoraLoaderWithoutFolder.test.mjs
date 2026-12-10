@@ -5,7 +5,7 @@ import { ROWS, TYPE, contents, loadStandIn, rowWidgets, rowsMenu, savedRows } fr
 
 const { calls, rgthree, loadedNode } = await loadStandIn({ rgthreeFolderLoaded: false })
 
-test("without rgthree's folder loaded, the stand-in keeps its rows and menu and leaves out rgthree's extras", () => {
+test("without rgthree's folder loaded, the stand-in keeps its rows, menu and ? help, and leaves out the rest", () => {
   const node = loadedNode()
   assert.deepEqual(savedRows(node), ROWS)
   assert.deepEqual(contents(rowsMenu(node)).slice(0, 2), ['LoRA rows', null])
@@ -18,5 +18,6 @@ test("without rgthree's folder loaded, the stand-in keeps its rows and menu and 
     rgthree.loadingApiJson = null
   }
   assert.deepEqual(savedRows(node), ROWS)
-  assert.deepEqual(calls, [])
+  node.onKeyDown({ key: '?' })
+  assert.deepEqual(calls, [['help', TYPE]])
 })
