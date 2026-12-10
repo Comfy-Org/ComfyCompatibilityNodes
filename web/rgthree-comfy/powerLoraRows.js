@@ -31,13 +31,14 @@ export function loraRowItems(node, widget, canvas) {
     node.setDirtyCanvas(true, true)
     canvas.emitAfterChange?.()
   }
+  const on = widget.value.on
   return [
     { content: 'ℹ️ Show Info', callback: () => widget.showLoraInfoDialog() },
     null,
     {
-      content: `${widget.value.on ? '⚫' : '🟢'} Toggle ${widget.value.on ? 'Off' : 'On'}`,
+      content: `${on ? '⚫' : '🟢'} Toggle ${on ? 'Off' : 'On'}`,
       callback: change(() => {
-        widget.value.on = !widget.value.on
+        widget.value.on = !on
       })
     },
     {
