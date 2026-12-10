@@ -333,6 +333,8 @@ def web_problems(web, stand_ins, folders=None):
                 problems.append(f"{name}: imports by a non-relative path")
             if has_computed_import(text):
                 problems.append(f"{name}: {COMPUTED_IMPORT}")
+            if any(DYNAMIC_IMPORT.search(statement) for statement in top_level_statements(text)):
+                problems.append(f"{name}: calls import() when it loads; call it inside a hook")
             problems += either(partial(outside_web_imports, name), text, code)
             problems += either(partial(shared_import_problems, name, script, folder, web), text, code)
             if any(len(REGISTRATION.findall(source)) != len(SCOPED_REGISTRATION.findall(source))
@@ -400,6 +402,7 @@ def test_web_code_reaching_past_its_own_stand_ins_is_reported(tmp_path):
         "pack-a/elsewhere.js: B (Compat) is not one of pack-a's stand-ins",
         f"pack-a/impl.mjs: {UNSCOPED}",
         "pack-a/imports.js: imports by a non-relative path",
+        "pack-a/imports.js: calls import() when it loads; call it inside a hook",
         "pack-a/neighbour.js: B (Compat) is not one of pack-a's stand-ins",
         "pack-a/neighbour.js: ${a} (Compat) is not one of pack-a's stand-ins",
         f"pack-a/nested/unscoped.js: {UNSCOPED}",
@@ -577,6 +580,19 @@ def test_a_static_import_reaches_outside_web_only_for_comfyuis_own_modules(tmp_p
     script.write_text(source, encoding="utf-8")
     problems = [problem for problem in web_problems(tmp_path, {"pack-a": set()}) if "statically imports" in problem]
     assert len(problems) == (1 if refused else 0), problems
+
+
+@pytest.mark.parametrize(("source", "refused"), [
+    ("const dialog = await import('../../../rgthree/common/dialog.js')\n", True),
+    ("export const ready = import('../../../rgthree/common/dialog.js')\n", True),
+    ("export function load() {\n  return import('../../../rgthree/common/dialog.js')\n}\n", False),
+    ("import { app } from '../../../scripts/app.js'\n", False),
+])
+def test_import_is_called_only_inside_a_hook(tmp_path, source, refused):
+    (tmp_path / "pack-a").mkdir()
+    (tmp_path / "pack-a" / "x.js").write_text(source, encoding="utf-8")
+    problems = web_problems(tmp_path, {"pack-a": set()})
+    assert problems == (["pack-a/x.js: calls import() when it loads; call it inside a hook"] if refused else [])
 
 
 @pytest.mark.parametrize(("path", "specifier", "refused"), [
