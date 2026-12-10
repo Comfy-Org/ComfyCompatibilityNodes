@@ -93,3 +93,98 @@ test('refuses app-wide hooks and types not named as stand-ins', () => {
   assert.throws(scoped({ types: [] }), /types must list/)
   assert.throws(scoped({ types: 'A (Compat)' }), /types must list/)
 })
+
+function hostWithWidgetAugmentations(extension, widget) {
+  return (extension.widgetAugmentations ?? [])
+    .filter(({ target }) =>
+      typeof target === 'function'
+        ? target(widget)
+        : target.nodeType === widget.nodeType && target.widgetName === widget.widgetName
+    )
+    .map(({ id }) => id)
+}
+
+function hostWithoutWidgetAugmentations(extension) {
+  return Object.keys(extension).filter((key) => typeof extension[key] === 'function')
+}
+
+const hint = { kind: 'hint', text: (value) => `${value.length} characters` }
+
+test('a frontend with widget augmentations offers them on its own types only', () => {
+  const selected = []
+  const extension = scopedExtension({
+    pack: 'p',
+    name: 'n',
+    types: ['A (Compat)', 'B (Compat)'],
+    widgetAugmentations: [
+      { ...hint, id: 'fixed', target: { nodeType: 'A (Compat)', widgetName: 'text' } },
+      {
+        ...hint,
+        id: 'chosen',
+        target(widget) {
+          selected.push(widget.nodeType)
+          return widget.widgetName === 'text'
+        }
+      }
+    ]
+  })
+  assert.deepEqual(hostWithWidgetAugmentations(extension, { nodeType: 'A (Compat)', widgetName: 'text' }), [
+    'fixed',
+    'chosen'
+  ])
+  assert.deepEqual(hostWithWidgetAugmentations(extension, { nodeType: 'B (Compat)', widgetName: 'text' }), [
+    'chosen'
+  ])
+  assert.deepEqual(hostWithWidgetAugmentations(extension, { nodeType: 'A', widgetName: 'text' }), [])
+  assert.deepEqual(hostWithWidgetAugmentations(extension, { nodeType: 'C (Compat)', widgetName: 'text' }), [])
+  assert.deepEqual(selected, ['A (Compat)', 'B (Compat)'])
+  assert.equal(extension.widgetAugmentations[1].text('abc'), '3 characters')
+})
+
+test('a frontend without widget augmentations runs only the declared hooks', () => {
+  const calls = []
+  const options = {
+    pack: 'p',
+    name: 'n',
+    types: ['A (Compat)'],
+    widgetAugmentations: [{ ...hint, id: 'h', target: () => true }]
+  }
+  assert.deepEqual(hostWithoutWidgetAugmentations(scopedExtension(options)), [])
+  const extension = scopedExtension({ ...options, nodeCreated: (node) => calls.push(node.comfyClass) })
+  assert.deepEqual(hostWithoutWidgetAugmentations(extension), ['nodeCreated'])
+  extension.nodeCreated({ comfyClass: 'A (Compat)' })
+  assert.deepEqual(calls, ['A (Compat)'])
+})
+
+test('refuses widget augmentations the frontend would drop or that reach past its types', () => {
+  function scoped(...widgetAugmentations) {
+    return () => scopedExtension({ pack: 'p', name: 'n', types: ['A (Compat)'], widgetAugmentations })
+  }
+  const target = { nodeType: 'A (Compat)', widgetName: 'text' }
+  assert.throws(
+    () => scopedExtension({ pack: 'p', name: 'n', types: ['A (Compat)'], widgetAugmentations: { ...hint } }),
+    /Comfy\.Compat\.p\.n: widgetAugmentations must be a list/
+  )
+  assert.throws(scoped(null), /must be an object/)
+  assert.throws(scoped('h'), /must be an object/)
+  assert.throws(scoped({ ...hint, target }), /needs a non-empty string id/)
+  assert.throws(scoped({ ...hint, id: '', target }), /needs a non-empty string id/)
+  assert.throws(scoped({ ...hint, id: 'h', target }, { ...hint, id: 'h', target }), /h is listed twice/)
+  assert.throws(scoped({ ...hint, id: 'h', kind: 'menu', target }), /h has an unknown kind/)
+  assert.throws(scoped({ id: 'h', kind: 'hint', text: 'x', target }), /h needs text to be a function/)
+  assert.throws(
+    scoped({ id: 'h', kind: 'text-action', label: 3, transform: String, target }),
+    /h needs label to be a string/
+  )
+  assert.throws(
+    scoped({ id: 'h', kind: 'path-completion', suggest: async () => ({}), target }),
+    /h needs parent to be a function/
+  )
+  assert.throws(scoped({ id: 'h', kind: 'text-completion', target }), /h needs suggest to be a function/)
+  assert.throws(scoped({ ...hint, id: 'h' }), /h needs a target function or a nodeType and widgetName/)
+  assert.throws(scoped({ ...hint, id: 'h', target: { nodeType: 'A (Compat)' } }), /needs a target function/)
+  assert.throws(
+    scoped({ ...hint, id: 'h', target: { nodeType: 'KSampler', widgetName: 'text' } }),
+    /h targets KSampler, which is not in types/
+  )
+})
