@@ -1,8 +1,7 @@
 const STEPS_PER_MS = 60 / 1000;
 const MAX_LAG_STEPS = 4;
 const EDITABLE = "input, textarea, select";
-
-let activeNode = null;
+const ACTIVATE = "fill-nodes-canvas-game-activate";
 
 function isTypedIntoEditable(event) {
     const target = event.target;
@@ -18,6 +17,7 @@ function isOnCanvas(node) {
 export function addCanvasGame(node, game) {
     let field = null;
     let holding = false;
+    let active = false;
     let frame;
     let lastTime;
     let lag;
@@ -31,21 +31,27 @@ export function addCanvasGame(node, game) {
     }
 
     function onKeyDown(event) {
-        if (activeNode !== node || !isOnCanvas(node) || isTypedIntoEditable(event)) return;
+        if (!active || !isOnCanvas(node) || isTypedIntoEditable(event)) return;
         if (game.keydown(event)) event.preventDefault();
+    }
+
+    function deactivate() {
+        active = false;
     }
 
     function start() {
         lastTime = null;
         lag = 0;
         frame = requestAnimationFrame(tick);
+        document.addEventListener(ACTIVATE, deactivate);
         if (game.keydown) document.addEventListener("keydown", onKeyDown);
     }
 
     function stop() {
         cancelAnimationFrame(frame);
+        document.removeEventListener(ACTIVATE, deactivate);
         document.removeEventListener("keydown", onKeyDown);
-        if (activeNode === node) activeNode = null;
+        active = false;
         holding = false;
     }
 
@@ -85,7 +91,8 @@ export function addCanvasGame(node, game) {
             if (event.type === "pointerdown") {
                 holding = false;
                 if (event.button !== 0) return false;
-                activeNode = node;
+                document.dispatchEvent(new Event(ACTIVATE));
+                active = true;
                 const inside = x >= 0 && x <= field.width && y >= 0 && y <= field.height;
                 if (!game.press || !inside) return false;
                 holding = true;

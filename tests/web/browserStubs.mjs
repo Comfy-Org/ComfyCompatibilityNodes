@@ -1,16 +1,37 @@
 export const frames = new Map()
-export const keyListeners = new Set()
+const listeners = new Map()
 let lastFrameId = 0
 
-globalThis.requestAnimationFrame = (callback) => {
+function listenersOf(type) {
+  if (!listeners.has(type)) listeners.set(type, new Set())
+  return listeners.get(type)
+}
+
+export const keyListeners = listenersOf('keydown')
+
+function requestAnimationFrame(callback) {
   frames.set(++lastFrameId, callback)
   return lastFrameId
 }
-globalThis.cancelAnimationFrame = (id) => frames.delete(id)
-globalThis.document = {
-  addEventListener: (type, listener) => keyListeners.add(listener),
-  removeEventListener: (type, listener) => keyListeners.delete(listener)
+
+function cancelAnimationFrame(id) {
+  frames.delete(id)
 }
+
+const document = {
+  addEventListener(type, listener) {
+    listenersOf(type).add(listener)
+  },
+  removeEventListener(type, listener) {
+    listenersOf(type).delete(listener)
+  },
+  dispatchEvent(event) {
+    for (const listener of [...listenersOf(event.type)]) listener(event)
+    return !event.defaultPrevented
+  }
+}
+
+Object.assign(globalThis, { requestAnimationFrame, cancelAnimationFrame, document })
 
 export function runFrame(time) {
   const due = [...frames.values()]
@@ -18,15 +39,16 @@ export function runFrame(time) {
   for (const callback of due) callback(time)
 }
 
-export function pressKey(which, target = null) {
+export function pressKey(which, { target = null, defaultPrevented = false } = {}) {
   const event = {
+    type: 'keydown',
     which,
     target,
-    defaultPrevented: false,
+    defaultPrevented,
     preventDefault() {
       this.defaultPrevented = true
     }
   }
-  for (const listener of keyListeners) listener(event)
+  document.dispatchEvent(event)
   return event
 }

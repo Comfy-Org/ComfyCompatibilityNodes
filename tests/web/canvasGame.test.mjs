@@ -1,15 +1,17 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { frames, keyListeners, runFrame } from './browserStubs.mjs'
+import { frames, keyListeners, pressKey, runFrame } from './browserStubs.mjs'
 import { addCanvasGame } from '../../web/comfyui_fill-nodes/canvas_game.js'
+
+const secondCopy = await import('../../web/comfyui_fill-nodes/canvas_game.js?second-copy')
 
 const ctx = { save() {}, restore() {}, translate() {} }
 
-function addGame() {
+function addGame(add = addCanvasGame) {
   const calls = []
   const node = {
-    graph: null,
+    graph: { list_of_graphcanvas: [{}] },
     widgets: [],
     onRemoved: () => calls.push('original onRemoved'),
     addCustomWidget(widget) {
@@ -18,7 +20,7 @@ function addGame() {
     },
     setDirtyCanvas() {}
   }
-  addCanvasGame(node, {
+  add(node, {
     name: 'game',
     type: 'test_game',
     padding: 10,
@@ -28,7 +30,10 @@ function addGame() {
     draw: () => calls.push('draw'),
     press: (x, y) => calls.push(['press', x, y]),
     drag: (x, y) => calls.push(['drag', x, y]),
-    keydown: () => true
+    keydown(event) {
+      calls.push(['key', event.which])
+      return true
+    }
   })
   const [widget] = node.widgets
   const drawAt = (y, width = 300, rowHeight = 200) => {
@@ -127,4 +132,26 @@ test('does not step before the field is drawn', () => {
   runFrame(100)
   assert.deepEqual(calls, [])
   node.onRemoved()
+})
+
+function addRunningGame(t, add) {
+  const game = addGame(add)
+  game.node.onAdded()
+  t.after(() => game.node.onRemoved())
+  game.drawAt(40)
+  return game
+}
+
+function keysTaken({ calls }) {
+  return calls.filter((call) => call[0] === 'key')
+}
+
+test('with two copies of the module only the game pressed last takes keys', (t) => {
+  const first = addRunningGame(t)
+  const second = addRunningGame(t, secondCopy.addCanvasGame)
+  first.pointer('pointerdown', [60, 80])
+  second.pointer('pointerdown', [60, 80])
+  pressKey(37)
+  assert.deepEqual(keysTaken(first), [])
+  assert.deepEqual(keysTaken(second), [['key', 37]])
 })

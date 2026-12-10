@@ -98,7 +98,7 @@ test('a key typed into an editable element is ignored and not prevented', (t) =>
       return selector.split(', ').includes('textarea') ? this : null
     }
   }
-  assert.equal(pressKey(LEFT, textarea).defaultPrevented, false)
+  assert.equal(pressKey(LEFT, { target: textarea }).defaultPrevented, false)
   assert.equal(board.column(), before)
 })
 
