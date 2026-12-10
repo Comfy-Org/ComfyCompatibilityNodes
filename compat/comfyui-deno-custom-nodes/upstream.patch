@@ -1,18 +1,109 @@
-From a97bbfa7392456c9012ea885c4af9ae20518cfd2 Mon Sep 17 00:00:00 2001
+From b86d10d210de96ca97de123c4c48a8fc89ab03cc Mon Sep 17 00:00:00 2001
 From: Comfy Compatibility <compat@comfy.org>
 Date: Thu, 10 Dec 2026 02:45:05 -0800
 Subject: [PATCH] Give Resize Box's collapsed size widgets no row, fit LTX
  Sequencer to its rows on Nodes 2.0, keep the loaders, the H3 audio panel and
- Video Compare in sync without drawing, and take an image paste only for the
- one selected loader
+ Video Compare in sync without drawing, take an image paste only for the one
+ selected loader, and recognise the H3 reference loader by its interface
 
 ---
+ deno_minimax_h3_reference.py    |  23 ++++++-
+ tests/test_minimax_h3_audio.py  |  40 ++++++++++++
  web/js/deno_extra_nodes.js      | 111 ++++++++++++++++++++++++++++++--
  web/js/deno_minimax_h3_audio.js |  30 ++++++++-
  web/js/deno_res_helper.js       |   6 +-
  web/js/deno_video_compare.js    |  28 +++++---
- 4 files changed, 157 insertions(+), 18 deletions(-)
+ 6 files changed, 219 insertions(+), 19 deletions(-)
 
+diff --git a/deno_minimax_h3_reference.py b/deno_minimax_h3_reference.py
+index 6881343..a78af4f 100644
+--- a/deno_minimax_h3_reference.py
++++ b/deno_minimax_h3_reference.py
+@@ -249,6 +249,27 @@ def _is_audio_link(value):
+             and type(value[1]) is int)
+ 
+ 
++def _is_deno_reference_loader(origin):
++    """Recognise the DENO reference loader by its interface, not only its class name.
++
++    Its first output is the reference-image bundle type that only this loader emits,
++    and its saved audio_sources number the audio outputs. A renamed or compatible
++    replacement with the same interface is treated like the loader itself.
++    """
++    class_type = origin.get("class_type")
++    if class_type == "DenoMiniMaxH3ReferenceImageLoader":
++        return True
++    if "audio_sources" not in (origin.get("inputs") or {}):
++        return False
++    try:
++        import nodes
++    except ImportError:
++        return False
++    node_class = getattr(nodes, "NODE_CLASS_MAPPINGS", {}).get(class_type)
++    return_types = tuple(getattr(node_class, "RETURN_TYPES", None) or ())
++    return return_types[:1] == (MINIMAX_H3_REFERENCE_IMAGES_TYPE,)
++
++
+ def _ordered_audio_links(ref_audios, dynprompt, ref_video_audios):
+     """Resolve DENO card state before the executor reads any blocked outputs."""
+     values = list((ref_audios or {}).values())
+@@ -263,7 +284,7 @@ def _ordered_audio_links(ref_audios, dynprompt, ref_video_audios):
+         if dynprompt is None:
+             raise ValueError("[DenoMiniMaxH3ReferenceToVideo] Audio links require ComfyUI graph execution.")
+         origin = dynprompt.get_node(value[0])
+-        if origin.get("class_type") != "DenoMiniMaxH3ReferenceImageLoader":
++        if not _is_deno_reference_loader(origin):
+             others.append(value)
+             continue
+         if value[1] not in (2, 3, 4):
+diff --git a/tests/test_minimax_h3_audio.py b/tests/test_minimax_h3_audio.py
+index 0c3a5cc..81cd17a 100644
+--- a/tests/test_minimax_h3_audio.py
++++ b/tests/test_minimax_h3_audio.py
+@@ -231,3 +231,43 @@ def test_preview_has_real_duration_peaks_and_browser_pcm_only(h3, monkeypatch):
+         pcm = np.frombuffer(wav.readframes(4), dtype="<i2").reshape(4, 2)
+         np.testing.assert_allclose(pcm / 32767, source[0].T, atol=1 / 32767)
+     np.testing.assert_array_equal(source[0, 0], [0.0, 0.25, -0.5, 0.75])
++
++
++class ReplacementPrompt(DynamicPrompt):
++    def __init__(self, *enabled, class_type="Replacement Loader"):
++        super().__init__(*enabled)
++        self.graph["loader"]["class_type"] = class_type
++
++
++@pytest.fixture
++def replacement_loader(h3, monkeypatch):
++    module, _audio = h3
++    loader = module.DenoMiniMaxH3ReferenceImageLoader
++
++    class ReplacementLoader:
++        RETURN_TYPES = loader.RETURN_TYPES
++
++    class OtherAudioNode:
++        RETURN_TYPES = ("AUDIO",)
++
++    monkeypatch.setitem(sys.modules["nodes"].NODE_CLASS_MAPPINGS, "Replacement Loader", ReplacementLoader)
++    monkeypatch.setitem(sys.modules["nodes"].NODE_CLASS_MAPPINGS, "Other Audio", OtherAudioNode)
++    return module
++
++
++def test_a_loader_with_the_same_interface_is_numbered_like_the_original(replacement_loader):
++    module = replacement_loader
++    links = {"ref_audio_0": ["loader", 4], "ref_audio_1": ["loader", 2], "ref_audio_2": ["loader", 3]}
++    assert module._ordered_audio_links(links, ReplacementPrompt(True, False, True), None) == [
++        ["loader", 2], ["loader", 4],
++    ]
++    with pytest.raises(ValueError, match="every enabled"):
++        module._ordered_audio_links({"a": ["loader", 4]}, ReplacementPrompt(True, False, True), None)
++
++
++def test_a_node_without_the_bundle_output_stays_standalone_audio(replacement_loader):
++    module = replacement_loader
++    links = {"a": ["loader", 2], "b": ["loader", 3]}
++    assert module._ordered_audio_links(links, ReplacementPrompt(True, False, class_type="Other Audio"), None) == [
++        ["loader", 2], ["loader", 3],
++    ]
 diff --git a/web/js/deno_extra_nodes.js b/web/js/deno_extra_nodes.js
 index 83fa39d..0db6d80 100644
 --- a/web/js/deno_extra_nodes.js
