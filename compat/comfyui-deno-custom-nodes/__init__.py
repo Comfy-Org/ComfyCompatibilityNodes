@@ -44,7 +44,8 @@ PACK = CompatPack(
             issue=(
                 "The H3 Reference Image Loader renders its image cards and its audio panel from its widgets only in "
                 "onDrawBackground, which Nodes 2.0 never calls, so after a programmatic change to its images or "
-                "audio sources the cards and audio rows stay stale, and its connection note does not follow link changes"
+                "audio sources the cards and audio rows stay stale, and its connection note does not follow link "
+                "changes"
             ),
         ),
         CompatNode(
