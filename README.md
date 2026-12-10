@@ -1,6 +1,6 @@
 # Comfy Compatibility Nodes
 
-This pack provides Nodes 2.0-safe stand-ins for custom nodes that don't work on Nodes 2.0. Each stand-in runs the original node's own code and has the same inputs and outputs, so swapping keeps every link and widget value.
+This pack provides Nodes 2.0-safe stand-ins for custom nodes that don't work on Nodes 2.0. Each stand-in runs the original node's own code and has the same inputs and outputs, so swapping keeps every link and widget value. A node that adds widgets or inputs when it loads, such as a LoRA stack's rows, keeps them only on a frontend that configures a swapped node from the saved one.
 
 Nothing is swapped silently. When a workflow with an affected node opens while Nodes 2.0 is on, ComfyUI asks:
 
@@ -16,7 +16,7 @@ Each folder can carry a patch for the original pack (`compat/<pack id>/upstream.
 
 ## Requirements
 - ComfyUI with the `compatibility` node replacement kind (stacked on Comfy-Org/ComfyUI#17871).
-- A ComfyUI frontend that offers compatibility replacements (stacked on Comfy-Org/ComfyUI_frontend#24054 and #23917).
+- A ComfyUI frontend that offers compatibility replacements (stacked on Comfy-Org/ComfyUI_frontend#24054 and #23917), and that configures a swapped node from the saved one; without that, a swap drops any widget or input the node added when it loaded.
 - The original pack must be installed. A folder whose original pack is missing registers nothing.
 
 ## Layout
