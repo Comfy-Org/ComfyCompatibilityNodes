@@ -69,9 +69,10 @@ function makeLoader({ h3 = false } = {}) {
     ...(h3 && { setupReferenceAudio: setupH3AudioPanel, outputSizeHint: false, maxImages: 9 })
   })
   Object.assign(globalThis.__denoTestApp.canvas, {
-    emitBeforeChange: () => calls.push('before'),
-    emitAfterChange: () => calls.push('after')
+    emitBeforeChange: () => calls.push(['before', state()]),
+    emitAfterChange: () => calls.push(['after', state()])
   })
+  const state = () => node.widgets.map((widget) => widget.value).join('|')
   const node = Object.create(nodeType.prototype)
   const widgets = [domWidget('image_paths', ''), domWidget('disabled_image_paths', '')]
   if (h3) widgets.push(domWidget('audio_sources', '[]'))
@@ -108,7 +109,9 @@ function makeLoader({ h3 = false } = {}) {
     return draw?.apply(this, arguments)
   }
   const widget = (name) => widgets.find((entry) => entry.name === name)
-  return { node, calls, widget }
+  const steps = () => calls.map(([event]) => event)
+  const changed = () => calls.length === 2 && calls[0][1] !== calls[1][1]
+  return { node, steps, changed, widget }
 }
 
 function descendants(element, matches, found = []) {
@@ -155,13 +158,23 @@ test('a panel commit renders the rows once', async () => {
   assert.equal(renders, 1)
 })
 
+test('a panel commit is one undo step', async () => {
+  const { node, steps, changed, widget } = makeLoader({ h3: true })
+  await Promise.resolve()
+  widget('audio_sources').value = TWO_AUDIO_ROWS
+  const [toggle] = descendants(node.panel, (element) => element.dataset?.denoAudioUse)
+  toggle.onclick()
+  assert.deepEqual(steps(), ['before', 'after'])
+  assert.ok(changed(), 'the edit lands between the two events')
+})
+
 test('a card toggle on core-style widgets is still one undo step', () => {
-  const { node, calls, widget } = makeLoader()
+  const { node, steps, changed, widget } = makeLoader()
   widget('image_paths').value = 'a.png\nb.png'
-  calls.length = 0
   cards(node)[0].onclick(new Event('click', { cancelable: true }))
   assert.equal(widget('disabled_image_paths').value, 'a.png')
-  assert.deepEqual(calls, ['before', 'after'])
+  assert.deepEqual(steps(), ['before', 'after'])
+  assert.ok(changed(), 'the edit lands between the two events')
 })
 
 const lines = (value) => value.split('\n').filter(Boolean)
@@ -206,11 +219,11 @@ for (const [name, edit] of Object.entries(EDITS)) {
     const loader = makeLoader()
     loader.widget('image_paths').value = 'a.png\nb.png\nc.png'
     loader.widget('disabled_image_paths').value = 'b.png'
-    loader.calls.length = 0
     const renders = watchRenders(loader.node, loader.widget)
     const expected = await edit(loader)
     assert.deepEqual([loader.widget('image_paths').value, loader.widget('disabled_image_paths').value], expected)
     assert.deepEqual(renders, [true])
-    assert.deepEqual(loader.calls, ['before', 'after'])
+    assert.deepEqual(loader.steps(), ['before', 'after'])
+    assert.ok(loader.changed(), 'the edit lands between the two events')
   })
 }

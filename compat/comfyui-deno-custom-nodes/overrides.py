@@ -74,9 +74,7 @@ def ordered_audio_links(original_module, ref_audios, dynprompt, ref_video_audios
         raise ValueError("[DenoMiniMaxH3ReferenceToVideo] The same DENO audio output is connected more than once.")
     expected_slots = [index + 2 for index, row in enumerate(rows) if row["enabled"]]
     if any(slot >= len(rows) + 2 for slot in connected_slots):
-        raise ValueError(
-            "[DenoMiniMaxH3ReferenceToVideo] An audio output has no saved file. Reconnect the loader's audio outputs."
-        )
+        raise ValueError("[DenoMiniMaxH3ReferenceToVideo] An audio output has no saved file. Reconnect the loader's audio outputs.")
     if not set(expected_slots).issubset(connected_slots):
         raise ValueError(
             "[DenoMiniMaxH3ReferenceToVideo] Connect every enabled audio output from the DENO reference "
