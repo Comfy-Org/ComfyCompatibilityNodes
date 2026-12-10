@@ -1,15 +1,14 @@
 // Pruned from rgthree-comfy at bc48c6a (MIT, see LICENSE), for the "Power Lora Loader (rgthree) (Compat)" stand-in:
 // web/comfyui/power_lora_loader.js, base_node.js, utils_widgets.js, utils_canvas.js and utils_menu.js,
 // and web/common/shared_utils.js.
-// rgthree's own modules are imported by the URLs rgthree and the extension loader import them by,
-// so they are the instances already running, never a second copy.
+// rgthree's route modules are imported by the URLs rgthree imports them by, and its folder's modules through
+// originalModule, so each is the instance already running, never a second copy.
 import { app } from '../../../scripts/app.js'
-import { api } from '../../../scripts/api.js'
 import { LORA_INFO_SERVICE } from '../../../rgthree/common/model_info_service.js'
 import { rgthreeApi } from '../../../rgthree/common/rgthree_api.js'
 import { RgthreeHelpDialog } from '../../../rgthree/common/dialog.js'
 import { rgthreeConfig } from '../../../rgthree/config.js'
-import { scopedExtension } from '../compatExtension.js'
+import { originalModule, scopedExtension } from '../compatExtension.js'
 import {
   isLoraRow,
   loraRowItems,
@@ -24,23 +23,15 @@ const PROP_VALUE_SHOW_STRENGTHS_SINGLE = 'Single Strength'
 const PROP_VALUE_SHOW_STRENGTHS_SEPARATE = 'Separate Model & Clip'
 const DEFAULT_LORA_WIDGET_DATA = { on: true, lora: null, strength: 1, strengthTwo: null }
 const OUT_OF_RANGE_COLOR = '#c66'
-const RGTHREE_ENTRY = /^\/extensions\/[^/]+\/rgthree\.js$/
+const RGTHREE_FOLDERS = ['rgthree-comfy']
 
 let rgthree = {}
 let rgthreeFolderModules = null
 
 function loadRgthreeFolderModules() {
-  rgthreeFolderModules ??= api
-    .getExtensions()
-    .then((extensions) => {
-      const entry = extensions.find((extension) => RGTHREE_ENTRY.test(extension))
-      if (!entry) return {}
-      const sibling = (file) => import(api.fileURL(entry.replace(/rgthree\.js$/, file)))
-      return Promise.all([sibling('rgthree.js'), sibling('utils.js'), sibling('dialog_info.js')]).then(
-        (modules) => Object.assign({}, ...modules)
-      )
-    })
-    .catch(() => ({}))
+  rgthreeFolderModules ??= Promise.all(
+    ['rgthree.js', 'utils.js', 'dialog_info.js'].map((file) => originalModule(RGTHREE_FOLDERS, file))
+  ).then((modules) => Object.assign({}, ...modules))
   return rgthreeFolderModules
 }
 

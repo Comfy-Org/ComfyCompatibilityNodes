@@ -26,7 +26,7 @@ It uses rgthree's own code, not copies, for:
 - the connections layout menu: `addConnectionLayoutSupport` (`utils.js`);
 - loading values from API JSON: `rgthree.loadingApiJson` (`rgthree.js`), read when the node is added rather than after a timer.
 
-The `/rgthree/...` modules are imported by relative paths that resolve to the URLs rgthree's own modules import them by. `rgthree.js`, `utils.js` and `dialog_info.js` sit in rgthree's extension folder, whose name can differ, so the stand-in finds that folder in ComfyUI's extension list and imports each file by the exact URL the extension loader used. Either way each is the module instance already running, so nothing of rgthree's runs twice. These imports reach outside `web/`. The same instance matters: `utils.js` replaces `api.getNodeDefs` when it first runs.
+The `/rgthree/...` modules are imported by relative paths that resolve to the URLs rgthree's own modules import them by. `rgthree.js`, `utils.js` and `dialog_info.js` sit in rgthree's extension folder, so the stand-in gets them through `originalModule(['rgthree-comfy'], file)` (`compatExtension.js`), which imports each by the URL the extension loader used. Without that folder loaded, each is null and the stand-in leaves out Show Info's dialog, help, the layout menu and API JSON loading. Either way each is the module instance already running, so nothing of rgthree's runs twice. These imports reach outside `web/`. The same instance matters: `utils.js` replaces `api.getNodeDefs` when it first runs.
 
 Dropping a workflow onto the stand-in already runs rgthree's own import, which hooks every node type.
 

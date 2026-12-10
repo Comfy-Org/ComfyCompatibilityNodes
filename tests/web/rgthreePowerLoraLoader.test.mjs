@@ -1,19 +1,11 @@
 import assert from 'node:assert/strict'
-import { registerHooks } from 'node:module'
 import { before, beforeEach, test } from 'node:test'
 
-const TYPE = 'Power Lora Loader (rgthree) (Compat)'
-const dataModule = (source) => 'data:text/javascript,' + encodeURIComponent(source)
+import { stubModules } from './stubModules.mjs'
 
-const STUBS = {
-  '/scripts/app.js': 'export const app = globalThis.powerLoraTest.app',
-  '/scripts/api.js': 'export const api = globalThis.powerLoraTest.api',
-  '/rgthree/common/model_info_service.js':
-    'export const LORA_INFO_SERVICE = globalThis.powerLoraTest.loraInfoService',
-  '/rgthree/common/rgthree_api.js': 'export const rgthreeApi = globalThis.powerLoraTest.rgthreeApi',
-  '/rgthree/common/dialog.js': 'export class RgthreeHelpDialog {}',
-  '/rgthree/config.js': 'export const rgthreeConfig = {}'
-}
+const TYPE = 'Power Lora Loader (rgthree) (Compat)'
+const BASE = 'http://comfy.test'
+const FOLDER = '/extensions/rgthree-comfy/'
 
 const RGTHREE_FOLDER = {
   'rgthree.js': 'export const rgthree = globalThis.powerLoraTest.rgthree',
@@ -27,20 +19,23 @@ const RGTHREE_FOLDER = {
     }`
 }
 
-registerHooks({
-  resolve(specifier, context, nextResolve) {
-    if (specifier.startsWith('.') && context.parentURL?.startsWith('file:')) {
-      const { pathname } = new URL(specifier, context.parentURL)
-      const stub = Object.keys(STUBS).find((suffix) => pathname.endsWith(suffix))
-      if (stub) return { url: dataModule(STUBS[stub]), shortCircuit: true }
-    }
-    return nextResolve(specifier, context)
-  }
+stubModules({
+  paths: {
+    '/scripts/app.js': 'export const app = globalThis.powerLoraTest.app',
+    '/scripts/api.js': 'export const api = globalThis.powerLoraTest.api',
+    '/rgthree/common/model_info_service.js':
+      'export const LORA_INFO_SERVICE = globalThis.powerLoraTest.loraInfoService',
+    '/rgthree/common/rgthree_api.js': 'export const rgthreeApi = globalThis.powerLoraTest.rgthreeApi',
+    '/rgthree/common/dialog.js': 'export class RgthreeHelpDialog {}',
+    '/rgthree/config.js': 'export const rgthreeConfig = {}'
+  },
+  urls: Object.fromEntries(Object.entries(RGTHREE_FOLDER).map(([file, source]) => [BASE + FOLDER + file, source]))
 })
 
 const events = []
 const calls = []
 const extensions = []
+const loadedExtensions = ['/extensions/other-pack/rgthree.js', ...Object.keys(RGTHREE_FOLDER).map((file) => FOLDER + file)]
 const rgthree = { loadingApiJson: null }
 
 globalThis.LiteGraph = { NODE_WIDGET_HEIGHT: 20 }
@@ -55,8 +50,8 @@ globalThis.powerLoraTest = {
     registerExtension: (extension) => extensions.push(extension)
   },
   api: {
-    getExtensions: async () => ['/extensions/other-pack/rgthree_like.js', '/extensions/rgthree-comfy/rgthree.js'],
-    fileURL: (path) => dataModule(RGTHREE_FOLDER[path.replace('/extensions/rgthree-comfy/', '')])
+    getExtensions: async () => loadedExtensions,
+    fileURL: (path) => BASE + path
   },
   loraInfoService: { getInfo: async () => null },
   rgthreeApi: { getLoras: async () => [{ file: 'a.safetensors' }] }
@@ -211,4 +206,28 @@ test('a node added outside an API JSON load keeps its rows', () => {
   const node = loadedNode()
   node.onAdded()
   assert.deepEqual(savedRows(node), ROWS)
+})
+
+test("without rgthree's folder loaded, the stand-in keeps its rows and menu and leaves out rgthree's extras", async () => {
+  loadedExtensions.length = 0
+  await import('../../web/rgthree-comfy/power_lora_loader.js?without-rgthree-folder')
+  class Bare extends ComfyNodeStub {}
+  await extensions.at(-1).beforeRegisterNodeDef(Bare, { name: TYPE })
+  const node = new Bare()
+  node.onNodeCreated()
+  node.configure({ id: 1, widgets_values: ROWS })
+  assert.deepEqual(savedRows(node), ROWS)
+  const options = []
+  node.getExtraMenuOptions(null, options)
+  assert.deepEqual(contents(options).slice(0, 2), ['LoRA rows', null])
+  assert.equal(options.length, 2)
+  node.getSlotMenuOptions({ widget: rowWidgets(node)[0] })[0].callback()
+  rgthree.loadingApiJson = { 1: { class_type: TYPE, inputs: { lora_1: ROWS[0] } } }
+  try {
+    node.onAdded()
+  } finally {
+    rgthree.loadingApiJson = null
+  }
+  assert.deepEqual(savedRows(node), ROWS)
+  assert.deepEqual(calls, [])
 })
