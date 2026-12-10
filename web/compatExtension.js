@@ -65,7 +65,7 @@ function scopedAugmentations(extensionName, own, augmentations) {
 
 /**
  * Named `Comfy.Compat.<pack>.<name>`; its hooks and widgetAugmentations reach only nodes of a type in `types`.
- * Throws on any other hook, a malformed widget augmentation, an empty or non-string pack or name, or unless `types` is a non-empty list of ` (Compat)` names.
+ * Throws at load on a bad pack, name, `types`, hook or widget augmentation.
  */
 export function scopedExtension({ pack, name, types, widgetAugmentations, ...hooks }) {
   if (typeof pack !== 'string' || !pack || typeof name !== 'string' || !name)
