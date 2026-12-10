@@ -16,8 +16,6 @@ const AUGMENTATION_FIELDS = new Map([
 ])
 
 function augmentationProblem(augmentation, own, ids) {
-  if (typeof augmentation !== 'object' || augmentation === null)
-    return 'each widget augmentation must be an object'
   const { id, kind, target } = augmentation
   if (typeof id !== 'string' || !id)
     return 'each widget augmentation needs a non-empty string id'
@@ -28,11 +26,16 @@ function augmentationProblem(augmentation, own, ids) {
     if (typeof augmentation[field] !== type)
       return `widget augmentation ${id} needs ${field} to be a ${type}`
   if (typeof target === 'function') return undefined
-  if (typeof target?.nodeType !== 'string' || typeof target.widgetName !== 'string')
+  if (typeof target.nodeType !== 'string' || typeof target.widgetName !== 'string')
     return `widget augmentation ${id} needs a target function or a nodeType and widgetName`
   if (!own.has(target.nodeType))
     return `widget augmentation ${id} targets ${target.nodeType}, which is not in types`
   return undefined
+}
+
+function scopedTarget(target, own) {
+  if (typeof target === 'function') return (widget) => own.has(widget.nodeType) && target(widget)
+  return Object.freeze({ nodeType: target?.nodeType, widgetName: target?.widgetName })
 }
 
 function scopedAugmentations(extensionName, own, augmentations) {
@@ -40,15 +43,15 @@ function scopedAugmentations(extensionName, own, augmentations) {
     throw new Error(`${extensionName}: widgetAugmentations must be a list`)
   const ids = new Set()
   return Array.from(augmentations, (augmentation) => {
-    const problem = augmentationProblem(augmentation, own, ids)
+    if (typeof augmentation !== 'object' || augmentation === null)
+      throw new Error(`${extensionName}: each widget augmentation must be an object`)
+    const scoped = Object.create(augmentation, {
+      target: { value: scopedTarget(augmentation.target, own), enumerable: true }
+    })
+    const problem = augmentationProblem(scoped, own, ids)
     if (problem) throw new Error(`${extensionName}: ${problem}`)
-    ids.add(augmentation.id)
-    const { target } = augmentation
-    if (typeof target !== 'function') return augmentation
-    return {
-      ...augmentation,
-      target: (widget) => own.has(widget.nodeType) && target(widget)
-    }
+    ids.add(scoped.id)
+    return scoped
   })
 }
 

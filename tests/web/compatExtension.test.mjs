@@ -141,6 +141,50 @@ test('a frontend with widget augmentations offers them on its own types only', (
   assert.equal(extension.widgetAugmentations[1].text('abc'), '3 characters')
 })
 
+test('a frontend with widget augmentations gets every field and only the targets checked at load', () => {
+  class Action {
+    id = 'action'
+    kind = 'text-action'
+    label = 'Trim'
+    transform(value) {
+      return value.trim()
+    }
+    target() {
+      return true
+    }
+  }
+  const target = { nodeType: 'A (Compat)', widgetName: 'text' }
+  const fixed = { ...hint, id: 'fixed', target }
+  const rewriting = {
+    ...hint,
+    id: 'rewriting',
+    target: () => false,
+    text() {
+      this.target = () => true
+    }
+  }
+  const extension = scopedExtension({
+    pack: 'p',
+    name: 'n',
+    types: ['A (Compat)'],
+    widgetAugmentations: [new Action(), fixed, rewriting]
+  })
+  const [action, , rewritten] = extension.widgetAugmentations
+  assert.equal(action.label, 'Trim')
+  assert.equal(action.transform(' x '), 'x')
+  target.nodeType = 'KSampler'
+  fixed.target = () => true
+  assert.throws(() => rewritten.text(''), TypeError)
+  assert.deepEqual(
+    hostWithWidgetAugmentations(extension, { nodeType: 'KSampler', widgetName: 'text' }),
+    []
+  )
+  assert.deepEqual(
+    hostWithWidgetAugmentations(extension, { nodeType: 'A (Compat)', widgetName: 'text' }),
+    ['action', 'fixed']
+  )
+})
+
 test('a frontend without widget augmentations runs only the declared hooks', () => {
   const calls = []
   const options = {
