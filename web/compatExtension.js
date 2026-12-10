@@ -33,3 +33,57 @@ export function scopedExtension({ pack, name, types, ...hooks }) {
   }
   return extension
 }
+
+const SCHEME = /^[a-z][a-z\d+.-]*:/i
+const EXTENSION_ENTRY = /^\/extensions\/([^/]+)\/(.+)$/
+
+let loadedExtensions = null
+
+function extensionList(api) {
+  loadedExtensions ??= api
+    .getExtensions()
+    .then((extensions) => {
+      if (!Array.isArray(extensions)) throw new Error('the extension list is not a list')
+      return extensions
+    })
+    .catch((error) => {
+      loadedExtensions = null
+      throw error
+    })
+  return loadedExtensions
+}
+
+function isPlainPath(file) {
+  return (
+    typeof file === 'string' &&
+    !SCHEME.test(file) &&
+    !/[\\?#]/.test(file) &&
+    file.split('/').every((part) => part && part !== '.' && part !== '..')
+  )
+}
+
+function isEntryFor(extension, folder, file) {
+  const [, quotedFolder, path] = EXTENSION_ENTRY.exec(extension) ?? []
+  return path === file && decodeURIComponent(quotedFolder).toLowerCase() === folder.toLowerCase()
+}
+
+/** The instance of the original's module `file` (a plain path) that the extension loader imported from one of `folders`, else null.
+ *  Rejects on bad arguments; a failure to list or import warns and gives null. */
+export async function originalModule(folders, file) {
+  if (!Array.isArray(folders) || !folders.length || folders.some((folder) => typeof folder !== 'string' || !folder))
+    throw new Error("originalModule: folders must list the original's folder names")
+  if (!isPlainPath(file))
+    throw new Error(`originalModule: ${String(file)} is not a plain path inside the original's folder`)
+  try {
+    const { api } = await import('../../scripts/api.js')
+    const extensions = await extensionList(api)
+    for (const folder of folders) {
+      const entry = extensions.find((extension) => isEntryFor(extension, folder, file))
+      if (entry) return await import(api.fileURL(entry))
+    }
+    return null
+  } catch (error) {
+    console.warn(`originalModule: could not load ${file} from ${folders.join(', ')}`, error)
+    return null
+  }
+}
