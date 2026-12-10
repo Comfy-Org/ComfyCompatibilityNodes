@@ -10,6 +10,13 @@ beforeEach(() => {
   calls.length = 0
 })
 
+test('a new node, created without widgets, gets its header and Add Lora button', () => {
+  assert.deepEqual(
+    newNode().widgets.map((widget) => widget.name),
+    ['divider', 'PowerLoraLoaderHeaderWidget', 'divider', '➕ Add Lora']
+  )
+})
+
 test('a saved node loads back with every row, and saves the same values again', () => {
   const node = loadedNode()
   assert.deepEqual(

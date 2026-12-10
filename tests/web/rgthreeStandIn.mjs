@@ -75,20 +75,24 @@ export async function loadStandIn({ rgthreeFolderLoaded }) {
   class ComfyNodeStub {
     constructor() {
       this.type = TYPE
-      this.widgets = []
+      this.inputs = []
+      this.outputs = []
       this.properties = {}
-      this.size = [200, 100]
-      this.pos = [0, 0]
+      this.size = [140, 60]
+      this.pos = [10, 10]
     }
     addCustomWidget(widget) {
+      this.widgets ??= []
       this.widgets.push(widget)
       return widget
     }
     removeWidget(widget) {
-      this.widgets.splice(this.widgets.indexOf(widget), 1)
+      const index = this.widgets?.indexOf(widget) ?? -1
+      if (index === -1) throw new Error('Widget not found on this node')
+      this.widgets.splice(index, 1)
     }
     computeSize() {
-      return [200, 20 * this.widgets.length]
+      return [140, 20 * (this.widgets?.length ?? 0)]
     }
     setDirtyCanvas() {
       events.push('dirty')
