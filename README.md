@@ -50,7 +50,7 @@ app.registerExtension(
   })
 )
 ```
-- `scopedExtension` accepts only `beforeRegisterNodeDef` (matched on `nodeData.name`) and `nodeCreated` (matched on `node.comfyClass`), and only types ending in ` (Compat)`. Anything app-wide, such as `setup`, is refused.
+- `scopedExtension` accepts only `beforeRegisterNodeDef` (matched on `nodeData.name`), `nodeCreated` (matched on `node.comfyClass`) and `widgetAugmentations` (each `target` matches only widgets whose `nodeType` is one of `types`), and only types ending in ` (Compat)`. Anything app-wide, such as `setup`, is refused.
 - A stand-in is registered only when its original pack is installed, so code for a folder whose original is missing matches nothing and does nothing.
 - Import the app relatively, as above: the URL contains this pack's install folder name, which varies.
 - Nothing else global either: no patching of LiteGraph or app prototypes, and no listeners outside the node's own widgets.
@@ -78,6 +78,7 @@ PACK = CompatPack(
 )
 ```
 - The compat class delegates the attributes ComfyUI reads from a V1 node (`V1_NODE_ATTRIBUTES` in `comfy_compat/delegate.py`), except `FUNCTION`, which runs the original, and `RELATIVE_PYTHON_MODULE`, which stays the compat pack's. Each class read looks the original up in `NODE_CLASS_MAPPINGS`, never at import, so load order doesn't matter; an instance keeps the original instance it was created with. The original must be a V1 class loaded from `custom_nodes/<pack id>` (its `RELATIVE_PYTHON_MODULE`); otherwise the compat node is invalid. Execution is the original instance's own `FUNCTION` method, so an async original stays async.
+- `CompatNode(run=...)` is for a stand-in whose original is special-cased by its `class_type` somewhere the stand-in's type can't match. It is called as `run(original_instance, **inputs)` in place of the original's `FUNCTION`, and must return what the original would there.
 - A folder with only an upstream patch and no stand-in nodes sets `issue="<what the patch fixes>"` instead of `nodes`. PATCHES.md still lists it.
 - `state` is set by hand. Nothing in this pack reads upstream repos.
 - The pack is matched by its lowercased folder name. A registry install uses the registry id as the folder name. A clone renamed to something else is not matched.

@@ -31,10 +31,35 @@ test('runs its hooks for its own types', async () => {
   assert.deepEqual(calls, ['mxSeed (Compat)', 'mxSeed (Compat)'])
 })
 
+test('widget augmentations target only widgets of its own types', () => {
+  const suggest = () => ['x']
+  const [byFunction, byWidget] = scopedExtension({
+    pack: 'p',
+    name: 'n',
+    types: ['A (Compat)'],
+    widgetAugmentations: [
+      { id: 'f', kind: 'text-completion', suggest, target: () => true },
+      {
+        id: 'w',
+        kind: 'hint',
+        target: { nodeType: 'A (Compat)', widgetName: 'text' }
+      }
+    ]
+  }).widgetAugmentations
+  assert.equal(byFunction.suggest, suggest)
+  assert.equal(byFunction.kind, 'text-completion')
+  assert.equal(byFunction.target({ nodeType: 'A (Compat)', widgetName: 'any' }), true)
+  assert.equal(byFunction.target({ nodeType: 'A', widgetName: 'any' }), false)
+  assert.equal(byWidget.target({ nodeType: 'A (Compat)', widgetName: 'text' }), true)
+  assert.equal(byWidget.target({ nodeType: 'A (Compat)', widgetName: 'other' }), false)
+  assert.equal(byWidget.target({ nodeType: 'B (Compat)', widgetName: 'text' }), false)
+})
+
 test('refuses app-wide hooks and types that are not stand-ins', () => {
   const scoped = (options) => () =>
     scopedExtension({ pack: 'p', name: 'n', types: ['A (Compat)'], ...options })
   assert.throws(scoped({ setup() {} }), /setup is not a per-node hook/)
   assert.throws(scoped({ constructor() {} }), /not a per-node hook/)
   assert.throws(scoped({ types: ['KSampler'] }), /KSampler is not a compat type/)
+  assert.throws(scoped({ widgetAugmentations: {} }), /must be a list/)
 })
