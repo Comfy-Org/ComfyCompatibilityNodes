@@ -47,7 +47,7 @@ function addTetris(t) {
   const node = {
     comfyClass: 'FL_TetrisGame (Compat)',
     widgets: [],
-    graph: null,
+    graph: { list_of_graphcanvas: [{}] },
     addWidget(type, name, value, callback) {
       const widget = { type, name, value, callback }
       this.widgets.push(widget)
@@ -144,4 +144,14 @@ test('removing the active board removes its listener and leaves no game active',
   const readded = removed.column()
   assert.equal(pressKey(LEFT).defaultPrevented, false, 'a board added back waits for a press')
   assert.equal(removed.column(), readded)
+})
+
+test('a pressed board whose graph is no longer on the canvas leaves the key alone', (t) => {
+  const board = addTetris(t)
+  fallIntoView()
+  board.press()
+  board.node.graph.list_of_graphcanvas = []
+  const before = board.column()
+  assert.equal(pressKey(LEFT).defaultPrevented, false)
+  assert.equal(board.column(), before)
 })

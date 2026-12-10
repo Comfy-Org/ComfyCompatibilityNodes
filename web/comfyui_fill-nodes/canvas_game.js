@@ -9,8 +9,12 @@ function isTypedIntoEditable(event) {
     return Boolean(target?.isContentEditable || target?.closest?.(EDITABLE));
 }
 
+function isOnCanvas(node) {
+    return Boolean(node.graph.list_of_graphcanvas?.length);
+}
+
 /** Adds `game` to `node` as one canvas widget that steps while the node is in a graph.
- * Keys go only to the game pressed last. */
+ * Keys go only to the game pressed last, while its graph is on the canvas. */
 export function addCanvasGame(node, game) {
     let field = null;
     let holding = false;
@@ -27,7 +31,7 @@ export function addCanvasGame(node, game) {
     }
 
     function onKeyDown(event) {
-        if (activeNode !== node || isTypedIntoEditable(event)) return;
+        if (activeNode !== node || !isOnCanvas(node) || isTypedIntoEditable(event)) return;
         if (game.keydown(event)) event.preventDefault();
     }
 
