@@ -1,19 +1,20 @@
-From b86d10d210de96ca97de123c4c48a8fc89ab03cc Mon Sep 17 00:00:00 2001
+From 13b46ad171a7f2447dd7e1d64153107a6fd48cb4 Mon Sep 17 00:00:00 2001
 From: Comfy Compatibility <compat@comfy.org>
 Date: Thu, 10 Dec 2026 02:45:05 -0800
 Subject: [PATCH] Give Resize Box's collapsed size widgets no row, fit LTX
  Sequencer to its rows on Nodes 2.0, keep the loaders, the H3 audio panel and
- Video Compare in sync without drawing, take an image paste only for the one
- selected loader, and recognise the H3 reference loader by its interface
+ Video Compare in sync without drawing, record loader edits as undo steps,
+ take an image paste only for the one selected loader, and recognise the H3
+ reference loader by its interface
 
 ---
- deno_minimax_h3_reference.py    |  23 ++++++-
- tests/test_minimax_h3_audio.py  |  40 ++++++++++++
- web/js/deno_extra_nodes.js      | 111 ++++++++++++++++++++++++++++++--
- web/js/deno_minimax_h3_audio.js |  30 ++++++++-
+ deno_minimax_h3_reference.py    |  23 +++++-
+ tests/test_minimax_h3_audio.py  |  40 ++++++++++
+ web/js/deno_extra_nodes.js      | 131 ++++++++++++++++++++++++++++++--
+ web/js/deno_minimax_h3_audio.js |  33 +++++++-
  web/js/deno_res_helper.js       |   6 +-
- web/js/deno_video_compare.js    |  28 +++++---
- 6 files changed, 219 insertions(+), 19 deletions(-)
+ web/js/deno_video_compare.js    |  28 ++++---
+ 6 files changed, 239 insertions(+), 22 deletions(-)
 
 diff --git a/deno_minimax_h3_reference.py b/deno_minimax_h3_reference.py
 index 6881343..a78af4f 100644
@@ -105,10 +106,31 @@ index 0c3a5cc..81cd17a 100644
 +        ["loader", 2], ["loader", 3],
 +    ]
 diff --git a/web/js/deno_extra_nodes.js b/web/js/deno_extra_nodes.js
-index 83fa39d..0db6d80 100644
+index 83fa39d..1e5fdf6 100644
 --- a/web/js/deno_extra_nodes.js
 +++ b/web/js/deno_extra_nodes.js
-@@ -1924,7 +1924,7 @@ function setupMultiImageLoader(node, options = {}) {
+@@ -1089,7 +1089,10 @@ function setupMultiImageLoader(node, options = {}) {
+         renderedDisabledValue = disabledWidget?.value;
+     }
+ 
+-    function setDisabledPaths(paths) {
++    const setDisabledPaths = asUndoStep(() => node.graph, writeDisabledPaths);
++    const setPaths = asUndoStep(() => node.graph, writePaths);
++
++    function writeDisabledPaths(paths) {
+         if (!disabledWidget) {
+             showLoaderToast("Restart ComfyUI and refresh this page to enable image toggles.");
+             return;
+@@ -1103,7 +1106,7 @@ function setupMultiImageLoader(node, options = {}) {
+         refreshOutputSizeHint();
+     }
+ 
+-    function setPaths(paths) {
++    function writePaths(paths) {
+         const deduped = paths.filter(Boolean);
+         pathsWidget.value = deduped.join("\n");
+         if (disabledWidget) {
+@@ -1924,7 +1927,7 @@ function setupMultiImageLoader(node, options = {}) {
      });
  
      const pasteHandler = (event) => {
@@ -117,7 +139,7 @@ index 83fa39d..0db6d80 100644
              return;
          }
          const files = Array.from(event.clipboardData?.items || [])
-@@ -1939,13 +1939,32 @@ function setupMultiImageLoader(node, options = {}) {
+@@ -1939,13 +1942,32 @@ function setupMultiImageLoader(node, options = {}) {
          uploadFiles(files);
      };
  
@@ -152,7 +174,7 @@ index 83fa39d..0db6d80 100644
          originalRemoved?.apply(this, arguments);
      };
  
-@@ -1955,6 +1974,15 @@ function setupMultiImageLoader(node, options = {}) {
+@@ -1955,6 +1977,15 @@ function setupMultiImageLoader(node, options = {}) {
          syncLoaderStateFromWidget();
      };
  
@@ -168,13 +190,14 @@ index 83fa39d..0db6d80 100644
      setTimeout(syncLoaderStateFromWidget, 50);
      setTimeout(syncLoaderStateFromWidget, 250);
      node._denoUpdateLoaderVisibility?.();
-@@ -1965,7 +1993,13 @@ function setupMultiImageLoader(node, options = {}) {
+@@ -1965,7 +1996,14 @@ function setupMultiImageLoader(node, options = {}) {
      if (options.referenceAudio && getWidget(node, "audio_sources")) {
          hideSerializedWidget(getWidget(node, "audio_sources"));
          grid.style.minHeight = "64px";
 -        setupH3AudioPanel(node, container, { app, api, createActionButton, gallery: grid });
 +        setupH3AudioPanel(node, container, {
 +            app,
++            asUndoStep,
 +            api,
 +            createActionButton,
 +            gallery: grid,
@@ -183,7 +206,7 @@ index 83fa39d..0db6d80 100644
      }
  }
  
-@@ -4023,6 +4057,20 @@ function fitSequencerVisibleSize(node, width = node?.size?.[0] ?? 360) {
+@@ -4023,6 +4061,20 @@ function fitSequencerVisibleSize(node, width = node?.size?.[0] ?? 360) {
          return;
      }
      if (isSequencerVueNodesMode()) {
@@ -204,7 +227,7 @@ index 83fa39d..0db6d80 100644
          node.__denoSequencerInitialAutoFitPending = false;
          clearSequencerHostRestoreSizingPending(node);
          return;
-@@ -4576,6 +4624,10 @@ function readUpstreamImageCount(node) {
+@@ -4576,6 +4628,10 @@ function readUpstreamImageCount(node) {
          if (!isLoaderNode(loaderNode)) {
              return null;
          }
@@ -215,10 +238,22 @@ index 83fa39d..0db6d80 100644
          if (typeof loaderNode._denoImageCount === "number") {
              return loaderNode._denoImageCount;
          }
-@@ -4784,6 +4836,57 @@ function hideWidget(widget) {
+@@ -4784,6 +4840,69 @@ function hideWidget(widget) {
      }
  }
  
++function asUndoStep(getGraph, change) {
++    return function (...args) {
++        const graph = getGraph();
++        graph?.beforeChange?.();
++        try {
++            return change.apply(this, args);
++        } finally {
++            graph?.afterChange?.();
++        }
++    };
++}
++
 +function syncLoaderStateWhenSet(widget, sync) {
 +    if (!widget || Object.prototype.hasOwnProperty.call(widget, "value")) {
 +        return;
@@ -274,7 +309,7 @@ index 83fa39d..0db6d80 100644
      if (!widget) {
          return;
 diff --git a/web/js/deno_minimax_h3_audio.js b/web/js/deno_minimax_h3_audio.js
-index 2d59c9d..1108c78 100644
+index 2d59c9d..441fe99 100644
 --- a/web/js/deno_minimax_h3_audio.js
 +++ b/web/js/deno_minimax_h3_audio.js
 @@ -144,7 +144,7 @@ function validAudioFile(file) {
@@ -282,7 +317,7 @@ index 2d59c9d..1108c78 100644
  }
  
 -export function setupH3AudioPanel(node, container, { app, api, createActionButton, gallery }) {
-+export function setupH3AudioPanel(node, container, { app, api, createActionButton, gallery, syncWhenSet }) {
++export function setupH3AudioPanel(node, container, { app, api, createActionButton, gallery, syncWhenSet, asUndoStep }) {
      const widget = node.widgets?.find((entry) => entry.name === "audio_sources");
      if (!widget || node.__denoH3Audio) return;
      const locale = app.extensionManager?.setting?.get?.("Comfy.Locale")
@@ -294,7 +329,14 @@ index 2d59c9d..1108c78 100644
  
      const section = document.createElement("section");
      section.dataset.denoH3AudioPanel = "true";
-@@ -303,7 +304,12 @@ export function setupH3AudioPanel(node, container, { app, api, createActionButto
+@@ -297,13 +298,18 @@ export function setupH3AudioPanel(node, container, { app, api, createActionButto
+         app.graph?.setDirtyCanvas?.(true, true);
+         node.graph?.change?.();
+     };
+-    const commit = (next) => {
++    const writeCommit = (next) => {
+         try {
+             // Validate before changing either the widget or any connection.
              parseH3AudioSources(JSON.stringify(next));
              node.__denoBeginLoaderContentChange?.();
              reconcileH3AudioOutputs(node, next, tr("Audio · off", "Audio · 꺼짐"));
@@ -308,7 +350,15 @@ index 2d59c9d..1108c78 100644
              widget.callback?.(widget.value);
              rows = next;
              renderedValue = unrendered;
-@@ -764,6 +770,26 @@ export function setupH3AudioPanel(node, container, { app, api, createActionButto
+@@ -315,6 +321,7 @@ export function setupH3AudioPanel(node, container, { app, api, createActionButto
+             return false;
+         }
+     };
++    const commit = asUndoStep ? asUndoStep(() => node.graph, writeCommit) : writeCommit;
+ 
+     function cancelDrag() {
+         if (!drag) return;
+@@ -764,6 +771,26 @@ export function setupH3AudioPanel(node, container, { app, api, createActionButto
          updateConnectionNote();
          return result;
      };
@@ -364,14 +414,14 @@ index dff623c..60706db 100644
              widget.draw = () => {};
              if (widget.element) {
 diff --git a/web/js/deno_video_compare.js b/web/js/deno_video_compare.js
-index cfacdfd..ad78fd9 100644
+index cfacdfd..048057d 100644
 --- a/web/js/deno_video_compare.js
 +++ b/web/js/deno_video_compare.js
 @@ -320,6 +320,8 @@ function disposeVideoCompareNode(node) {
    if (!state || state.destroyed) return;
    state.destroyed = true;
    state.playing = false;
-+  state.attachObserver?.disconnect();
++  if (state.dom?.root) state.attachObserver?.unobserve(state.dom.root);
 +  state.attachObserver = null;
    cancelPendingPlaybackBegin(state);
    clearTransientInteractions(state);

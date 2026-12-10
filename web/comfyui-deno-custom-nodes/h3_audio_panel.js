@@ -1,4 +1,4 @@
-/* Derived from Deno2026/comfyui-deno-custom-nodes web/js/deno_minimax_h3_audio.js at e5b4fe12, GNU General Public License v3.0 (see LICENSE). Modified by Comfy Compatibility: the H3 Reference Image Loader stand-in's audio panel. It registers nothing and exports only setupH3AudioPanel. It no longer depends on drawing: audio_sources gets a value accessor that re-renders the panel after a programmatic set (the panel's own commits and configure skip it; configure keeps the pack's re-render after onConfigure), and the connection note refreshes on the node's connection changes and when the pointer enters the panel, besides on every draw as before. */
+/* Derived from Deno2026/comfyui-deno-custom-nodes web/js/deno_minimax_h3_audio.js at e5b4fe12, GNU General Public License v3.0 (see LICENSE). Modified by Comfy Compatibility: the H3 Reference Image Loader stand-in's audio panel. It registers nothing and exports only setupH3AudioPanel. It no longer depends on drawing: audio_sources gets a value accessor that re-renders the panel after a programmatic set (the panel's own commits and configure skip it; configure keeps the pack's re-render after onConfigure), and the connection note refreshes on the node's connection changes and when the pointer enters the panel, besides on every draw as before. Its user edits (commit) are recorded as one undo step each. */
 // The serialized order chooses backend slots; stable IDs keep every cable on
 // its original file when the user moves or removes a row. Displayed Audio N is
 // the enabled reference order and is intentionally independent of slot names.
@@ -145,7 +145,7 @@ function validAudioFile(file) {
     return AUDIO_EXTENSION.test(file?.name || "") && !String(file?.type || "").startsWith("video/");
 }
 
-export function setupH3AudioPanel(node, container, { app, api, createActionButton, gallery, syncWhenSet }) {
+export function setupH3AudioPanel(node, container, { app, api, createActionButton, gallery, syncWhenSet, asUndoStep }) {
     const widget = node.widgets?.find((entry) => entry.name === "audio_sources");
     if (!widget || node.__denoH3Audio) return;
     const locale = app.extensionManager?.setting?.get?.("Comfy.Locale")
@@ -299,7 +299,7 @@ export function setupH3AudioPanel(node, container, { app, api, createActionButto
         app.graph?.setDirtyCanvas?.(true, true);
         node.graph?.change?.();
     };
-    const commit = (next) => {
+    const writeCommit = (next) => {
         try {
             // Validate before changing either the widget or any connection.
             parseH3AudioSources(JSON.stringify(next));
@@ -322,6 +322,7 @@ export function setupH3AudioPanel(node, container, { app, api, createActionButto
             return false;
         }
     };
+    const commit = asUndoStep ? asUndoStep(() => node.graph, writeCommit) : writeCommit;
 
     function cancelDrag() {
         if (!drag) return;

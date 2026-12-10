@@ -323,7 +323,7 @@ function disposeVideoCompareNode(node) {
   if (!state || state.destroyed) return;
   state.destroyed = true;
   state.playing = false;
-  state.attachObserver?.disconnect();
+  if (state.dom?.root) state.attachObserver?.unobserve(state.dom.root);
   state.attachObserver = null;
   cancelPendingPlaybackBegin(state);
   clearTransientInteractions(state);
