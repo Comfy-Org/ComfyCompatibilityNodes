@@ -38,3 +38,7 @@ test('with rgthree.js loaded but other names missing, a node added outside an AP
   const rows = node.widgets.filter((widget) => widget.name.startsWith('lora_'))
   assert.deepEqual(rows.map((widget) => widget.value), [ROW])
 })
+
+test('with rgthree.js loaded but other names missing, the marker says the rows are kept, API JSON included', () => {
+  assert.equal(newNode().widgets[0].name, 'rgthree-comfy is missing or changed: rows kept, not editable')
+})
