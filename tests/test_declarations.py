@@ -32,6 +32,23 @@ def test_cnr_id_must_be_lowercase():
         CompatPack(cnr_id="Example-Pack", upstream=UPSTREAM, nodes=[node()])
 
 
+def test_a_pack_lists_its_registry_id_first_then_its_other_folders():
+    pack = CompatPack(cnr_id="comfy-mtb", upstream=UPSTREAM, nodes=[node()], other_folders=["comfy_mtb"])
+    assert pack.folders == ("comfy-mtb", "comfy_mtb")
+
+
+@pytest.mark.parametrize("other_folders, message", [
+    pytest.param(["Comfy_MTB"], "lowercase folder names", id="not-lowercase"),
+    pytest.param([""], "lowercase folder names", id="empty"),
+    pytest.param(["comfy-mtb"], "declared once", id="repeats-cnr_id"),
+    pytest.param(["comfy_mtb", "comfy_mtb"], "declared once", id="repeated"),
+    pytest.param("comfy_mtb", "not one string", id="a-string"),
+])
+def test_other_folders_are_distinct_lowercase_names(other_folders, message):
+    with pytest.raises(ValueError, match=message):
+        CompatPack(cnr_id="comfy-mtb", upstream=UPSTREAM, nodes=[node()], other_folders=other_folders)
+
+
 @pytest.mark.parametrize("kwargs", [
     pytest.param({}, id="neither"),
     pytest.param({"nodes": [node()], "issue": "broken"}, id="both"),

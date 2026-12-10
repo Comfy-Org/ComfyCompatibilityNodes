@@ -61,16 +61,20 @@ class _OriginalFunction(_FromOriginal):
         return source.FUNCTION
 
 
-def make_delegate_class(pack_id: str, node: CompatNode, mappings: NodeMappings) -> type:
-    """A class that reads every V1 attribute from the original; each class read resolves it from mappings."""
-    module = f"custom_nodes.{pack_id}"
+def make_delegate_class(folders: tuple[str, ...], node: CompatNode, mappings: NodeMappings) -> type:
+    """A class that reads every V1 attribute from the original; each class read resolves it from mappings.
+
+    The original must be loaded from one of folders, the lowercased custom_nodes folders its pack is installed in.
+    """
+    modules = {f"custom_nodes.{folder}" for folder in folders}
+    expected = " or ".join(sorted(modules))
 
     def resolve_original() -> type:
         cls = mappings().get(node.original_type)
         if cls is None:
             raise AttributeError(f"{node.original_type} is not registered; is its pack installed and loading?")
-        if (getattr(cls, "RELATIVE_PYTHON_MODULE", None) or "").lower() != module:
-            raise AttributeError(f"{node.original_type} is registered by another pack, not {module}")
+        if (getattr(cls, "RELATIVE_PYTHON_MODULE", None) or "").lower() not in modules:
+            raise AttributeError(f"{node.original_type} is registered by another pack, not {expected}")
         if hasattr(cls, "GET_NODE_INFO_V1"):
             raise AttributeError(f"{node.original_type} is a V3 node; compat nodes support V1 originals only")
         return cls

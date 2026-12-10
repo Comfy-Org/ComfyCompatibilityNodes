@@ -42,20 +42,37 @@ class Upstream:
 
 @dataclass(frozen=True, kw_only=True)
 class CompatPack:
-    """One compat/<cnr_id>/ folder: its stand-in nodes, or for a patch-only folder the issue it fixes."""
+    """One compat/<cnr_id>/ folder: its stand-in nodes, or for a patch-only folder the issue it fixes.
+
+    other_folders: the original's other custom_nodes folder names, lowercase, such as its repo name when cloned.
+    """
 
     cnr_id: str
     upstream: Upstream
     nodes: tuple[CompatNode, ...] = ()
     issue: str | None = None
+    other_folders: tuple[str, ...] = ()
 
     def __post_init__(self):
         object.__setattr__(self, "nodes", tuple(self.nodes))
+        if isinstance(self.other_folders, str):
+            raise ValueError(f"{self.cnr_id}: other_folders must be a list of folder names, not one string")
+        object.__setattr__(self, "other_folders", tuple(self.other_folders))
         if bool(self.issue) == bool(self.nodes):
             raise ValueError(f"{self.cnr_id}: declare either stand-in nodes or, for a patch-only folder, issue")
         if self.cnr_id != self.cnr_id.lower():
             raise ValueError(f"cnr_id must be lowercase: {self.cnr_id!r}")
+        for folder in self.other_folders:
+            if not folder or folder != folder.lower():
+                raise ValueError(f"{self.cnr_id}: other_folders must be lowercase folder names, not {folder!r}")
+        if len(set(self.folders)) != len(self.folders):
+            raise ValueError(f"{self.cnr_id}: each folder name must be declared once, cnr_id included")
         for field_name in ("original_type", "compat_type"):
             types = [getattr(node, field_name) for node in self.nodes]
             if len(set(types)) != len(types):
                 raise ValueError(f"{self.cnr_id}: each {field_name} must be declared once")
+
+    @property
+    def folders(self) -> tuple[str, ...]:
+        """Every custom_nodes folder name the original installs under, lowercase, cnr_id first."""
+        return (self.cnr_id, *self.other_folders)

@@ -23,7 +23,7 @@ Each folder can carry a patch for the original pack (`compat/<pack id>/upstream.
 ```
 __init__.py              loads compat/*/ and registers their nodes and replacements
 comfy_compat/            declarations, the delegate node class, the loader, registration, the patch index, patching
-compat/<pack id>/        one folder per original pack: its custom_nodes folder name, lowercase
+compat/<pack id>/        one folder per original pack: its registry id (cnr_id), lowercase
   __init__.py            PACK = CompatPack(...)
   upstream.patch         the fix for the original pack, against Upstream.base_commit
   UPSTREAM.md            what the author should change, in plain words
@@ -39,7 +39,7 @@ This pack has no frontend code yet, so it sets no `WEB_DIRECTORY`. A stand-in ma
 from ...comfy_compat.declarations import CompatNode, CompatPack, Upstream
 
 PACK = CompatPack(
-    cnr_id="comfyui-mxtoolkit",                    # the original's custom_nodes folder name, lowercase; also this folder's name
+    cnr_id="comfyui-mxtoolkit",                    # the original's registry id, lowercase; also this folder's name
     upstream=Upstream(
         repo="https://github.com/Smirnov75/ComfyUI-mxToolkit",
         base_commit="7f7a0e58...",                 # the upstream commit upstream.patch applies to
@@ -53,17 +53,19 @@ PACK = CompatPack(
             issue="The slider is painted in onDrawForeground, which Nodes 2.0 never calls, so no slider is shown.",
         ),
     ],
+    other_folders=[],                              # other custom_nodes folder names, lowercase (comfy-mtb lists "comfy_mtb")
 )
 ```
-- The compat class delegates the attributes ComfyUI reads from a V1 node (`V1_NODE_ATTRIBUTES` in `comfy_compat/delegate.py`), except `FUNCTION`, which runs the original, and `RELATIVE_PYTHON_MODULE`, which stays the compat pack's. Each class read looks the original up in `NODE_CLASS_MAPPINGS`, never at import, so load order doesn't matter; an instance keeps the original instance it was created with. The original must be a V1 class loaded from `custom_nodes/<pack id>` (its `RELATIVE_PYTHON_MODULE`); otherwise the compat node is invalid. Execution is the original instance's own `FUNCTION` method, so an async original stays async.
+- The compat class delegates the attributes ComfyUI reads from a V1 node (`V1_NODE_ATTRIBUTES` in `comfy_compat/delegate.py`), except `FUNCTION`, which runs the original, and `RELATIVE_PYTHON_MODULE`, which stays the compat pack's. Each class read looks the original up in `NODE_CLASS_MAPPINGS`, never at import, so load order doesn't matter; an instance keeps the original instance it was created with. The original must be a V1 class loaded from one of the pack's installed folders (its `RELATIVE_PYTHON_MODULE`); otherwise the compat node is invalid. Execution is the original instance's own `FUNCTION` method, so an async original stays async.
 - A folder with only an upstream patch and no stand-in nodes sets `issue="<what the patch fixes>"` instead of `nodes`. PATCHES.md still lists it.
 - `state` is set by hand. Nothing in this pack reads upstream repos.
-- The pack is matched by its lowercased folder name. A registry install uses the registry id as the folder name. A clone renamed to something else is not matched.
+- The original is found by its custom_nodes folder name, lowercased: `cnr_id` (a registry install uses the registry id as the folder name) or one of `other_folders` (a git clone uses the repo name, which can differ, as `comfy_mtb` does from `comfy-mtb`). Each entry's `old_pack` is the folder actually found, which is what the frontend compares with the node's `python_module`. If the original is installed under more than one of the names, each gets its own entry. A folder named anything else is not matched.
+- Every compat folder's `__init__.py` is imported at load to read its folder names, so it declares `PACK` and nothing else.
 
 | Original pack | Nodes | `NodeReplace` entries |
 | --- | --- | --- |
 | not installed, or `.disabled` | none | none |
-| installed | `<Type> (Compat)` | `<Type>` → `<Type> (Compat)`, `kind="compatibility"`, `old_pack=<pack id>` |
+| installed | `<Type> (Compat)` | `<Type>` → `<Type> (Compat)`, `kind="compatibility"`, `old_pack=<the folder found>` |
 
 - Entries are registered while this pack loads. If the running ComfyUI doesn't support the `compatibility` kind (or has no node replacement API), none are registered and one error is logged.
 - Compatibility entries are offered only for installed nodes, and are never applied to API prompts.

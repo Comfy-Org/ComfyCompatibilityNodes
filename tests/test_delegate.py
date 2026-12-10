@@ -12,7 +12,7 @@ NODE = CompatNode(original_type="Original", compat_type="Original (Compat)", iss
 
 
 def delegate(mappings):
-    return make_delegate_class("example-pack", NODE, lambda: mappings)
+    return make_delegate_class(("example-pack",), NODE, lambda: mappings)
 
 
 def test_schema_comes_from_the_original_class_and_instance():
@@ -136,6 +136,16 @@ class V3Original(Original):
     @classmethod
     def GET_NODE_INFO_V1(cls):
         return {}
+
+
+class ClonedOriginal(Original):
+    RELATIVE_PYTHON_MODULE = "custom_nodes.Example_Pack"
+
+
+@pytest.mark.parametrize("original", [Original, ClonedOriginal])
+def test_an_original_from_any_installed_folder_of_its_pack_is_used(original):
+    compat = make_delegate_class(("example-pack", "example_pack"), NODE, lambda: {"Original": original})
+    assert isinstance(compat().original, original)
 
 
 @pytest.mark.parametrize("mappings, reason", [
