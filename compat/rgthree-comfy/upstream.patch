@@ -1,19 +1,75 @@
-From e5534fe2b960a503ca0512a03483eec88816f3af Mon Sep 17 00:00:00 2001
+From f1e079554fbe2430ba01e8c70a13e0b0eee4a32c Mon Sep 17 00:00:00 2001
 From: Comfy Compatibility <compat@comfy.org>
-Date: Thu, 10 Dec 2026 05:32:39 -0800
-Subject: [PATCH] List each Power Lora Loader row with its row menu in the node
- menu
+Date: Thu, 10 Dec 2026 05:52:57 -0800
+Subject: [PATCH] List each Power Lora Loader row in the node menu, and treat a
+ compat stand-in as the loader in Power Puter and node import
 
 ---
- src_web/comfyui/power_lora_loader.ts | 123 ++++++++++++++++++---------
- web/comfyui/power_lora_loader.js     | 109 +++++++++++++++---------
- 2 files changed, 153 insertions(+), 79 deletions(-)
+ py/power_puter.py                             |  11 +-
+ .../feature_import_individual_nodes.ts        |   2 +-
+ src_web/comfyui/power_lora_loader.ts          | 127 ++++++++++++------
+ .../feature_import_individual_nodes.js        |   2 +-
+ web/comfyui/power_lora_loader.js              | 113 ++++++++++------
+ 5 files changed, 172 insertions(+), 83 deletions(-)
 
+diff --git a/py/power_puter.py b/py/power_puter.py
+index 440c8c4..2fa4de0 100644
+--- a/py/power_puter.py
++++ b/py/power_puter.py
+@@ -195,6 +195,12 @@ _SPECIAL_FUNCTIONS = {
+   }
+ }
+ 
++
++def _special_functions_for(class_type):
++  """The special functions of a class type, or of the original that a "<type> (Compat)" stand-in runs."""
++  return _SPECIAL_FUNCTIONS.get(class_type) or _SPECIAL_FUNCTIONS.get(
++    str(class_type).removesuffix(" (Compat)"), {})
++
+ # Series of regex checks for usage of a non-deterministic function. Using these is fine, but means
+ # the output can't be cached because it's either random, or is associated with another node that is
+ # not connected to ours (like looking up a node in the prompt). Using these means downstream nodes
+@@ -582,8 +588,9 @@ class _Puter:
+           if isinstance(item, dict):
+             # Any special cases in the _SPECIAL_FUNCTIONS
+             class_type = get_dict_value(item, "class_type")
+-            if class_type in _SPECIAL_FUNCTIONS and attr in _SPECIAL_FUNCTIONS[class_type]:
+-              val = _SPECIAL_FUNCTIONS[class_type][attr]
++            special_functions = _special_functions_for(class_type)
++            if attr in special_functions:
++              val = special_functions[attr]
+               # If our previous statment was a Call, then send back a tuple of the callable and
+               # the evaluated item, and it will make the call; perhaps also adding other arguments
+               # only it knows about.
+diff --git a/src_web/comfyui/feature_import_individual_nodes.ts b/src_web/comfyui/feature_import_individual_nodes.ts
+index 6dc20f6..940f135 100644
+--- a/src_web/comfyui/feature_import_individual_nodes.ts
++++ b/src_web/comfyui/feature_import_individual_nodes.ts
+@@ -52,7 +52,7 @@ export async function importIndividualNodesInnerOnDragDrop(node: LGraphNode, e:
+     (n: any) =>
+       n.id == node.id && // Loose equality check to capture both number and strings.
+       n.type === node.type &&
+-      (dynamicWidgetLengthNodes.includes(node.type) ||
++      (dynamicWidgetLengthNodes.some((type) => node.type?.startsWith(type)) ||
+         n.widgets_values?.length === node.widgets_values?.length),
+   );
+   if (!exact) {
 diff --git a/src_web/comfyui/power_lora_loader.ts b/src_web/comfyui/power_lora_loader.ts
-index 3e51592..417b4aa 100644
+index 3e51592..a8084bc 100644
 --- a/src_web/comfyui/power_lora_loader.ts
 +++ b/src_web/comfyui/power_lora_loader.ts
-@@ -298,45 +298,7 @@ class RgthreePowerLoraLoader extends RgthreeBaseServerNode {
+@@ -47,6 +47,10 @@ const PROP_LABEL_LORA_MATCH_STATIC = `@${PROP_LABEL_LORA_MATCH}`;
+ const PROP_VALUE_SHOW_STRENGTHS_SINGLE = "Single Strength";
+ const PROP_VALUE_SHOW_STRENGTHS_SEPARATE = "Separate Model & Clip";
+ 
++function isLoraWidget(widget?: {name?: string} | null) {
++  return !!widget?.name?.startsWith("lora_");
++}
++
+ /**
+  * The Power Lora Loader is a super-simply Lora Loader node that can load multiple Loras at once
+  * in an ultra-condensed node allowing fast toggling, and advanced strength setting.
+@@ -298,45 +302,7 @@ class RgthreePowerLoraLoader extends RgthreeBaseServerNode {
      // define a custom menu to begin with... wtf?). So, we'll return null so the default is not
      // triggered and then we'll just show one ourselves because.. yea.
      if (slot?.widget?.name?.startsWith("lora_")) {
@@ -60,19 +116,25 @@ index 3e51592..417b4aa 100644
        new LiteGraph.ContextMenu(menuItems, {
          title: "LORA WIDGET",
          event: rgthree.lastCanvasMouseEvent!,
-@@ -349,6 +311,89 @@ class RgthreePowerLoraLoader extends RgthreeBaseServerNode {
+@@ -349,6 +315,89 @@ class RgthreePowerLoraLoader extends RgthreeBaseServerNode {
      return this.defaultGetSlotMenuOptions(slot);
    }
  
 +  /**
 +   * The menu items for one lora row, shown both by right-clicking the row on the canvas and under
 +   * the node menu's "LoRA rows". Each change is wrapped as one canvas change so undo captures it.
++   * Each item finds its row when clicked, and does nothing once the row is gone.
 +   */
 +  getLoraRowMenuItems(widget: PowerLoraLoaderWidget): (IContextMenuValue | null)[] {
-+    const index = this.widgets.indexOf(widget);
-+    const canMoveUp = !!this.widgets[index - 1]?.name?.startsWith("lora_");
-+    const canMoveDown = !!this.widgets[index + 1]?.name?.startsWith("lora_");
++    const hasRowBeside = (step: number) =>
++      isLoraWidget(this.widgets[this.widgets.indexOf(widget) + step]);
++    const moveRow = (step: number) => {
++      if (hasRowBeside(step)) {
++        moveArrayItem(this.widgets, widget, this.widgets.indexOf(widget) + step);
++      }
++    };
 +    const change = (mutate: () => void) => () => {
++      if (!this.widgets.includes(widget)) return;
 +      const canvas = app.canvas as LGraphCanvas;
 +      canvas.emitBeforeChange?.();
 +      mutate();
@@ -95,17 +157,13 @@ index 3e51592..417b4aa 100644
 +      },
 +      {
 +        content: `⬆️ Move Up`,
-+        disabled: !canMoveUp,
-+        callback: change(() => {
-+          moveArrayItem(this.widgets, widget, index - 1);
-+        }),
++        disabled: !hasRowBeside(-1),
++        callback: change(() => moveRow(-1)),
 +      },
 +      {
 +        content: `⬇️ Move Down`,
-+        disabled: !canMoveDown,
-+        callback: change(() => {
-+          moveArrayItem(this.widgets, widget, index + 1);
-+        }),
++        disabled: !hasRowBeside(1),
++        callback: change(() => moveRow(1)),
 +      },
 +      {
 +        content: `🗑️ Remove`,
@@ -125,9 +183,7 @@ index 3e51592..417b4aa 100644
 +    options: (IContextMenuValue<unknown> | null)[],
 +  ): (IContextMenuValue<unknown> | null)[] {
 +    const result = super.getExtraMenuOptions(canvas, options);
-+    const loraWidgets = this.widgets.filter((widget) =>
-+      widget.name?.startsWith("lora_"),
-+    ) as PowerLoraLoaderWidget[];
++    const loraWidgets = this.widgets.filter(isLoraWidget) as PowerLoraLoaderWidget[];
 +    if (loraWidgets.length) {
 +      options.unshift(
 +        {
@@ -150,11 +206,35 @@ index 3e51592..417b4aa 100644
    /**
     * When `refreshComboInNode` is called from ComfyUI, then we'll kick off a fresh loras fetch.
     */
+diff --git a/web/comfyui/feature_import_individual_nodes.js b/web/comfyui/feature_import_individual_nodes.js
+index 04cd3d1..d568316 100644
+--- a/web/comfyui/feature_import_individual_nodes.js
++++ b/web/comfyui/feature_import_individual_nodes.js
+@@ -40,7 +40,7 @@ export async function importIndividualNodesInnerOnDragDrop(node, e) {
+     const { workflow, prompt } = await tryToGetWorkflowDataFromEvent(e);
+     const exact = ((workflow === null || workflow === void 0 ? void 0 : workflow.nodes) || []).find((n) => { var _a, _b; return n.id == node.id &&
+         n.type === node.type &&
+-        (dynamicWidgetLengthNodes.includes(node.type) ||
++        (dynamicWidgetLengthNodes.some((type) => node.type?.startsWith(type)) ||
+             ((_a = n.widgets_values) === null || _a === void 0 ? void 0 : _a.length) === ((_b = node.widgets_values) === null || _b === void 0 ? void 0 : _b.length)); });
+     if (!exact) {
+         handled = !confirm("[rgthree-comfy] Could not find a matching node (same id & type) in the dropped workflow." +
 diff --git a/web/comfyui/power_lora_loader.js b/web/comfyui/power_lora_loader.js
-index b2e7d5e..a5964fa 100644
+index b2e7d5e..8e20f4e 100644
 --- a/web/comfyui/power_lora_loader.js
 +++ b/web/comfyui/power_lora_loader.js
-@@ -164,47 +164,9 @@ class RgthreePowerLoraLoader extends RgthreeBaseServerNode {
+@@ -18,6 +18,10 @@ const PROP_LABEL_LORA_MATCH = "Match";
+ const PROP_LABEL_LORA_MATCH_STATIC = `@${PROP_LABEL_LORA_MATCH}`;
+ const PROP_VALUE_SHOW_STRENGTHS_SINGLE = "Single Strength";
+ const PROP_VALUE_SHOW_STRENGTHS_SEPARATE = "Separate Model & Clip";
++function isLoraWidget(widget) {
++    var _c;
++    return !!((_c = widget === null || widget === void 0 ? void 0 : widget.name) === null || _c === void 0 ? void 0 : _c.startsWith("lora_"));
++}
+ class RgthreePowerLoraLoader extends RgthreeBaseServerNode {
+     constructor(title = NODE_CLASS.title) {
+         super(title);
+@@ -164,47 +168,9 @@ class RgthreePowerLoraLoader extends RgthreeBaseServerNode {
          return slot;
      }
      getSlotMenuOptions(slot) {
@@ -204,17 +284,21 @@ index b2e7d5e..a5964fa 100644
              new LiteGraph.ContextMenu(menuItems, {
                  title: "LORA WIDGET",
                  event: rgthree.lastCanvasMouseEvent,
-@@ -213,6 +175,73 @@ class RgthreePowerLoraLoader extends RgthreeBaseServerNode {
+@@ -213,6 +179,73 @@ class RgthreePowerLoraLoader extends RgthreeBaseServerNode {
          }
          return this.defaultGetSlotMenuOptions(slot);
      }
 +    getLoraRowMenuItems(widget) {
-+        var _c, _d, _e, _f;
-+        const index = this.widgets.indexOf(widget);
-+        const canMoveUp = !!((_d = (_c = this.widgets[index - 1]) === null || _c === void 0 ? void 0 : _c.name) === null || _d === void 0 ? void 0 : _d.startsWith("lora_"));
-+        const canMoveDown = !!((_f = (_e = this.widgets[index + 1]) === null || _e === void 0 ? void 0 : _e.name) === null || _f === void 0 ? void 0 : _f.startsWith("lora_"));
++        const hasRowBeside = (step) => isLoraWidget(this.widgets[this.widgets.indexOf(widget) + step]);
++        const moveRow = (step) => {
++            if (hasRowBeside(step)) {
++                moveArrayItem(this.widgets, widget, this.widgets.indexOf(widget) + step);
++            }
++        };
 +        const change = (mutate) => () => {
 +            var _c, _d;
++            if (!this.widgets.includes(widget))
++                return;
 +            const canvas = app.canvas;
 +            (_c = canvas.emitBeforeChange) === null || _c === void 0 ? void 0 : _c.call(canvas);
 +            mutate();
@@ -237,17 +321,13 @@ index b2e7d5e..a5964fa 100644
 +            },
 +            {
 +                content: `⬆️ Move Up`,
-+                disabled: !canMoveUp,
-+                callback: change(() => {
-+                    moveArrayItem(this.widgets, widget, index - 1);
-+                }),
++                disabled: !hasRowBeside(-1),
++                callback: change(() => moveRow(-1)),
 +            },
 +            {
 +                content: `⬇️ Move Down`,
-+                disabled: !canMoveDown,
-+                callback: change(() => {
-+                    moveArrayItem(this.widgets, widget, index + 1);
-+                }),
++                disabled: !hasRowBeside(1),
++                callback: change(() => moveRow(1)),
 +            },
 +            {
 +                content: `🗑️ Remove`,
@@ -259,7 +339,7 @@ index b2e7d5e..a5964fa 100644
 +    }
 +    getExtraMenuOptions(canvas, options) {
 +        const result = super.getExtraMenuOptions(canvas, options);
-+        const loraWidgets = this.widgets.filter((widget) => { var _c; return (_c = widget.name) === null || _c === void 0 ? void 0 : _c.startsWith("lora_"); });
++        const loraWidgets = this.widgets.filter(isLoraWidget);
 +        if (loraWidgets.length) {
 +            options.unshift({
 +                content: "LoRA rows",
