@@ -17,7 +17,7 @@ PACK = CompatPack(
     upstream=Upstream(
         repo="https://github.com/TinyTerra/ComfyUI_tinyterraNodes",
         base_commit="15411635b1d49794372e730091654521e3155dce",
-        state=None,
+        state="prepared",
     ),
     nodes=[
         CompatNode(
