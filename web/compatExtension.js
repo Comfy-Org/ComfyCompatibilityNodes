@@ -105,8 +105,8 @@ export async function originalModule(pack, file) {
 }
 
 /** The module the original serves from its own route at `path` (a plain path, not under extensions/, api/, internal/
- *  or scripts/), by the URL its own imports use, so the same instance, else null. Rejects on bad arguments; a failed
- *  import warns and gives null. */
+ *  or scripts/), by the URL its own relative imports resolve to, so the same instance when it imports it relatively,
+ *  else null. Rejects on bad arguments; a failed import warns and gives null. */
 export async function originalRoute(pack, path) {
   foldersOf('originalRoute', pack)
   if (!isPlainPath(path) || COMFY_OWN_PATH.test(path))

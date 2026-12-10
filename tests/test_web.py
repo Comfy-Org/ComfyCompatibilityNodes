@@ -48,6 +48,7 @@ STRING_ARGUMENT = re.compile(r"""\s*(['"])([^'"\\\n]*)\1\s*[,)]""")
 ROUTE_PATH = re.compile(r"(?!(?:extensions|api|internal|scripts)/)(?:[\w@~+-][\w.@~+-]*/)*[\w@~+-][\w.@~+-]*\Z")
 SPECIFIER_LITERAL = re.compile(r"""(?:(?<![\w$.])(?:from|import)\s*\(?|(?<![\w$.])original(?:Module|Route)\s*\("""
                                r"""(?:\s*(['"])[^'"\n]*\1\s*,)?|\bpack:)\s*$""")
+KEEP_REACH = 200
 COMPUTED_IMPORT = (f"imports a computed path; reach an original's modules through {HELPER}'s "
                    "originalModule or originalRoute")
 
@@ -108,7 +109,7 @@ def without_comments(text, empty_strings=False, keep=None):
         elif text[i] in "'\"`" or (text[i] == "/" and regex_may_start(out)):
             start, i = i, literal_end(text, i)
             literal = text[start:i]
-            if not empty_strings or (keep and keep.search("".join(out))):
+            if not empty_strings or (keep and keep.search("".join(out[-KEEP_REACH:]))):
                 out.append(literal)
             elif literal[0] == "/":
                 out.append("/./")
@@ -323,7 +324,8 @@ def web_problems(web, stand_ins):
             if has_computed_import(text):
                 problems.append(f"{name}: {COMPUTED_IMPORT}")
             problems += [f"{name}: calls {call.group(1)}() when it loads; call it inside a hook"
-                         for statement in top_level_statements(text) for call in LOADS_A_MODULE.finditer(statement)]
+                         for statement in top_level_statements(text) for call in LOADS_A_MODULE.finditer(statement)
+                         if "=>" not in statement[:call.start()]]
             problems += outside_web_imports(name, code)
             problems += shared_import_problems(name, script, folder, web, code)
             if len(REGISTRATION.findall(code)) != len(SCOPED_REGISTRATION.findall(code)):
@@ -586,20 +588,23 @@ def test_a_static_import_reaches_outside_web_only_for_comfyuis_own_modules(tmp_p
     assert len(problems) == (1 if refused else 0), problems
 
 
-@pytest.mark.parametrize(("source", "refused"), [
-    ("const b = await import('./b.js')\n", True),
-    ("export const ready = import('./b.js')\n", True),
-    ("export function load() {\n  return import('./b.js')\n}\n", False),
-    ("import { app } from '../../../scripts/app.js'\n", False),
-    ("export const dialog = await originalRoute('pack-a', 'rgthree/common/dialog.js')\n", True),
-    ("export const utils = await originalModule('pack-a', 'utils.js')\n", True),
-    ("export function load() {\n  return originalRoute('pack-a', 'rgthree/common/dialog.js')\n}\n", False),
+@pytest.mark.parametrize(("source", "name"), [
+    ("const b = await import('./b.js')\n", "import"),
+    ("export const ready = import('./b.js')\n", "import"),
+    ("export function load() {\n  return import('./b.js')\n}\n", None),
+    ("import { app } from '../../../scripts/app.js'\n", None),
+    ("export const dialog = await originalRoute('pack-a', 'rgthree/common/dialog.js')\n", "originalRoute"),
+    ("export const utils = await originalModule('pack-a', 'utils.js')\n", "originalModule"),
+    ("export function load() {\n  return originalRoute('pack-a', 'rgthree/common/dialog.js')\n}\n", None),
+    ("export const load = () => originalModule('pack-a', 'utils.js')\n", None),
+    ("export const load = async () =>\n  await originalRoute('pack-a', 'rgthree/common/dialog.js')\n", None),
+    ("export const load = () => import('./b.js')\n", None),
 ])
-def test_import_is_called_only_inside_a_hook(tmp_path, source, refused):
+def test_import_is_called_only_inside_a_hook(tmp_path, source, name):
     (tmp_path / "pack-a").mkdir()
     (tmp_path / "pack-a" / "x.js").write_text(source, encoding="utf-8")
-    problems = [problem for problem in web_problems(tmp_path, {"pack-a": set()}) if "when it loads" in problem]
-    assert len(problems) == (1 if refused else 0), problems
+    problems = web_problems(tmp_path, {"pack-a": set()})
+    assert problems == ([f"pack-a/x.js: calls {name}() when it loads; call it inside a hook"] if name else [])
 
 
 @pytest.mark.parametrize(("path", "specifier", "refused"), [

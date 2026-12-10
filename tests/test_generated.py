@@ -1,8 +1,8 @@
 import re
 
+import generate
 import pytest
 
-from ComfyCompatibilityNodes.comfy_compat.generated import write_generated
 from ComfyCompatibilityNodes.comfy_compat.pack_folders import PACK_FOLDERS_FILE, render_pack_folders
 from ComfyCompatibilityNodes.comfy_compat.patch_index import PATCHES, load_packs, render_patches
 from ComfyCompatibilityNodes.comfy_compat.declarations import PATCH_AUTHOR, PATCH_FILE, CompatNode, CompatPack, Upstream
@@ -23,7 +23,7 @@ def test_pack_folders_map_is_up_to_date():
 
 def test_generate_writes_the_patch_index_and_the_pack_folders_map(tmp_path):
     (tmp_path / "web").mkdir()
-    write_generated(tmp_path, PACKS)
+    generate.main(tmp_path)
     assert (tmp_path / PATCHES).read_text(encoding="utf-8") == render_patches(PACKS)
     assert (tmp_path / PACK_FOLDERS_FILE).read_text(encoding="utf-8") == render_pack_folders(PACKS)
 
