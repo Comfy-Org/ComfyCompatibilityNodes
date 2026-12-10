@@ -76,6 +76,12 @@ class IsChanged(Original):
     @classmethod
     def IS_CHANGED(cls, text):
         return text
+
+class WritesItsClass(Original):
+    @classmethod
+    def execute(cls, text):
+        cls.last = text
+        return io.NodeOutput(text)
 '''
 
 OVERRIDES_SOURCE = '''
@@ -104,7 +110,7 @@ def original(io, monkeypatch):
     overrides = types.ModuleType(OVERRIDES_MODULE)
     exec(compile(OVERRIDES_SOURCE, OVERRIDES_MODULE, "exec"), overrides.__dict__)
     for name in ("Original", "Async", "OwnInputTypes", "UsesSuper", "Validates", "Fingerprints", "ChecksLazyStatus",
-                 "IsChanged"):
+                 "IsChanged", "WritesItsClass"):
         getattr(module, name).__module__ = ORIGINAL_MODULE
     monkeypatch.setitem(sys.modules, ORIGINAL_MODULE, module)
     monkeypatch.setitem(sys.modules, OVERRIDES_MODULE, overrides)
@@ -210,6 +216,14 @@ def test_the_original_is_found_when_first_used_not_when_the_stand_in_is_built(io
         compat.GET_NODE_INFO_V1()
     mappings["Original"] = original.Original
     assert compat.GET_NODE_INFO_V1()["name"] == "Original (Compat)"
+
+
+def test_the_original_execute_runs_on_a_locked_class_as_it_does_unswapped(io, original):
+    compat = stand_in({"WritesItsClass": original.WritesItsClass}, "WritesItsClass")
+    with pytest.raises(AttributeError, match="Cannot modify class attribute 'last'"):
+        run_locked(original.WritesItsClass, "7", text="a")
+    with pytest.raises(AttributeError, match="Cannot modify class attribute 'last'"):
+        run_locked(compat, "7", text="a")
 
 
 def test_the_originals_helpers_are_not_the_stand_ins(io, original):
