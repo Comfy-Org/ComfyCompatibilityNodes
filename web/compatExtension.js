@@ -38,6 +38,7 @@ export function scopedExtension({ pack, name, types, ...hooks }) {
 
 const SCHEME = /^[a-z][a-z\d+.-]*:/i
 const EXTENSION_ENTRY = /^\/extensions\/([^/]+)\/(.+)$/
+const COMFY_OWN_PATH = /^(?:extensions|api|internal|scripts)\//
 
 let loadedExtensions = null
 
@@ -59,14 +60,22 @@ function isPlainPath(file) {
   return (
     typeof file === 'string' &&
     !SCHEME.test(file) &&
-    !/[\\?#]/.test(file) &&
+    !/[\\?#%\t\n\r]/.test(file) &&
     file.split('/').every((part) => part && part !== '.' && part !== '..')
   )
 }
 
+function decoded(text) {
+  try {
+    return decodeURIComponent(text)
+  } catch {
+    return null
+  }
+}
+
 function isEntryFor(extension, folder, file) {
   const [, quotedFolder, path] = EXTENSION_ENTRY.exec(extension) ?? []
-  return path === file && decodeURIComponent(quotedFolder).toLowerCase() === folder.toLowerCase()
+  return path === file && decoded(quotedFolder)?.toLowerCase() === folder.toLowerCase()
 }
 
 function foldersOf(helper, pack) {
@@ -95,12 +104,13 @@ export async function originalModule(pack, file) {
   }
 }
 
-/** The module the original serves at `path` (a plain path below ComfyUI's root), by the URL its own imports
- *  use, so the same instance, else null. Rejects on bad arguments; a failed import warns and gives null. */
+/** The module the original serves from its own route at `path` (a plain path, not under extensions/, api/, internal/
+ *  or scripts/), by the URL its own imports use, so the same instance, else null. Rejects on bad arguments; a failed
+ *  import warns and gives null. */
 export async function originalRoute(pack, path) {
   foldersOf('originalRoute', pack)
-  if (!isPlainPath(path))
-    throw new Error(`originalRoute: ${String(path)} is not a plain path below ComfyUI's root`)
+  if (!isPlainPath(path) || COMFY_OWN_PATH.test(path))
+    throw new Error(`originalRoute: ${String(path)} is not a plain path to the original's own route`)
   try {
     const { api } = await import('../../scripts/api.js')
     return await import(api.fileURL('/' + path))
