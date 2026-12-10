@@ -1,6 +1,6 @@
-From a26e4e6f35117fd55ba25ecc6a0996412d92ef81 Mon Sep 17 00:00:00 2001
+From f0a3de82e698604c29efde886c73c76eb52b6411 Mon Sep 17 00:00:00 2001
 From: Comfy Compatibility <compat@comfy.org>
-Date: Thu, 10 Dec 2026 01:20:00 -0800
+Date: Thu, 10 Dec 2026 15:11:06 -0800
 Subject: [PATCH] Make FL_GradGenerator, FL_SaveImages, FL_ImageAdjuster,
  FL_BulletHellGame, FL_TetrisGame work on Nodes 2.0
 
@@ -23,7 +23,11 @@ web/nodes/games/canvas_game.js. The widget fills the node below the
 Reset button and has serialize: false, so widgets_values keep their
 shape. Pointer positions are measured from where the field was last
 drawn. The game steps 60 times a second while the node is in a graph,
-and stops in onRemoved.
+and stops in onRemoved. It asks for a canvas redraw only while its
+field is being drawn, so an offscreen or collapsed game does not
+redraw the canvas. On Nodes 2.0 the field moves only with ComfyUI
+frontend v1.61.1 or later, which redraws legacy canvas widgets on
+every canvas frame.
 
 Bullet Hell becomes hold-to-steer: the ship follows the pointer while
 the primary button is held, and each press fires a shot, or restarts
@@ -37,10 +41,14 @@ draws its board directly instead of copying an offscreen canvas.
 
 Click the board to play Tetris: a primary-button press on a game's
 widget makes it the active game, and only the game pressed last gets
-keys. Removing it leaves no game active. Keys typed into an input,
-textarea, select or contenteditable element are ignored, an arrow key
-the game acts on is prevented, and any other key is left alone. The
-piece still falls without a press.
+keys, and only while its graph is the one shown on the canvas.
+Removing it leaves no game active. A press dispatches a
+fill-nodes-canvas-game-activate event on document, so a second copy
+of canvas_game.js, such as one a compatibility pack ships, shares the
+same active game. Keys typed into an input, textarea, select or
+contenteditable element are ignored, and so is a key another handler
+already prevented. An arrow key the game acts on is prevented, and any
+other key is left alone. The piece still falls without a press.
 
 Classic layout changes: the gradient editor now sits directly below
 the "-" button, 28 px higher than before, and is a fixed 180 px tall
@@ -84,12 +92,12 @@ Fixes found on the way:
 ---
  nodes/image/FL_ImageAdjuster.py               |  20 +-
  .../experiments/GradientImageGenerator.js     | 181 ++++++++++++------
- web/nodes/games/FL_BulletHell.js              | 172 ++++++++---------
+ web/nodes/games/FL_BulletHell.js              | 165 +++++++---------
  web/nodes/games/FL_TetrisGame.js              | 121 ++++++------
- web/nodes/games/canvas_game.js                | 115 +++++++++++
+ web/nodes/games/canvas_game.js                | 111 +++++++++++
  web/nodes/image/FL_ImageAdjuster.js           |  58 +-----
  web/nodes/image/FL_SaveImages.js              |  66 ++++---
- 7 files changed, 412 insertions(+), 321 deletions(-)
+ 7 files changed, 401 insertions(+), 321 deletions(-)
  create mode 100644 web/nodes/games/canvas_game.js
 
 diff --git a/nodes/image/FL_ImageAdjuster.py b/nodes/image/FL_ImageAdjuster.py
@@ -416,7 +424,7 @@ index cff0369..5fa1bca 100644
  }
 \ No newline at end of file
 diff --git a/web/nodes/games/FL_BulletHell.js b/web/nodes/games/FL_BulletHell.js
-index d2fe243..b1d9392 100644
+index d2fe243..59f2fa3 100644
 --- a/web/nodes/games/FL_BulletHell.js
 +++ b/web/nodes/games/FL_BulletHell.js
 @@ -1,4 +1,5 @@
@@ -453,7 +461,7 @@ index d2fe243..b1d9392 100644
      function drawArrow(ctx, x, y, size, angle, color) {
          ctx.save();
          ctx.translate(x, y);
-@@ -73,65 +67,55 @@ function addBulletHellGame(node) {
+@@ -73,65 +67,48 @@ function addBulletHellGame(node) {
          ctx.restore();
      }
  
@@ -462,13 +470,11 @@ index d2fe243..b1d9392 100644
 -            ctx.save();
 -            ctx.translate(PADDING, PADDING + 30); // Adjust for node padding and title
 +    function drawGame(ctx) {
-+        // Clear the game area
 +        ctx.fillStyle = 'black';
 +        ctx.fillRect(0, 0, gameWidth, gameHeight);
  
 -            // Clear the game area
 -            ctx.fillStyle = 'black';
-+        // Flash effect
 +        if (flashTimer > 0) {
 +            ctx.fillStyle = `rgba(255, 255, 255, ${flashTimer / 10})`;
              ctx.fillRect(0, 0, gameWidth, gameHeight);
@@ -481,12 +487,10 @@ index d2fe243..b1d9392 100644
 -                ctx.fillRect(0, 0, gameWidth, gameHeight);
 -                flashTimer--;
 -            }
-+        // Draw ship
 +        drawArrow(ctx, ship.x, ship.y, ship.size, ship.angle, 'lime');
  
 -            // Draw ship
 -            drawArrow(ctx, ship.x, ship.y, ship.size, ship.angle, 'lime');
-+        // Draw enemies
 +        enemies.forEach(enemy => {
 +            drawArrow(ctx, enemy.x, enemy.y, enemy.size, enemy.angle, 'red');
 +        });
@@ -495,7 +499,6 @@ index d2fe243..b1d9392 100644
 -            enemies.forEach(enemy => {
 -                drawArrow(ctx, enemy.x, enemy.y, enemy.size, enemy.angle, 'red');
 -            });
-+        // Draw player bullets
 +        ctx.fillStyle = 'cyan';
 +        playerBullets.forEach(bullet => {
 +            ctx.beginPath();
@@ -510,7 +513,6 @@ index d2fe243..b1d9392 100644
 -                ctx.arc(bullet.x, bullet.y, 3, 0, Math.PI * 2);
 -                ctx.fill();
 -            });
-+        // Draw enemy bullets
 +        ctx.fillStyle = 'yellow';
 +        enemyBullets.forEach(bullet => {
 +            ctx.beginPath();
@@ -525,7 +527,6 @@ index d2fe243..b1d9392 100644
 -                ctx.arc(bullet.x, bullet.y, 2, 0, Math.PI * 2);
 -                ctx.fill();
 -            });
-+        // Draw score, lives, and level
 +        ctx.fillStyle = 'white';
 +        ctx.font = `${Math.max(12, gameHeight * 0.05)}px Arial`;
 +        ctx.fillText(`Score: ${score}`, 10, 20);
@@ -558,7 +559,7 @@ index d2fe243..b1d9392 100644
  
      function updateGame() {
          if (gameOver) return;
-@@ -288,52 +272,46 @@ function addBulletHellGame(node) {
+@@ -288,52 +265,46 @@ function addBulletHellGame(node) {
          return bullets;
      }
  
@@ -855,70 +856,67 @@ index ac0b85f..5f39c49 100644
 \ No newline at end of file
 diff --git a/web/nodes/games/canvas_game.js b/web/nodes/games/canvas_game.js
 new file mode 100644
-index 0000000..8e05ff7
+index 0000000..3c1302e
 --- /dev/null
 +++ b/web/nodes/games/canvas_game.js
-@@ -0,0 +1,115 @@
-+const STEP_MS = 1000 / 60;
-+const MAX_LAG_MS = STEP_MS * 4;
+@@ -0,0 +1,111 @@
++const STEPS_PER_MS = 60 / 1000;
++const MAX_LAG_STEPS = 4;
 +const EDITABLE = "input, textarea, select";
-+
-+let activeNode = null;
++const ACTIVATE = "fill-nodes-canvas-game-activate";
 +
 +function isTypedIntoEditable(event) {
 +    const target = event.target;
 +    return Boolean(target?.isContentEditable || target?.closest?.(EDITABLE));
 +}
 +
-+/**
-+ * Adds `game` to `node` as a canvas widget that fills the rest of the node, inset by `game.padding`.
-+ * While the node is in a graph, the game steps 60 times a second. A primary-button press on the widget
-+ * makes it the active game; only the active game gets `keydown` events that are not typed into an
-+ * editable element, and an event its `keydown` returns true for is prevented.
-+ * A primary-button press inside the field also calls `press` and starts a hold: `drag` follows the
-+ * pointer until the button is released, the pointer is cancelled or a move arrives with no button held.
-+ */
++function isOnCanvas(node) {
++    return Boolean(node.graph.list_of_graphcanvas?.length);
++}
++
++/** Adds `game` to `node` as one canvas widget that steps while the node is in a graph.
++ * Keys go only to the game pressed last, while its graph is on the canvas. */
 +export function addCanvasGame(node, game) {
 +    let field = null;
++    let drawn = false;
 +    let holding = false;
-+    let frame = null;
-+    let lastTime = null;
-+    let lag = 0;
-+
-+    function endHold() {
-+        if (!holding) return;
-+        holding = false;
-+        game.release?.();
-+    }
++    let active = false;
++    let frame;
++    let lastTime;
++    let lag;
 +
 +    function tick(time) {
 +        frame = requestAnimationFrame(tick);
-+        lag = Math.min(lag + time - (lastTime ?? time), MAX_LAG_MS);
++        lag = Math.min(lag + (time - (lastTime ?? time)) * STEPS_PER_MS, MAX_LAG_STEPS);
 +        lastTime = time;
-+        for (; field && lag >= STEP_MS; lag -= STEP_MS) game.step();
-+        node.setDirtyCanvas(true, false);
++        for (; field && lag >= 1; lag -= 1) game.step();
++        if (drawn) node.setDirtyCanvas(true, false);
++        drawn = false;
 +    }
 +
 +    function onKeyDown(event) {
-+        if (!field || activeNode !== node || isTypedIntoEditable(event)) return;
++        if (event.defaultPrevented || !active || !isOnCanvas(node) || isTypedIntoEditable(event)) return;
 +        if (game.keydown(event)) event.preventDefault();
 +    }
 +
++    function deactivate() {
++        active = false;
++    }
++
 +    function start() {
-+        if (frame !== null) return;
 +        lastTime = null;
 +        lag = 0;
 +        frame = requestAnimationFrame(tick);
++        document.addEventListener(ACTIVATE, deactivate);
 +        if (game.keydown) document.addEventListener("keydown", onKeyDown);
 +    }
 +
 +    function stop() {
-+        if (frame === null) return;
 +        cancelAnimationFrame(frame);
-+        frame = null;
++        document.removeEventListener(ACTIVATE, deactivate);
 +        document.removeEventListener("keydown", onKeyDown);
-+        if (activeNode === node) activeNode = null;
-+        endHold();
++        active = false;
++        holding = false;
 +    }
 +
 +    const { onAdded, onRemoved } = node;
@@ -939,12 +937,12 @@ index 0000000..8e05ff7
 +        computeLayoutSize() {
 +            return { minWidth, minHeight };
 +        },
-+        draw(ctx, _node, width, y, height) {
-+            const rowHeight = Math.max(this.computedHeight ?? 0, height, minHeight);
++        draw(ctx, _node, width, y) {
 +            const fieldWidth = width - game.padding * 2;
-+            const fieldHeight = rowHeight - game.padding * 2;
++            const fieldHeight = Math.max(this.computedHeight ?? 0, minHeight) - game.padding * 2;
 +            if (fieldWidth !== field?.width || fieldHeight !== field?.height) game.resize(fieldWidth, fieldHeight);
 +            field = { x: game.padding, y: y + game.padding, width: fieldWidth, height: fieldHeight };
++            drawn = true;
 +
 +            ctx.save();
 +            ctx.translate(field.x, field.y);
@@ -956,9 +954,10 @@ index 0000000..8e05ff7
 +            const x = pos[0] - field.x;
 +            const y = pos[1] - field.y;
 +            if (event.type === "pointerdown") {
-+                endHold();
++                holding = false;
 +                if (event.button !== 0) return false;
-+                activeNode = node;
++                document.dispatchEvent(new Event(ACTIVATE));
++                active = true;
 +                const inside = x >= 0 && x <= field.width && y >= 0 && y <= field.height;
 +                if (!game.press || !inside) return false;
 +                holding = true;
@@ -966,13 +965,11 @@ index 0000000..8e05ff7
 +                return true;
 +            }
 +            if (!holding) return false;
-+            if (event.type === "pointermove" && event.buttons !== 0) game.drag?.(x, y);
-+            else endHold();
++            if (event.type === "pointermove" && event.buttons !== 0) game.drag(x, y);
++            else holding = false;
 +            return true;
 +        }
 +    });
-+
-+    if (node.graph) start();
 +}
 diff --git a/web/nodes/image/FL_ImageAdjuster.js b/web/nodes/image/FL_ImageAdjuster.js
 index e622aeb..48eddb9 100644
