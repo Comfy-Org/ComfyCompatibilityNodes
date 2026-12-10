@@ -1,7 +1,8 @@
-/* Derived from Deno2026/comfyui-deno-custom-nodes web/js/deno_video_compare.js at e5b4fe12, GNU General Public License v3.0 (see LICENSE). Modified by Comfy Compatibility: registered for its stand-in only, without the test hook. The pack resumes the comparison after its DOM root re-attaches only from onDrawBackground, which Nodes 2.0 never calls; here a ResizeObserver on the root runs the same resume when the root is laid out again, and the draw hook stays. */
+/* Derived from Deno2026/comfyui-deno-custom-nodes web/js/deno_video_compare.js at e5b4fe12, GNU General Public License v3.0 (see LICENSE). Modified by Comfy Compatibility: registered for its stand-in only, without the test hook. Its two middle-button drags (graph pan, and horizontal pan in fullscreen) hold pointer capture on the node's root (pointer_drag.js) instead of listening on window, and it hears fullscreenchange on the root, where the event is fired and bubbles from, instead of on document. The pack resumes the comparison after its DOM root re-attaches only from onDrawBackground, which Nodes 2.0 never calls; here a ResizeObserver on the root runs the same resume when the root is laid out again, and the draw hook stays. */
 import { app } from "../../../scripts/app.js";
 import { api } from "../../../scripts/api.js";
 import { scopedExtension } from "../compatExtension.js";
+import { capturePointerDrag } from "./pointer_drag.js";
 
 // (Deno) Video Compare — interactive A/B compare frontend. Drag-slider /
 // Side by Side / Difference / Toggle, synced playback with hover audio,
@@ -338,8 +339,8 @@ function disposeVideoCompareNode(node) {
     state.cache.clear();
   }
   if (state.dom?.onFullscreenChange) {
-    document.removeEventListener("fullscreenchange", state.dom.onFullscreenChange);
-    document.removeEventListener("webkitfullscreenchange", state.dom.onFullscreenChange);
+    state.dom.root.removeEventListener("fullscreenchange", state.dom.onFullscreenChange);
+    state.dom.root.removeEventListener("webkitfullscreenchange", state.dom.onFullscreenChange);
   }
 }
 
@@ -1114,35 +1115,26 @@ function startFullscreenHorizontalPan(node, event) {
   if (s.zoom <= 1 || (!s.haveA && !s.haveB)) return true;
 
   let startX = event.clientX - s.panX;
-  let active = true;
   d.stage.classList.add("grabbing");
-
-  const move = (ev) => {
-    ev.preventDefault();
-    ev.stopPropagation();
-    s.panX = ev.clientX - startX;
-    clampPan(node);
-    render(node);
-  };
-  const cleanup = () => {
-    if (!active) return;
-    active = false;
-    d.stage.classList.remove("grabbing");
-    window.removeEventListener("pointermove", move, true);
-    window.removeEventListener("pointerup", done, true);
-    window.removeEventListener("pointercancel", done, true);
-    s.transientCleanups.delete(cleanup);
-  };
-  const done = (ev) => {
-    ev?.preventDefault?.();
-    ev?.stopPropagation?.();
-    cleanup();
-  };
-
-  s.transientCleanups.add(cleanup);
-  window.addEventListener("pointermove", move, true);
-  window.addEventListener("pointerup", done, true);
-  window.addEventListener("pointercancel", done, true);
+  let release = null;
+  release = capturePointerDrag(d.root, event, {
+    move: (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      s.panX = ev.clientX - startX;
+      clampPan(node);
+      render(node);
+    },
+    end: (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+    },
+    done: () => {
+      d.stage.classList.remove("grabbing");
+      s.transientCleanups.delete(release);
+    },
+  });
+  s.transientCleanups.add(release);
   return true;
 }
 function wireInteractions(node, d, btns) {
@@ -1233,28 +1225,19 @@ function wireInteractions(node, d, btns) {
     const cv = app.canvas;
     if (!cv || !cv.ds || !cv.ds.offset) return;
     let lx = e.clientX, ly = e.clientY;
-    let active = true;
-    const mv = (ev) => {
-      const sc = cv.ds.scale || 1;
-      cv.ds.offset[0] += (ev.clientX - lx) / sc;
-      cv.ds.offset[1] += (ev.clientY - ly) / sc;
-      lx = ev.clientX; ly = ev.clientY;
-      (cv.setDirty ? cv.setDirty(true, true)
-        : app.graph?.setDirtyCanvas(true, true));
-    };
-    const cleanup = () => {
-      if (!active) return;
-      active = false;
-      window.removeEventListener("pointermove", mv, true);
-      window.removeEventListener("pointerup", up, true);
-      window.removeEventListener("pointercancel", up, true);
-      s.transientCleanups.delete(cleanup);
-    };
-    const up = () => cleanup();
-    s.transientCleanups.add(cleanup);
-    window.addEventListener("pointermove", mv, true);
-    window.addEventListener("pointerup", up, true);
-    window.addEventListener("pointercancel", up, true);
+    let release = null;
+    release = capturePointerDrag(d.root, e, {
+      move: (ev) => {
+        const sc = cv.ds.scale || 1;
+        cv.ds.offset[0] += (ev.clientX - lx) / sc;
+        cv.ds.offset[1] += (ev.clientY - ly) / sc;
+        lx = ev.clientX; ly = ev.clientY;
+        (cv.setDirty ? cv.setDirty(true, true)
+          : app.graph?.setDirtyCanvas(true, true));
+      },
+      done: () => s.transientCleanups.delete(release),
+    });
+    s.transientCleanups.add(release);
   }, true);
   d.root.addEventListener("auxclick", (e) => {
     if (e.button !== 1 || !isFullscreenRoot(d.root)) return;
@@ -1316,8 +1299,8 @@ function wireInteractions(node, d, btns) {
     requestAnimationFrame(() => render(node));
   };
   d.onFullscreenChange = updateFsButton;
-  document.addEventListener("fullscreenchange", updateFsButton);
-  document.addEventListener("webkitfullscreenchange", updateFsButton);
+  d.root.addEventListener("fullscreenchange", updateFsButton);
+  d.root.addEventListener("webkitfullscreenchange", updateFsButton);
   btns.fsBtn.addEventListener("pointerdown", (e) => e.stopPropagation());
   btns.fsBtn.onclick = (e) => {
     e.preventDefault();
