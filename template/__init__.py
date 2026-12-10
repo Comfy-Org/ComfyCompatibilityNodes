@@ -11,7 +11,7 @@ PACK = CompatPack(
         state=None,
     ),
     nodes=[
-        # Schema and execution come from the original V1 class.
+        # Schema and execution come from the original class; set v3=True for a V3 original.
         CompatNode(
             original_type="<OriginalType>",
             compat_type="<OriginalType> (Compat)",
