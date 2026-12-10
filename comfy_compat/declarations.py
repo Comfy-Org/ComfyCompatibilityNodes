@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from keyword import iskeyword
 
 PATCH_AUTHOR = "Comfy Compatibility <compat@comfy.org>"
 PATCH_STATES = ("prepared", "sent", "merged upstream", "fixed upstream")
@@ -35,7 +36,7 @@ class CompatNode:
             raise ValueError(f"compat_type must differ from {self.original_type!r}")
         if self.v3 and self.core_widgets:
             raise ValueError(f"{self.compat_type}: core_widgets is for V1 originals only")
-        if self.execute is not None and not (self.v3 and self.execute.isidentifier()):
+        if self.execute is not None and not (self.v3 and self.execute.isidentifier() and not iskeyword(self.execute)):
             raise ValueError(f"{self.compat_type}: execute must name a function in overrides.py, for a V3 stand-in")
 
 
