@@ -35,5 +35,20 @@ PACK = CompatPack(
                 "which Nodes 2.0 never calls"
             ),
         ),
+        CompatNode(
+            original_type="FL_BulletHellGame",
+            compat_type="FL_BulletHellGame (Compat)",
+            display_name="FL BulletHell Game (compatible)",
+            issue=(
+                "NC-01/NC-02 (FRONT-4441, FRONT-4442): the game field is painted in onDrawBackground and steered "
+                "through onMouseMove and onMouseDown, which Nodes 2.0 never calls"
+            ),
+        ),
+        CompatNode(
+            original_type="FL_TetrisGame",
+            compat_type="FL_TetrisGame (Compat)",
+            display_name="FL Tetris Game (compatible)",
+            issue="NC-01 (FRONT-4441): the playfield is painted in onDrawBackground, which Nodes 2.0 never calls",
+        ),
     ],
 )

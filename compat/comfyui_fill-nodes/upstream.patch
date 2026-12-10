@@ -1,8 +1,8 @@
-From b3afb7db71382b8de2e5b25daf0e03eb3840cfc3 Mon Sep 17 00:00:00 2001
+From a26e4e6f35117fd55ba25ecc6a0996412d92ef81 Mon Sep 17 00:00:00 2001
 From: Comfy Compatibility <compat@comfy.org>
-Date: Tue, 8 Dec 2026 09:05:14 -0800
-Subject: [PATCH] Make FL_GradGenerator, FL_SaveImages, FL_ImageAdjuster work
- on Nodes 2.0
+Date: Thu, 10 Dec 2026 01:20:00 -0800
+Subject: [PATCH] Make FL_GradGenerator, FL_SaveImages, FL_ImageAdjuster,
+ FL_BulletHellGame, FL_TetrisGame work on Nodes 2.0
 
 The gradient editor and the folder tree become custom canvas widgets
 (draw, mouse, computeSize) instead of onDrawBackground and node mouse
@@ -15,10 +15,40 @@ instead of sending a base64 event that the node painted itself. Its
 original inputs are hidden with widget.hidden, which needs ComfyUI
 frontend v1.3.31 (litegraph 0.8.14, November 2024) or later.
 
+Both games were painted in onDrawBackground, and Bullet Hell was
+steered through onMouseMove and onMouseDown. Nodes 2.0 calls none of
+them. Each game is now drawn in a custom canvas widget (draw, mouse,
+computeLayoutSize) made by one shared helper,
+web/nodes/games/canvas_game.js. The widget fills the node below the
+Reset button and has serialize: false, so widgets_values keep their
+shape. Pointer positions are measured from where the field was last
+drawn. The game steps 60 times a second while the node is in a graph,
+and stops in onRemoved.
+
+Bullet Hell becomes hold-to-steer: the ship follows the pointer while
+the primary button is held, and each press fires a shot, or restarts
+the game after Game Over. It used to follow the hovering pointer, but
+pointer moves without a press never reach a widget's mouse callback on
+either renderer, so hover steering cannot work in a widget.
+
+Tetris keeps its arrow keys from a document keydown listener, which is
+now added when the node joins a graph and removed in onRemoved. It
+draws its board directly instead of copying an offscreen canvas.
+
+Click the board to play Tetris: a primary-button press on a game's
+widget makes it the active game, and only the game pressed last gets
+keys. Removing it leaves no game active. Keys typed into an input,
+textarea, select or contenteditable element are ignored, an arrow key
+the game acts on is prevented, and any other key is left alone. The
+piece still falls without a press.
+
 Classic layout changes: the gradient editor now sits directly below
 the "-" button, 28 px higher than before, and is a fixed 180 px tall
 instead of stretching to the node's bottom edge. The folder panel ends
-at the last folder row instead of the node's bottom edge.
+at the last folder row instead of the node's bottom edge. Each game's
+field starts below the Reset button instead of being painted under
+it: on a 600x400 Bullet Hell node its top moves from y 53 to y 49, and
+on a 290x450 Tetris node from y 40 to y 36.
 
 Fixes found on the way:
 - On load the saved gradient_colors value was kept, but the editor
@@ -45,13 +75,22 @@ Fixes found on the way:
   structure. The node grows to fit its folders and shrinks back after
   a removal, unless it was resized by hand, so a widened node keeps its
   size.
-
+- Game loops and listeners no longer leak after the node is removed:
+  Bullet Hell's setInterval and Tetris's requestAnimationFrame loop
+  kept running, and Tetris attached its keydown listener on creation,
+  whether or not the node ever joined a graph.
+- Tetris acted on every arrow keydown on the page, including arrows
+  typed in a text field, and every Tetris node moved at once.
 ---
  nodes/image/FL_ImageAdjuster.py               |  20 +-
  .../experiments/GradientImageGenerator.js     | 181 ++++++++++++------
+ web/nodes/games/FL_BulletHell.js              | 172 ++++++++---------
+ web/nodes/games/FL_TetrisGame.js              | 121 ++++++------
+ web/nodes/games/canvas_game.js                | 115 +++++++++++
  web/nodes/image/FL_ImageAdjuster.js           |  58 +-----
  web/nodes/image/FL_SaveImages.js              |  66 ++++---
- 4 files changed, 167 insertions(+), 158 deletions(-)
+ 7 files changed, 412 insertions(+), 321 deletions(-)
+ create mode 100644 web/nodes/games/canvas_game.js
 
 diff --git a/nodes/image/FL_ImageAdjuster.py b/nodes/image/FL_ImageAdjuster.py
 index bc0f7ec..c9f7ffa 100644
@@ -376,6 +415,565 @@ index cff0369..5fa1bca 100644
 +    node.setSize([280, Math.max(400, node.computeSize()[1])]);
  }
 \ No newline at end of file
+diff --git a/web/nodes/games/FL_BulletHell.js b/web/nodes/games/FL_BulletHell.js
+index d2fe243..b1d9392 100644
+--- a/web/nodes/games/FL_BulletHell.js
++++ b/web/nodes/games/FL_BulletHell.js
+@@ -1,4 +1,5 @@
+ import { app } from "../../../../scripts/app.js";
++import { addCanvasGame } from "./canvas_game.js";
+ 
+ app.registerExtension({
+     name: "Fill-Nodes.BulletHellGame",
+@@ -16,7 +17,6 @@ function addBulletHellGame(node) {
+     let ship, enemies, playerBullets, enemyBullets, score, lives, gameOver;
+     let level = 1;
+     let flashTimer = 0;
+-    let lastMouseX, lastMouseY;
+ 
+     // Add reset button
+     node.addWidget("button", "Reset Game", "reset", () => {
+@@ -24,9 +24,6 @@ function addBulletHellGame(node) {
+     });
+ 
+     function resetGame() {
+-        gameWidth = node.size[0] - PADDING * 2;
+-        gameHeight = node.size[1] - PADDING * 2 - 30; // 30px for title
+-
+         ship = { x: gameWidth / 2, y: gameHeight - 20, size: gameHeight * 0.02, angle: -Math.PI / 2 };
+         enemies = [];
+         playerBullets = [];
+@@ -56,9 +53,6 @@ function addBulletHellGame(node) {
+         }
+     }
+ 
+-    // Initialize game
+-    resetGame();
+-
+     function drawArrow(ctx, x, y, size, angle, color) {
+         ctx.save();
+         ctx.translate(x, y);
+@@ -73,65 +67,55 @@ function addBulletHellGame(node) {
+         ctx.restore();
+     }
+ 
+-    node.onDrawBackground = function(ctx) {
+-        if (!this.flags.collapsed) {
+-            ctx.save();
+-            ctx.translate(PADDING, PADDING + 30); // Adjust for node padding and title
++    function drawGame(ctx) {
++        // Clear the game area
++        ctx.fillStyle = 'black';
++        ctx.fillRect(0, 0, gameWidth, gameHeight);
+ 
+-            // Clear the game area
+-            ctx.fillStyle = 'black';
++        // Flash effect
++        if (flashTimer > 0) {
++            ctx.fillStyle = `rgba(255, 255, 255, ${flashTimer / 10})`;
+             ctx.fillRect(0, 0, gameWidth, gameHeight);
++            flashTimer--;
++        }
+ 
+-            // Flash effect
+-            if (flashTimer > 0) {
+-                ctx.fillStyle = `rgba(255, 255, 255, ${flashTimer / 10})`;
+-                ctx.fillRect(0, 0, gameWidth, gameHeight);
+-                flashTimer--;
+-            }
++        // Draw ship
++        drawArrow(ctx, ship.x, ship.y, ship.size, ship.angle, 'lime');
+ 
+-            // Draw ship
+-            drawArrow(ctx, ship.x, ship.y, ship.size, ship.angle, 'lime');
++        // Draw enemies
++        enemies.forEach(enemy => {
++            drawArrow(ctx, enemy.x, enemy.y, enemy.size, enemy.angle, 'red');
++        });
+ 
+-            // Draw enemies
+-            enemies.forEach(enemy => {
+-                drawArrow(ctx, enemy.x, enemy.y, enemy.size, enemy.angle, 'red');
+-            });
++        // Draw player bullets
++        ctx.fillStyle = 'cyan';
++        playerBullets.forEach(bullet => {
++            ctx.beginPath();
++            ctx.arc(bullet.x, bullet.y, 3, 0, Math.PI * 2);
++            ctx.fill();
++        });
+ 
+-            // Draw player bullets
+-            ctx.fillStyle = 'cyan';
+-            playerBullets.forEach(bullet => {
+-                ctx.beginPath();
+-                ctx.arc(bullet.x, bullet.y, 3, 0, Math.PI * 2);
+-                ctx.fill();
+-            });
++        // Draw enemy bullets
++        ctx.fillStyle = 'yellow';
++        enemyBullets.forEach(bullet => {
++            ctx.beginPath();
++            ctx.arc(bullet.x, bullet.y, 2, 0, Math.PI * 2);
++            ctx.fill();
++        });
+ 
+-            // Draw enemy bullets
+-            ctx.fillStyle = 'yellow';
+-            enemyBullets.forEach(bullet => {
+-                ctx.beginPath();
+-                ctx.arc(bullet.x, bullet.y, 2, 0, Math.PI * 2);
+-                ctx.fill();
+-            });
++        // Draw score, lives, and level
++        ctx.fillStyle = 'white';
++        ctx.font = `${Math.max(12, gameHeight * 0.05)}px Arial`;
++        ctx.fillText(`Score: ${score}`, 10, 20);
++        ctx.fillText(`Lives: ${lives}`, gameWidth - 80, 20);
++        ctx.fillText(`Level: ${level}`, gameWidth / 2 - 30, 20);
+ 
+-            // Draw score, lives, and level
++        if (gameOver) {
+             ctx.fillStyle = 'white';
+-            ctx.font = `${Math.max(12, gameHeight * 0.05)}px Arial`;
+-            ctx.fillText(`Score: ${score}`, 10, 20);
+-            ctx.fillText(`Lives: ${lives}`, gameWidth - 80, 20);
+-            ctx.fillText(`Level: ${level}`, gameWidth / 2 - 30, 20);
+-
+-            if (gameOver) {
+-                ctx.fillStyle = 'white';
+-                ctx.font = `${Math.max(16, gameHeight * 0.12)}px Arial`;
+-                ctx.fillText('Game Over', gameWidth / 2 - 60, gameHeight / 2);
+-            }
+-
+-            ctx.restore();
++            ctx.font = `${Math.max(16, gameHeight * 0.12)}px Arial`;
++            ctx.fillText('Game Over', gameWidth / 2 - 60, gameHeight / 2);
+         }
+-
+-        this.setDirtyCanvas(true);
+-        requestAnimationFrame(() => this.setDirtyCanvas(true));
+-    };
++    }
+ 
+     function updateGame() {
+         if (gameOver) return;
+@@ -288,52 +272,46 @@ function addBulletHellGame(node) {
+         return bullets;
+     }
+ 
+-    // Update game state
+-    setInterval(updateGame, 1000 / 60);
+-
+-    // Add mouse move event listener to the node
+-    node.onMouseMove = function(event) {
+-        const localX = event.canvasX - this.pos[0] - PADDING;
+-        const localY = event.canvasY - this.pos[1] - PADDING - 30;
++    function steerTo(x, y) {
++        const localX = Math.max(0, Math.min(gameWidth, x));
++        const localY = Math.max(0, Math.min(gameHeight, y));
+ 
+-        if (localX >= 0 && localX <= gameWidth) {
+-            ship.x = localX;
+-        }
+-        if (localY >= 0 && localY <= gameHeight) {
+-            ship.y = localY;
++        if (localX !== ship.x || localY !== ship.y) {
++            ship.angle = Math.atan2(localY - ship.y, localX - ship.x);
+         }
++        ship.x = localX;
++        ship.y = localY;
++    }
+ 
+-        // Update ship angle to point in the direction of movement
+-        if (lastMouseX !== undefined && lastMouseY !== undefined) {
+-            ship.angle = Math.atan2(localY - lastMouseY, localX - lastMouseX);
++    function fireAt(x, y) {
++        if (gameOver) {
++            resetGame();
++            return;
+         }
+-        lastMouseX = localX;
+-        lastMouseY = localY;
+-    };
+-
+-    // Add click event listener to the node
+-    node.onMouseDown = function(event) {
+-        const localX = event.canvasX - this.pos[0] - PADDING;
+-        const localY = event.canvasY - this.pos[1] - PADDING - 30;
+-
+-        if (localX >= 0 && localX <= gameWidth && localY >= 0 && localY <= gameHeight) {
+-            if (!gameOver) {
+-                playerBullets.push({
+-                    x: ship.x,
+-                    y: ship.y,
+-                    dx: Math.cos(ship.angle) * gameHeight * 0.02,
+-                    dy: Math.sin(ship.angle) * gameHeight * 0.02
+-                });
+-            } else {
+-                resetGame();
+-            }
+-        }
+-    };
++        steerTo(x, y);
++        playerBullets.push({
++            x: ship.x,
++            y: ship.y,
++            dx: Math.cos(ship.angle) * gameHeight * 0.02,
++            dy: Math.sin(ship.angle) * gameHeight * 0.02
++        });
++    }
+ 
+-    // Handle node resizing
+-    node.onResize = function() {
+-        resetGame();
+-    };
++    addCanvasGame(node, {
++        name: "bullet_hell",
++        type: "fl_bullet_hell",
++        padding: PADDING,
++        minSize: [200, 150],
++        resize(width, height) {
++            gameWidth = width;
++            gameHeight = height;
++            resetGame();
++        },
++        step: updateGame,
++        draw: drawGame,
++        press: fireAt,
++        drag: steerTo
++    });
+ 
+     node.setSize([300, 250]); // Set initial size
+     node.setDirtyCanvas(true);
+diff --git a/web/nodes/games/FL_TetrisGame.js b/web/nodes/games/FL_TetrisGame.js
+index ac0b85f..5f39c49 100644
+--- a/web/nodes/games/FL_TetrisGame.js
++++ b/web/nodes/games/FL_TetrisGame.js
+@@ -1,4 +1,5 @@
+ import { app } from "../../../../scripts/app.js";
++import { addCanvasGame } from "./canvas_game.js";
+ 
+ app.registerExtension({
+     name: "Fill-Nodes.TetrisGame",
+@@ -13,8 +14,10 @@ app.registerExtension({
+ function addTetrisGame(node) {
+     const PADDING = 10;
+     const BORDER_WIDTH = 2;
+-    let canvas, context, grid, tetrominoSequence, playfield, tetrominos, colors;
+-    let count, tetromino, rAF, gameOver;
++    const MIN_GRID = 8;
++    const ARROW_KEYS = [37, 38, 39, 40];
++    let fieldWidth, fieldHeight, boardWidth, boardHeight, grid, tetrominoSequence, playfield, tetrominos, colors;
++    let count, tetromino, gameOver;
+ 
+     // Add reset button
+     node.addWidget("button", "Reset Game", "reset", () => {
+@@ -22,13 +25,9 @@ function addTetrisGame(node) {
+     });
+ 
+     function resetGame() {
+-        const nodeWidth = node.size[0] - PADDING * 2;
+-        const nodeHeight = node.size[1] - PADDING * 2 - 30; // 30px for title
+-        grid = Math.floor(Math.min(nodeWidth / 10, nodeHeight / 20));
+-        canvas = document.createElement('canvas');
+-        canvas.width = grid * 10 + BORDER_WIDTH * 2;
+-        canvas.height = grid * 20 + BORDER_WIDTH * 2;
+-        context = canvas.getContext('2d');
++        grid = Math.floor(Math.min(fieldWidth / 10, fieldHeight / 20));
++        boardWidth = grid * 10 + BORDER_WIDTH * 2;
++        boardHeight = grid * 20 + BORDER_WIDTH * 2;
+ 
+         tetrominoSequence = [];
+         playfield = [];
+@@ -57,11 +56,6 @@ function addTetrisGame(node) {
+         count = 0;
+         tetromino = getNextTetromino();
+         gameOver = false;
+-
+-        if (rAF) {
+-            cancelAnimationFrame(rAF);
+-        }
+-        rAF = requestAnimationFrame(loop);
+     }
+ 
+     function getRandomInt(min, max) {
+@@ -115,7 +109,8 @@ function addTetrisGame(node) {
+             for (let col = 0; col < tetromino.matrix[row].length; col++) {
+                 if (tetromino.matrix[row][col]) {
+                     if (tetromino.row + row < 0) {
+-                        return showGameOver();
++                        gameOver = true;
++                        return;
+                     }
+                     playfield[tetromino.row + row][tetromino.col + col] = tetromino.name;
+                 }
+@@ -138,34 +133,41 @@ function addTetrisGame(node) {
+         tetromino = getNextTetromino();
+     }
+ 
+-    function showGameOver() {
+-        cancelAnimationFrame(rAF);
+-        gameOver = true;
+-
++    function drawGameOver(context) {
+         context.fillStyle = 'black';
+         context.globalAlpha = 0.75;
+-        context.fillRect(BORDER_WIDTH, canvas.height / 2 - 30, canvas.width - BORDER_WIDTH * 2, 60);
++        context.fillRect(BORDER_WIDTH, boardHeight / 2 - 30, boardWidth - BORDER_WIDTH * 2, 60);
+ 
+         context.globalAlpha = 1;
+         context.fillStyle = 'white';
+         context.font = '16px monospace';
+         context.textAlign = 'center';
+         context.textBaseline = 'middle';
+-        context.fillText('GAME OVER!', canvas.width / 2, canvas.height / 2);
++        context.fillText('GAME OVER!', boardWidth / 2, boardHeight / 2);
+     }
+ 
+-    function drawBorder() {
++    function drawBorder(context) {
+         context.fillStyle = 'white';
+-        context.fillRect(0, 0, canvas.width, canvas.height);
++        context.fillRect(0, 0, boardWidth, boardHeight);
+         context.fillStyle = 'black';
+-        context.fillRect(BORDER_WIDTH, BORDER_WIDTH, canvas.width - BORDER_WIDTH * 2, canvas.height - BORDER_WIDTH * 2);
++        context.fillRect(BORDER_WIDTH, BORDER_WIDTH, boardWidth - BORDER_WIDTH * 2, boardHeight - BORDER_WIDTH * 2);
+     }
+ 
+-    function loop() {
+-        rAF = requestAnimationFrame(loop);
+-        context.clearRect(0, 0, canvas.width, canvas.height);
++    function step() {
++        if (gameOver) return;
++
++        if (++count > 35) {
++            tetromino.row++;
++            count = 0;
++            if (!isValidMove(tetromino.matrix, tetromino.row, tetromino.col)) {
++                tetromino.row--;
++                placeTetromino();
++            }
++        }
++    }
+ 
+-        drawBorder();
++    function draw(context) {
++        drawBorder(context);
+ 
+         for (let row = 0; row < 20; row++) {
+             for (let col = 0; col < 10; col++) {
+@@ -177,37 +179,22 @@ function addTetrisGame(node) {
+             }
+         }
+ 
+-        if (tetromino) {
+-            if (++count > 35) {
+-                tetromino.row++;
+-                count = 0;
+-                if (!isValidMove(tetromino.matrix, tetromino.row, tetromino.col)) {
+-                    tetromino.row--;
+-                    placeTetromino();
+-                }
+-            }
+-
+-            context.fillStyle = colors[tetromino.name];
+-            for (let row = 0; row < tetromino.matrix.length; row++) {
+-                for (let col = 0; col < tetromino.matrix[row].length; col++) {
+-                    if (tetromino.matrix[row][col]) {
+-                        context.fillRect((tetromino.col + col) * grid + BORDER_WIDTH, (tetromino.row + row) * grid + BORDER_WIDTH, grid - 1, grid - 1);
+-                    }
++        context.fillStyle = colors[tetromino.name];
++        for (let row = 0; row < tetromino.matrix.length; row++) {
++            for (let col = 0; col < tetromino.matrix[row].length; col++) {
++                if (tetromino.matrix[row][col] && tetromino.row + row >= 0) {
++                    context.fillRect((tetromino.col + col) * grid + BORDER_WIDTH, (tetromino.row + row) * grid + BORDER_WIDTH, grid - 1, grid - 1);
+                 }
+             }
+         }
+ 
+-        node.setDirtyCanvas(true);
+-    }
+-
+-    node.onDrawBackground = function(ctx) {
+-        if (!this.flags.collapsed) {
+-            ctx.drawImage(canvas, PADDING, PADDING + 30);
++        if (gameOver) {
++            drawGameOver(context);
+         }
+-    };
++    }
+ 
+     function handleKeyDown(e) {
+-        if (gameOver) return;
++        if (gameOver || !ARROW_KEYS.includes(e.which)) return false;
+ 
+         if (e.which === 37 || e.which === 39) {
+             const col = e.which === 37 ? tetromino.col - 1 : tetromino.col + 1;
+@@ -228,25 +215,27 @@ function addTetrisGame(node) {
+             if (!isValidMove(tetromino.matrix, row, tetromino.col)) {
+                 tetromino.row = row - 1;
+                 placeTetromino();
+-                return;
++                return true;
+             }
+             tetromino.row = row;
+         }
++        return true;
+     }
+ 
+-    // Handle node resizing
+-    node.onResize = function() {
+-        resetGame();
+-    };
+-
+-    // Add event listener for keydown
+-    document.addEventListener('keydown', handleKeyDown);
+-
+-    // Remove event listener when node is removed
+-    node.onRemoved = function() {
+-        document.removeEventListener('keydown', handleKeyDown);
+-    };
++    addCanvasGame(node, {
++        name: "tetris",
++        type: "fl_tetris",
++        padding: PADDING,
++        minSize: [10 * MIN_GRID + BORDER_WIDTH * 2, 20 * MIN_GRID + BORDER_WIDTH * 2],
++        resize(width, height) {
++            fieldWidth = width;
++            fieldHeight = height;
++            resetGame();
++        },
++        step,
++        draw,
++        keydown: handleKeyDown
++    });
+ 
+     node.setSize([300, 400]); // Set initial size
+-    resetGame();
+ }
+\ No newline at end of file
+diff --git a/web/nodes/games/canvas_game.js b/web/nodes/games/canvas_game.js
+new file mode 100644
+index 0000000..8e05ff7
+--- /dev/null
++++ b/web/nodes/games/canvas_game.js
+@@ -0,0 +1,115 @@
++const STEP_MS = 1000 / 60;
++const MAX_LAG_MS = STEP_MS * 4;
++const EDITABLE = "input, textarea, select";
++
++let activeNode = null;
++
++function isTypedIntoEditable(event) {
++    const target = event.target;
++    return Boolean(target?.isContentEditable || target?.closest?.(EDITABLE));
++}
++
++/**
++ * Adds `game` to `node` as a canvas widget that fills the rest of the node, inset by `game.padding`.
++ * While the node is in a graph, the game steps 60 times a second. A primary-button press on the widget
++ * makes it the active game; only the active game gets `keydown` events that are not typed into an
++ * editable element, and an event its `keydown` returns true for is prevented.
++ * A primary-button press inside the field also calls `press` and starts a hold: `drag` follows the
++ * pointer until the button is released, the pointer is cancelled or a move arrives with no button held.
++ */
++export function addCanvasGame(node, game) {
++    let field = null;
++    let holding = false;
++    let frame = null;
++    let lastTime = null;
++    let lag = 0;
++
++    function endHold() {
++        if (!holding) return;
++        holding = false;
++        game.release?.();
++    }
++
++    function tick(time) {
++        frame = requestAnimationFrame(tick);
++        lag = Math.min(lag + time - (lastTime ?? time), MAX_LAG_MS);
++        lastTime = time;
++        for (; field && lag >= STEP_MS; lag -= STEP_MS) game.step();
++        node.setDirtyCanvas(true, false);
++    }
++
++    function onKeyDown(event) {
++        if (!field || activeNode !== node || isTypedIntoEditable(event)) return;
++        if (game.keydown(event)) event.preventDefault();
++    }
++
++    function start() {
++        if (frame !== null) return;
++        lastTime = null;
++        lag = 0;
++        frame = requestAnimationFrame(tick);
++        if (game.keydown) document.addEventListener("keydown", onKeyDown);
++    }
++
++    function stop() {
++        if (frame === null) return;
++        cancelAnimationFrame(frame);
++        frame = null;
++        document.removeEventListener("keydown", onKeyDown);
++        if (activeNode === node) activeNode = null;
++        endHold();
++    }
++
++    const { onAdded, onRemoved } = node;
++    node.onAdded = function (...args) {
++        start();
++        return onAdded?.apply(this, args);
++    };
++    node.onRemoved = function (...args) {
++        stop();
++        return onRemoved?.apply(this, args);
++    };
++
++    const [minWidth, minHeight] = game.minSize.map(size => size + game.padding * 2);
++    node.addCustomWidget({
++        name: game.name,
++        type: game.type,
++        serialize: false,
++        computeLayoutSize() {
++            return { minWidth, minHeight };
++        },
++        draw(ctx, _node, width, y, height) {
++            const rowHeight = Math.max(this.computedHeight ?? 0, height, minHeight);
++            const fieldWidth = width - game.padding * 2;
++            const fieldHeight = rowHeight - game.padding * 2;
++            if (fieldWidth !== field?.width || fieldHeight !== field?.height) game.resize(fieldWidth, fieldHeight);
++            field = { x: game.padding, y: y + game.padding, width: fieldWidth, height: fieldHeight };
++
++            ctx.save();
++            ctx.translate(field.x, field.y);
++            game.draw(ctx);
++            ctx.restore();
++        },
++        mouse(event, pos) {
++            if (!field) return false;
++            const x = pos[0] - field.x;
++            const y = pos[1] - field.y;
++            if (event.type === "pointerdown") {
++                endHold();
++                if (event.button !== 0) return false;
++                activeNode = node;
++                const inside = x >= 0 && x <= field.width && y >= 0 && y <= field.height;
++                if (!game.press || !inside) return false;
++                holding = true;
++                game.press(x, y);
++                return true;
++            }
++            if (!holding) return false;
++            if (event.type === "pointermove" && event.buttons !== 0) game.drag?.(x, y);
++            else endHold();
++            return true;
++        }
++    });
++
++    if (node.graph) start();
++}
 diff --git a/web/nodes/image/FL_ImageAdjuster.js b/web/nodes/image/FL_ImageAdjuster.js
 index e622aeb..48eddb9 100644
 --- a/web/nodes/image/FL_ImageAdjuster.js
@@ -595,6 +1193,3 @@ index 9798bca..41396c5 100644
      refreshFolderStructure();
  }
 \ No newline at end of file
--- 
-2.50.1 (Apple Git-155)
-
