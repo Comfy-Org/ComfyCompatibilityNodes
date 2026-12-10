@@ -31,7 +31,7 @@ export function addCanvasGame(node, game) {
     }
 
     function onKeyDown(event) {
-        if (!active || !isOnCanvas(node) || isTypedIntoEditable(event)) return;
+        if (event.defaultPrevented || !active || !isOnCanvas(node) || isTypedIntoEditable(event)) return;
         if (game.keydown(event)) event.preventDefault();
     }
 

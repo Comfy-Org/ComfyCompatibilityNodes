@@ -155,3 +155,12 @@ test('a pressed board whose graph is no longer on the canvas leaves the key alon
   assert.equal(pressKey(LEFT).defaultPrevented, false)
   assert.equal(board.column(), before)
 })
+
+test('a key another handler already prevented is left alone', (t) => {
+  const board = addTetris(t)
+  fallIntoView()
+  board.press()
+  const before = board.column()
+  pressKey(LEFT, { defaultPrevented: true })
+  assert.equal(board.column(), before)
+})
