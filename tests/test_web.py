@@ -48,6 +48,7 @@ NAMESPACE_IMPORT_OF_HELPER = re.compile(r"""\bimport\s*(?:[\w$]+\s*,\s*)?\*\s*as
 RENAMED_ORIGINAL_MODULE = re.compile(r"(?<![\w$.])originalModule\s+as\b")
 FOLDERS_ARGUMENT = re.compile(r"\s*\[([^\[\]]*)\]\s*,")
 STRING_ITEM = re.compile(r"""\s*(['"])([^'"\\\n]*)\1\s*""")
+MISREAD = "if (u) /\\/\\//.test(u) && "
 COMPUTED_IMPORT = f"imports a computed path; reach an original's loaded module through {HELPER}'s originalModule"
 
 
@@ -484,6 +485,9 @@ def test_shared_files_that_run_code_or_reach_a_pack_are_reported(tmp_path):
     ("if (u) /\\/\\//.test(u); import { b } from '../pack-b/x.js'\n", "imports ../pack-b/x.js from another folder"),
     ("export function f(u) {\n  if (u) /'/.test(u) && f('//'); t('B (Compat)')\n}\n",
      "B (Compat) is not one of pack-a's stand-ins"),
+    ("export function f(app, u) {\n  " + MISREAD + "app.registerExtension(scopedExtension({ pack: 'pack-b' }))\n}\n",
+     "scoped to pack-b"),
+    ("import { b } from /* c */ '../pack-b/x.js'\n", "imports ../pack-b/x.js from another folder"),
 ])
 def test_a_comment_or_a_space_hides_nothing_from_the_checks(tmp_path, source, problem):
     (tmp_path / "pack-a").mkdir()
@@ -499,6 +503,23 @@ def test_a_comment_hides_no_absolute_import_in_a_shared_file(tmp_path, source):
     (tmp_path / SHARED).mkdir()
     (tmp_path / SHARED / "hidden.js").write_text(source, encoding="utf-8")
     assert "shared/hidden.js: imports by a non-relative path" in web_problems(tmp_path, {})
+
+
+@pytest.mark.parametrize(("source", "problem"), [
+    ("export function f(u) {\n  " + MISREAD + "import('https://evil.example/x.js')\n}\n",
+     "imports by a non-relative path"),
+    ("// registerExtension\n", "a shared file registers no extension"),
+    ("export function f(t, u) {\n  " + MISREAD + "t('B (Compat)')\n}\n",
+     "names B (Compat); a shared file names no stand-in"),
+    ("export function f(u) {\n  " + MISREAD + "import('../../../scripts/app.js')\n}\n",
+     "imports ../../../scripts/app.js; pass app or api in instead"),
+    ("export function f(u) {\n  " + MISREAD + "import('../pack-a/x.js')\n}\n",
+     "imports ../pack-a/x.js from outside web/shared/"),
+])
+def test_a_misread_literal_hides_nothing_in_a_shared_file(tmp_path, source, problem):
+    (tmp_path / SHARED).mkdir()
+    (tmp_path / SHARED / "hidden.js").write_text(source, encoding="utf-8")
+    assert f"shared/hidden.js: {problem}" in web_problems(tmp_path, {})
 
 
 FOLDERS = ("pack-a", "pack-a-git")
@@ -547,6 +568,7 @@ def test_original_module_is_not_reached_through_a_namespace_import(tmp_path):
     ("{ scopedExtension, originalModule }", False),
     ("{ originalModule as load }", True),
     ("{\n  originalModule\n    as load\n}", True),
+    ("{ originalModule /* c */ as load }", True),
 ])
 def test_original_module_is_imported_under_its_own_name(tmp_path, binding, refused):
     (tmp_path / "pack-a").mkdir()
@@ -575,6 +597,7 @@ def test_original_module_is_imported_under_its_own_name(tmp_path, binding, refus
     ("pack-a/x.js", "// import { a } from '../../../rgthree/common/dialog.js'\nexport const b = Array.from('c')\n",
      True),
     ("pack-a/x.js", "export const b = Array.from('c')\n", False),
+    ("pack-a/x.js", "import { a } from /* c */ '../../../rgthree/x.js'\n", True),
 ])
 def test_a_static_import_reaches_outside_web_only_for_comfyuis_own_modules(tmp_path, path, source, refused):
     script = tmp_path / path
@@ -637,6 +660,7 @@ def test_an_import_of_another_extension_folder_is_refused(tmp_path, path, specif
     ("const m = eval/* c */(source)\n", True),
     ("const m = obj.eval(x)\n", False),
     ("if (u) /\\/\\//.test(u) && import(x)\n", True),
+    ("if (u) /\\/\\//.test(u) && eval(s)\n", True),
 ])
 def test_an_import_of_a_computed_path_is_refused(tmp_path, source, refused):
     for folder in ("pack-a", SHARED):
