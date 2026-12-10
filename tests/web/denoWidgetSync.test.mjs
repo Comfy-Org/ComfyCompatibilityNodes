@@ -68,6 +68,10 @@ function makeLoader({ h3 = false } = {}) {
     notifySequencers: false,
     ...(h3 && { setupReferenceAudio: setupH3AudioPanel, outputSizeHint: false, maxImages: 9 })
   })
+  Object.assign(globalThis.__denoTestApp.canvas, {
+    emitBeforeChange: () => calls.push('before'),
+    emitAfterChange: () => calls.push('after')
+  })
   const node = Object.create(nodeType.prototype)
   const widgets = [domWidget('image_paths', ''), domWidget('disabled_image_paths', '')]
   if (h3) widgets.push(domWidget('audio_sources', '[]'))
@@ -81,8 +85,6 @@ function makeLoader({ h3 = false } = {}) {
     widgets,
     graph: {
       links: {},
-      beforeChange: () => calls.push('before'),
-      afterChange: () => calls.push('after'),
       setDirtyCanvas() {}
     },
     addDOMWidget(name, type, element) {

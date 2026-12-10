@@ -324,7 +324,7 @@ export function setupH3AudioPanel(node, container, { app, api, createActionButto
             return false;
         }
     };
-    const commit = asUndoStep ? asUndoStep(() => node.graph, writeCommit) : writeCommit;
+    const commit = asUndoStep ? asUndoStep(() => app.canvas, writeCommit) : writeCommit;
 
     function cancelDrag() {
         if (!drag) return;
