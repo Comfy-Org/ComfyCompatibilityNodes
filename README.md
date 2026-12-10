@@ -17,6 +17,7 @@ Each folder can carry a patch for the original pack (`compat/<pack id>/upstream.
 ## Requirements
 - ComfyUI with the `compatibility` node replacement kind (stacked on Comfy-Org/ComfyUI#17871).
 - A ComfyUI frontend that offers compatibility replacements (stacked on Comfy-Org/ComfyUI_frontend#24054 and #23917).
+- `compat/rgthree-comfy/`'s "LoRA rows" menu nests a submenu in a submenu, which the Nodes 2.0 menu shows from ComfyUI frontend #23442 (about v1.61.12) on.
 - The original pack must be installed. A folder whose original pack is missing registers nothing.
 
 ## Layout
@@ -117,8 +118,8 @@ PACK = CompatPack(
 
 ## Adding a replacement
 1. Copy `template/` to `compat/<pack id>/` and fill in `PACK`.
-2. Write the fix in a fresh clone of the original at `base_commit`, and mark any new file with `git add -N <file>`. Then run `python scripts/make_patch.py <pack id> <clone> "<commit subject>"`. The patch holds every change to a tracked file, authored as `Comfy Compatibility <compat@comfy.org>`; no commit hook runs and your git identity is not used. Pass the clone's top folder. Untracked files that git doesn't ignore are refused, so delete them (or mark them) first. On success, `upstream.patch` is written and the clone is back at `base_commit` with a clean work tree; on failure, its work tree, index and HEAD are left as they were. Nothing is pushed. Set `Upstream.state="prepared"`. The patch keeps carriage returns, so apply it with `git am --keep-cr` (or `git apply`); plain `git am` fails on CRLF files.
+2. Write the fix in a fresh clone of the original at `base_commit`, and mark any new file with `git add -N <file>`. Then run `python scripts/make_patch.py <pack id> <clone> "<commit subject>"`. The patch holds every change to a tracked file, authored as `Comfy Compatibility <compat@comfy.org>`; no commit hook runs and your git identity is not used. Pass the clone's top folder. Untracked files that git doesn't ignore are refused, so delete them (or mark them) first. On success, `upstream.patch` is written and the clone is back at `base_commit` with a clean work tree; on failure, its work tree, index and HEAD are left as they were. Nothing is pushed. Set `Upstream.state="prepared"`. The patch keeps carriage returns, so apply it with `git am --keep-cr` (or `git apply`); plain `git am` fails on CRLF files. `make_patch.py` writes one commit; a fix that needs a series is written by hand with the same `git format-patch` flags (`FORMAT_ONLY_THE_FIX` in `comfy_compat/patching.py`), each commit authored as above, and its `UPSTREAM.md` says so.
 3. Say in `UPSTREAM.md` what the author should change, then run `python scripts/generate.py` to update `PATCHES.md` and `web/packFolders.js`.
-4. Run `python -m pytest` (pytest 8.4 or later). The generated files must be up to date, and a folder with a `state` must have its patch.
+4. Run `python -m pytest` (pytest 8.4 or later). The generated files must be up to date, and a folder with a `state` must have its patch. With `RGTHREE_PACK_PATH` set to an rgthree-comfy checkout at its `base_commit`, the rgthree stand-in's tests load rgthree's own `utils_canvas.js`, `utils_widgets.js`, `utils_menu.js` and `shared_utils.js` in place of their stubs.
 
 Each pack's work goes on its own branch, `compat/<pack id>`, and reaches `main` through a PR to this repo.
