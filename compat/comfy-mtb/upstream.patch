@@ -1,0 +1,113 @@
+From 53dd16d7de33d17a1aecca48a04a8e6d9429251d Mon Sep 17 00:00:00 2001
+From: Comfy Compatibility <compat@comfy.org>
+Date: Tue, 8 Dec 2026 04:24:55 -0800
+Subject: [PATCH] Keep Curve handles inside the widget on Nodes 2.0
+
+---
+ web/curve_widget.js | 51 +++++++++++++++++++++++++++++++++++----------
+ 1 file changed, 40 insertions(+), 11 deletions(-)
+
+diff --git a/web/curve_widget.js b/web/curve_widget.js
+index ee9b505..3410a72 100644
+--- a/web/curve_widget.js
++++ b/web/curve_widget.js
+@@ -15,6 +15,9 @@ function B2(t) {
+ function B3(t) {
+   return t ** 3 / 6
+ }
++const POINT_RADIUS = 5
++const PLOT_INSET = POINT_RADIUS * 2
++
+ class CurveWidget {
+   constructor(...args) {
+     const [inputName, opts] = args
+@@ -78,8 +81,8 @@ class CurveWidget {
+       return
+     }
+ 
+-    const [ctx, node, width, posY, height] = args
+-    const [cw, ch] = this.computeSize(width)
++    const [ctx, node, width, posY] = args
++    const { x0, y0, cw, ch } = this.plotArea(width, posY)
+ 
+     ctx.beginPath()
+     ctx.fillStyle = '#000'
+@@ -90,26 +93,50 @@ class CurveWidget {
+     for (let i = 0; i < Object.keys(this.value || {}).length - 1; i++) {
+       let p1 = this.value[i]
+       let p2 = this.value[i + 1]
+-      ctx.moveTo(p1.x * cw, posY + ch - p1.y * ch)
+-      ctx.lineTo(p2.x * cw, posY + ch - p2.y * ch)
++      ctx.moveTo(x0 + p1.x * cw, y0 + ch - p1.y * ch)
++      ctx.lineTo(x0 + p2.x * cw, y0 + ch - p2.y * ch)
+     }
+     ctx.stroke()
+ 
+     // points
+     Object.values(this.value || {}).forEach((point) => {
+       ctx.beginPath()
+-      ctx.arc(point.x * cw, posY + ch - point.y * ch, 5, 0, 2 * Math.PI)
++      ctx.arc(x0 + point.x * cw, y0 + ch - point.y * ch, POINT_RADIUS, 0, 2 * Math.PI)
+       ctx.fill()
+     })
+   }
+ 
++  /**
++   * The area the curve is plotted in, inset so the point handles at the
++   * corners stay inside the widget's row.
++   */
++  plotArea(width, posY = 0) {
++    const [, height] = this.computeSize(width)
++    return {
++      x0: PLOT_INSET,
++      y0: posY + PLOT_INSET,
++      cw: Math.max(1, width - PLOT_INSET * 2),
++      ch: Math.max(1, height - PLOT_INSET * 2),
++    }
++  }
++
++  /** A pointer position relative to the plot area's top left. */
++  plotPosition(pos) {
++    return {
++      x: pos[0] - PLOT_INSET,
++      y: pos[1] - (this.y ?? 0) - PLOT_INSET,
++    }
++  }
++
++  changed(node) {
++    this.value = { ...this.value }
++    this.callback?.(this.value)
++    node?.setDirtyCanvas?.(true, true)
++  }
++
+   mouse(event, pos, node) {
+-    let x = pos[0] - node.pos[0]
+-    let y = pos[1] - node.pos[1]
+-    const width = node.size[0]
+-    const height = 300 // TODO: compute
+-    const posY = node.pos[1]
+-    const localPos = { x: pos[0], y: pos[1] - LiteGraph.NODE_WIDGET_HEIGHT }
++    const { cw: width, ch: height } = this.plotArea(node.size[0])
++    const localPos = this.plotPosition(pos)
+ 
+     if (event.type === LiteGraph.pointerevents_method + 'down') {
+       console.debug('Checking if a point was clicked')
+@@ -118,6 +145,7 @@ class CurveWidget {
+         this.selectedPointIndex = clickedPointIndex
+       } else {
+         this.addPoint(localPos, width, height)
++        this.changed(node)
+       }
+       return true
+     } else if (
+@@ -125,6 +153,7 @@ class CurveWidget {
+       this.selectedPointIndex !== null
+     ) {
+       this.movePoint(this.selectedPointIndex, localPos, width, height)
++      this.changed(node)
+       return true
+     } else if (
+       event.type === LiteGraph.pointerevents_method + 'up' &&
+-- 
+2.50.1 (Apple Git-155)
+
