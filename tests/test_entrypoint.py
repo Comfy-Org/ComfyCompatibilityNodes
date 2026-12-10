@@ -52,7 +52,6 @@ def test_comfyui_gets_the_compat_nodes_and_their_offers_for_installed_packs(load
     assert module.NODE_CLASS_MAPPINGS["mxSlider (Compat)"].RETURN_TYPES == MxSlider.RETURN_TYPES
     assert module.NODE_DISPLAY_NAME_MAPPINGS["mxSlider (Compat)"] == "Slider (mxToolkit, compatible)"
     assert ("mxSlider", "mxSlider (Compat)", "comfyui-mxtoolkit", "compatibility") in registered
-    assert not hasattr(module, "WEB_DIRECTORY")
 
 
 def test_nothing_is_registered_when_no_original_pack_is_installed(load_entrypoint):
@@ -65,3 +64,8 @@ def test_every_compat_folder_loads_under_comfyuis_module_name(load_entrypoint):
     packs = load_packs(PACKAGE, ROOT / "compat")
     module, _ = load_entrypoint(*(pack.cnr_id for pack in packs))
     assert sorted(module.NODE_CLASS_MAPPINGS) == sorted(node.compat_type for pack in packs for node in pack.nodes)
+
+
+def test_the_web_folder_is_declared_even_when_no_original_pack_is_installed(load_entrypoint):
+    module, _ = load_entrypoint()
+    assert (ROOT / module.WEB_DIRECTORY / "compatExtension.js").is_file()

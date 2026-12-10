@@ -28,12 +28,36 @@ compat/<pack id>/        one folder per original pack: its registry id (cnr_id),
   upstream.patch         the fix for the original pack, against Upstream.base_commit
   UPSTREAM.md            what the author should change, in plain words
   overrides.py           optional: execute overrides for V3 stand-ins, imported when ComfyUI first reads one's execute, not at load
+web/compatExtension.js   scopedExtension(): the only way a web/<pack id>/ file registers an extension
+web/package.json         marks web/ as ES modules for Node.js, which runs the tests/web/ tests
+web/<pack id>/           frontend code for that pack's stand-ins, if they need any
 PATCHES.md               generated: every node's issue, patch, base commit and state
 scripts/                 generate.py, make_patch.py
 template/                copy this folder to start a new compat/<pack id>/
-tests/
+tests/                   pytest; runs tests/web/*.test.mjs when node is on PATH, which must then be 20.10 or later
 ```
-This pack has no frontend code yet, so it sets no `WEB_DIRECTORY`. A stand-in may later get `web/` code scoped to its own compat type; how only the installed folders' code gets loaded is still to be decided.
+
+## Frontend code for a stand-in
+`WEB_DIRECTORY = "./web"`, so ComfyUI serves `web/` and loads every `.js` file in it, whether or not that folder's original pack is installed. Each file therefore acts only on its own folder's stand-ins:
+```js
+import { app } from '../../../scripts/app.js'
+import { scopedExtension } from '../compatExtension.js'
+
+app.registerExtension(
+  scopedExtension({
+    pack: 'comfyui-mxtoolkit',                     // this folder's name
+    name: 'titleButtons',                          // registered as Comfy.Compat.comfyui-mxtoolkit.titleButtons
+    types: ['mxSeed (Compat)', 'mxStop (Compat)'], // only this pack's stand-ins
+    nodeCreated(node) {}                           // runs only for those types
+  })
+)
+```
+- `scopedExtension` accepts only the hooks `beforeRegisterNodeDef` (matched on `nodeData.name`), `nodeCreated` and `loadedGraphNode` (matched on `node.comfyClass`), and only types ending in ` (Compat)`. Anything app-wide, such as `setup`, throws when the file loads, as does a `types` value that isn't a non-empty list or a `pack` or `name` that isn't a non-empty string: the browser console shows the error, and neither that extension nor any after it in the same file is registered.
+- `widgetAugmentations` takes the list a frontend with declarative widget augmentations (Comfy-Org/ComfyUI_frontend#23413) reads from an extension. A `target` naming a `nodeType` must name one of `types`; a `target` function is called only for widgets of those types. A list the frontend would drop (a missing `id`, an `id` listed twice, an unknown `kind`, a missing function or label) throws when the file loads. A frontend without that feature ignores the field, so the stand-in's widgets have no augmentations there and its hooks run as before.
+- A stand-in is registered only when its original pack is installed, so code for a folder whose original is missing matches nothing and does nothing.
+- Import everything relatively, as above. `compatExtension.js` sits under this pack's install folder, whose name varies, and ComfyUI may be served under a path prefix. A file in a nested folder needs one more `../`.
+- Nothing else global either: no patching of LiteGraph or app prototypes, and no listeners outside the node's own widgets.
+- `tests/test_web.py` checks every `.js` and `.mjs` file in `web/`: its folder must match a `compat/<pack id>/`, every extension it registers must be written as `registerExtension(scopedExtension({ pack: '<its folder>', ...`, every `(Compat)` type it names must be one of that folder's stand-ins, and every import must be relative. A module that only exports helpers for the folder's other files registers nothing and is allowed. These are text checks that catch mistakes, not a sandbox; review still decides.
 
 ## The contract for a compat folder
 ```python
@@ -58,6 +82,7 @@ PACK = CompatPack(
 )
 ```
 - The compat class delegates the attributes ComfyUI reads from a V1 node (`V1_NODE_ATTRIBUTES` in `comfy_compat/delegate.py`), except `FUNCTION`, which runs the original, and `RELATIVE_PYTHON_MODULE`, which stays the compat pack's. Each class read looks the original up in `NODE_CLASS_MAPPINGS`, never at import, so load order doesn't matter; an instance keeps the original instance it was created with. The original must be a V1 class loaded from one of the pack's installed folders (its `RELATIVE_PYTHON_MODULE`); otherwise the compat node is invalid. Execution is the original instance's own `FUNCTION` method, so an async original stays async.
+- `compat_type` must end in ` (Compat)`; `CompatNode` refuses any other name, because `scopedExtension` and `tests/test_web.py` recognise stand-ins by that suffix.
 - A stand-in for a V3 original (`io.ComfyNode`) sets `v3=True`, because its class is built before the original loads. It is an `io.ComfyNode` whose schema is the original's `define_schema()` with the stand-in's `node_id` and `display_name`; its `INPUT_TYPES` is the original's, and its `execute` runs the original's on a locked clone of the original that holds the stand-in's hidden inputs, so `super()`, the original's helpers and `cls.hidden` work as they do in the original. Anything else ComfyUI reads is the stand-in's own: `OUTPUT_NODE`, `CATEGORY` and the like come from the schema, `FUNCTION` follows `execute`, and `RELATIVE_PYTHON_MODULE` is this pack's, so an original that sets one of these as a class attribute is not followed. An original that defines `validate_inputs`, `fingerprint_inputs`, `check_lazy_status` or `IS_CHANGED` is refused, as is a V1 original declared `v3=True` or a V3 original declared without it.
 - A V3 stand-in that must run differently sets `execute="<name>"`, a function in `compat/<pack id>/overrides.py` called as `fn(original_module, cls, **inputs)`, where `original_module` is the module that defines the original class and `cls` is that same locked clone of the original. `overrides.py` is imported the first time ComfyUI reads the stand-in's `execute` (its first `/object_info`, or its first prompt when no frontend asked), not while this pack loads; a missing module or function makes the stand-in invalid there.
 - A stand-in whose only difference is that it uses core's widgets sets `core_widgets=True`: its `INPUT_TYPES()` is a deep copy of the original's with every input's `widgetType` removed, in required and optional inputs at any depth. Use it only when core has a widget for each such input's type: a `widgetType` then only picks which widget is shown, so the input's type and stored value stay the original's and a swap keeps every value. An input whose type has no core widget gets a socket and no widget, and the frontend's interface check refuses that swap. Everything else is still delegated.

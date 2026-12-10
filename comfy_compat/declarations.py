@@ -8,6 +8,7 @@ from keyword import iskeyword
 PATCH_AUTHOR = "Comfy Compatibility <compat@comfy.org>"
 PATCH_STATES = ("prepared", "sent", "merged upstream", "fixed upstream")
 PATCH_FILE = "upstream.patch"
+COMPAT_SUFFIX = " (Compat)"
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -34,6 +35,8 @@ class CompatNode:
             raise ValueError(f"{self.original_type}: issue must say what is broken")
         if self.compat_type == self.original_type:
             raise ValueError(f"compat_type must differ from {self.original_type!r}")
+        if not self.compat_type.endswith(COMPAT_SUFFIX):
+            raise ValueError(f"compat_type must end in {COMPAT_SUFFIX!r}: {self.compat_type!r}")
         if self.v3 and self.core_widgets:
             raise ValueError(f"{self.compat_type}: core_widgets is for V1 originals only")
         if self.execute is not None and not (self.v3 and self.execute.isidentifier() and not iskeyword(self.execute)):
