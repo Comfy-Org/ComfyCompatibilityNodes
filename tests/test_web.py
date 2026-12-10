@@ -37,6 +37,8 @@ REGEX_KEYWORDS = {"return", "typeof", "case", "do", "else", "in", "of", "yield",
 def regex_may_start(out):
     """Whether a / here opens a regex literal rather than dividing, from what precedes it."""
     before = "".join(out).rstrip()
+    if before.endswith(("++", "--")):
+        return False
     word = re.search(r"[\w$]+$", before)
     return (before[-1:] in REGEX_MAY_FOLLOW) or bool(word and word.group(0) in REGEX_KEYWORDS)
 
@@ -171,7 +173,7 @@ def shared_problems(folder, web):
         name = script.relative_to(web).as_posix()
         text = script.read_text(encoding="utf-8")
         if script.parent != folder:
-            problems.append(f"{name}: a shared file sits directly in web/{SHARED}/, where packs can import it")
+            problems.append(f"{name}: a shared file must sit directly in web/{SHARED}/, where packs can import it")
         if NON_RELATIVE_IMPORT.search(text):
             problems.append(f"{name}: imports by a non-relative path")
         reason = runs_at_import(text)
@@ -343,7 +345,7 @@ def test_shared_files_that_run_code_or_reach_a_pack_are_reported(tmp_path):
         "shared/iife.js: runs code at the top level: ;()()",
         "shared/imports_app.js: imports ../../../scripts/app.js; pass app or api in instead",
         "shared/names.js: names A (Compat); a shared file names no stand-in",
-        "shared/nested/deep.js: a shared file sits directly in web/shared/, where packs can import it",
+        "shared/nested/deep.js: a shared file must sit directly in web/shared/, where packs can import it",
         "shared/reaches.js: imports ../pack-a/good.js from outside web/shared/",
         "shared/registers.js: a shared file registers no extension",
         "shared/statement.js: runs code at the top level: window.rows = 1",
@@ -358,6 +360,8 @@ def test_shared_files_that_run_code_or_reach_a_pack_are_reported(tmp_path):
     "const re = /[\"']/\nfoo()\n",
     "export const x = a?.()\n",
     "export const x = tag`y`\n",
+    "export function q(t) {\n  return /[\"']/.test(t)\n}\nfoo()\n",
+    "export function f(i) {\n  return i++ / 2 + \"'\"\n}\nfoo()\n",
 ])
 def test_code_that_runs_at_load_is_reported(source):
     assert runs_at_import(source) is not None
