@@ -27,5 +27,15 @@ PACK = CompatPack(
                 "never does, so a programmatic change to its paths leaves the Sequencer's image count stale"
             ),
         ),
+        CompatNode(
+            original_type="DenoMultiImageLoader",
+            compat_type="DenoMultiImageLoader (Compat)",
+            display_name="(Deno) Multi Image Loader (compatible)",
+            issue=(
+                "The Multi Image Loader renders its cards and updates its image count from its widgets only in "
+                "onDrawBackground, which Nodes 2.0 never calls, so after a programmatic change to its paths the "
+                "cards stay empty and connected Sequencers keep a stale count"
+            ),
+        ),
     ],
 )
