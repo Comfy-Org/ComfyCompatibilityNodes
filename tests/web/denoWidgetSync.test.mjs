@@ -72,7 +72,12 @@ function makeLoader({ h3 = false } = {}) {
     emitBeforeChange: () => calls.push(['before', state()]),
     emitAfterChange: () => calls.push(['after', state()])
   })
-  const state = () => node.widgets.map((widget) => widget.value).join('|')
+  const state = () =>
+    JSON.stringify([
+      node.widgets.map((widget) => widget.value),
+      node.outputs.map((output) => [output.name, output.label]),
+      node.properties
+    ])
   const node = Object.create(nodeType.prototype)
   const widgets = [domWidget('image_paths', ''), domWidget('disabled_image_paths', '')]
   if (h3) widgets.push(domWidget('audio_sources', '[]'))
@@ -111,7 +116,11 @@ function makeLoader({ h3 = false } = {}) {
   const widget = (name) => widgets.find((entry) => entry.name === name)
   const steps = () => calls.map(([event]) => event)
   const changed = () => calls.length === 2 && calls[0][1] !== calls[1][1]
-  return { node, steps, changed, widget }
+  const settled = async () => {
+    await nextTask()
+    return calls.at(-1)?.[1] === state()
+  }
+  return { node, steps, changed, settled, widget }
 }
 
 function descendants(element, matches, found = []) {
@@ -158,15 +167,22 @@ test('a panel commit renders the rows once', async () => {
   assert.equal(renders, 1)
 })
 
-test('a panel commit is one undo step', async () => {
-  const { node, steps, changed, widget } = makeLoader({ h3: true })
-  await Promise.resolve()
-  widget('audio_sources').value = TWO_AUDIO_ROWS
-  const [toggle] = descendants(node.panel, (element) => element.dataset?.denoAudioUse)
-  toggle.onclick()
-  assert.deepEqual(steps(), ['before', 'after'])
-  assert.ok(changed(), 'the edit lands between the two events')
-})
+const PANEL_EDITS = {
+  toggle: (element) => element.dataset?.denoAudioUse,
+  remove: (element) => element.getAttribute?.('aria-label') === 'Remove audio'
+}
+
+for (const [name, button] of Object.entries(PANEL_EDITS)) {
+  test(`a panel ${name} is one undo step`, async () => {
+    const { node, steps, changed, settled, widget } = makeLoader({ h3: true })
+    await Promise.resolve()
+    widget('audio_sources').value = TWO_AUDIO_ROWS
+    descendants(node.panel, button)[0].onclick()
+    assert.deepEqual(steps(), ['before', 'after'])
+    assert.ok(changed(), 'the edit lands between the two events')
+    assert.ok(await settled(), 'nothing changes after the step closes')
+  })
+}
 
 test('a card toggle on core-style widgets is still one undo step', () => {
   const { node, steps, changed, widget } = makeLoader()
@@ -225,5 +241,15 @@ for (const [name, edit] of Object.entries(EDITS)) {
     assert.deepEqual(renders, [true])
     assert.deepEqual(loader.steps(), ['before', 'after'])
     assert.ok(loader.changed(), 'the edit lands between the two events')
+    assert.ok(await loader.settled(), 'nothing changes after the step closes')
   })
 }
+
+test('a card clear is one undo step', () => {
+  const loader = makeLoader()
+  loader.widget('image_paths').value = 'a.png\nb.png'
+  descendants(loader.node.panel, (element) => element.textContent === 'Clear')[0].onclick()
+  assert.equal(loader.widget('image_paths').value, '')
+  assert.deepEqual(loader.steps(), ['before', 'after'])
+  assert.ok(loader.changed(), 'the edit lands between the two events')
+})
