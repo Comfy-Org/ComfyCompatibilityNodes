@@ -12,7 +12,10 @@ PACK = CompatPack(
             original_type="easy imageChooser",
             compat_type="easy imageChooser (Compat)",
             display_name="Image Chooser (Easy-Use, compatible)",
-            issue="The images are drawn in onDrawBackground and hit-tested in onMouseDown, which Nodes 2.0 never calls, so a paused run shows nothing to pick.",
+            issue=(
+                "The images are drawn in onDrawBackground and hit-tested in onMouseDown, which Nodes 2.0 never calls, "
+                "so a paused run shows nothing to pick."
+            ),
         ),
     ],
 )
