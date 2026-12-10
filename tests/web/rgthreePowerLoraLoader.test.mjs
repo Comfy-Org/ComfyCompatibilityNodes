@@ -87,6 +87,24 @@ test('a node menu row change is one canvas change', () => {
   assert.deepEqual(savedRows(node), ROWS.slice(0, 2))
 })
 
+test("code that calls the original node's methods gets the same results from the stand-in", () => {
+  const node = loadedNode()
+  assert.equal(newNode().hasLoraWidgets(), false)
+  assert.equal(node.hasLoraWidgets(), true)
+  assert.equal(node.allLorasState(), null)
+  node.toggleAllLoras()
+  assert.equal(node.allLorasState(), true)
+
+  const row = node.addNewLoraWidget('d.safetensors')
+  assert.equal(row.name, 'lora_4')
+  assert.equal(row.value.lora, 'd.safetensors')
+  assert.deepEqual(
+    node.widgets.map((widget) => widget.name),
+    ['divider', 'PowerLoraLoaderHeaderWidget', 'lora_1', 'lora_2', 'lora_3', 'lora_4', 'divider', '➕ Add Lora']
+  )
+  assert.match(node.getHelp(), /LoRA rows/)
+})
+
 test('a node without rows has no LoRA rows entry, but keeps rgthree help', () => {
   assert.deepEqual(contents(rowsMenu(newNode())), ['🛟 Node Help'])
 })
