@@ -60,7 +60,7 @@ test("imports the original's module by the URL the extension loader used", async
 
 test('finds the folder by any of its names, quoted or in any case', async () => {
   const originalModule = await freshOriginalModule()
-  const module = await originalModule(['comfyui-mxtoolkit', 'comfy mx toolkit'], 'mx.js')
+  const module = await originalModule(['comfyui-mxtoolkit', 'Comfy MX Toolkit'], 'mx.js')
   assert.equal(module.url, BASE + '/extensions/Comfy%20Mx%20Toolkit/mx.js')
 })
 
@@ -68,10 +68,11 @@ test("is null, without a warning, when the original's folder or file isn't loade
   const originalModule = await freshOriginalModule()
   assert.equal(await originalModule(['comfyui-mxtoolkit'], 'mx.js'), null)
   assert.equal(await originalModule(['rgthree-comfy'], 'dialog_info.js'), null)
+  assert.equal(await originalModule(['rgthree-comfy'], 'config_service.js'), null)
   assert.deepEqual(warnings, [])
 })
 
-test('reads the extension list once for every call', async () => {
+test('reads the extension list once for all calls', async () => {
   const originalModule = await freshOriginalModule()
   await Promise.all(['rgthree.js', 'utils.js'].map((file) => originalModule(['rgthree-comfy'], file)))
   await originalModule(['rgthree-comfy'], 'services/config_service.js')
@@ -92,6 +93,16 @@ test('is null with a warning when the extension list cannot be read, and reads i
   assert.deepEqual(listCalls, ['list', 'list'])
 })
 
+test('is null with a warning when the extension list is not a list, and reads it again next time', async () => {
+  const originalModule = await freshOriginalModule()
+  listing = async () => ({ length: 1 })
+  assert.equal(await originalModule(['rgthree-comfy'], 'rgthree.js'), null)
+  assert.match(warnings[0], /not a list/)
+  listing = async () => LOADED
+  assert.ok(await originalModule(['rgthree-comfy'], 'rgthree.js'))
+  assert.deepEqual(listCalls, ['list', 'list'])
+})
+
 test("is null with a warning when the original's module throws as it loads", async () => {
   const originalModule = await freshOriginalModule()
   assert.equal(await originalModule(['rgthree-comfy'], 'broken.js'), null)
@@ -102,14 +113,14 @@ test("is null with a warning when the original's module throws as it loads", asy
 const { originalModule } = await import('../../web/compatExtension.js')
 
 for (const file of ['', '/rgthree.js', '../rgthree.js', 'a/../rgthree.js', './rgthree.js', 'a//b.js',
-  'https://cdn.example/x.js', 'data:text/javascript,1', 'rgthree.js?v=2', 'rgthree.js#x', 'a\\b.js', null]) {
-  test(`throws for the file ${JSON.stringify(file)}`, () => {
-    assert.throws(() => originalModule(['rgthree-comfy'], file), /not a plain path/)
+  'https://cdn.example/x.js', 'data:text/javascript,1', 'rgthree.js?v=2', 'rgthree.js#x', 'a\\b.js', null, ['rgthree.js'], {}]) {
+  test(`rejects the file ${JSON.stringify(file)}`, async () => {
+    await assert.rejects(originalModule(['rgthree-comfy'], file), /not a plain path/)
   })
 }
 
 for (const folders of [[], 'rgthree-comfy', [''], [null]]) {
-  test(`throws for the folders ${JSON.stringify(folders)}`, () => {
-    assert.throws(() => originalModule(folders, 'rgthree.js'), /folders must list/)
+  test(`rejects the folders ${JSON.stringify(folders)}`, async () => {
+    await assert.rejects(originalModule(folders, 'rgthree.js'), /folders must list/)
   })
 }

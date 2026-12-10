@@ -40,18 +40,22 @@ const EXTENSION_ENTRY = /^\/extensions\/([^/]+)\/(.+)$/
 let loadedExtensions = null
 
 function extensionList(api) {
-  loadedExtensions ??= api.getExtensions().catch((error) => {
-    loadedExtensions = null
-    throw error
-  })
+  loadedExtensions ??= api
+    .getExtensions()
+    .then((extensions) => {
+      if (!Array.isArray(extensions)) throw new Error('the extension list is not a list')
+      return extensions
+    })
+    .catch((error) => {
+      loadedExtensions = null
+      throw error
+    })
   return loadedExtensions
 }
 
 function isPlainPath(file) {
   return (
     typeof file === 'string' &&
-    !!file &&
-    !file.startsWith('/') &&
     !SCHEME.test(file) &&
     !/[\\?#]/.test(file) &&
     file.split('/').every((part) => part && part !== '.' && part !== '..')
@@ -63,27 +67,23 @@ function isEntryFor(extension, folder, file) {
   return path === file && decodeURIComponent(quotedFolder).toLowerCase() === folder.toLowerCase()
 }
 
-/**
- * The original pack's loaded module `file`, imported by the URL the extension loader used, so it is that same instance; null if no folder in `folders` loaded it.
- * `folders` are the names ComfyUI serves the original under (its PACK's cnr_id and other_folders); `file` is a plain path inside that folder, or this throws.
- * A failure to list or import the module is also null, with a console warning.
- */
-export function originalModule(folders, file) {
+/** The instance of the original's module `file` (a plain path) that the extension loader imported from one of `folders`, else null.
+ *  Rejects on bad arguments; a failure to list or import warns and gives null. */
+export async function originalModule(folders, file) {
   if (!Array.isArray(folders) || !folders.length || folders.some((folder) => typeof folder !== 'string' || !folder))
     throw new Error("originalModule: folders must list the original's folder names")
   if (!isPlainPath(file))
     throw new Error(`originalModule: ${String(file)} is not a plain path inside the original's folder`)
-  return import('../../scripts/api.js')
-    .then(async ({ api }) => {
-      const extensions = await extensionList(api)
-      for (const folder of folders) {
-        const entry = extensions.find((extension) => isEntryFor(extension, folder, file))
-        if (entry) return await import(api.fileURL(entry))
-      }
-      return null
-    })
-    .catch((error) => {
-      console.warn(`originalModule: could not load ${file} from ${folders.join(', ')}`, error)
-      return null
-    })
+  try {
+    const { api } = await import('../../scripts/api.js')
+    const extensions = await extensionList(api)
+    for (const folder of folders) {
+      const entry = extensions.find((extension) => isEntryFor(extension, folder, file))
+      if (entry) return await import(api.fileURL(entry))
+    }
+    return null
+  } catch (error) {
+    console.warn(`originalModule: could not load ${file} from ${folders.join(', ')}`, error)
+    return null
+  }
 }
