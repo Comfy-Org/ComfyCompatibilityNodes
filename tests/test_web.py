@@ -32,9 +32,9 @@ STATIC_AT_LOAD = re.compile(r"\bstatic\s*\{|\bstatic\s+(?:async\s+)?[\w$#]+\s*="
 APP_OR_API = re.compile(r"(?<![\w$.])(?:app|api)(?![\w$])")
 APP_OR_API_MODULE = re.compile(r"/scripts/(?:app|api)\.js$")
 STATIC_IMPORT = re.compile(r"""(?:\bfrom|(?<![\w$.])import)\s*(['"])([^'"\n]+)\1""")
-WEB_URL = "/extensions/this-compat-pack/"
-EXTENSIONS_URL = "/extensions/"
-COMFY_MODULES = "/scripts/"
+WEB_URL = "extensions/this-compat-pack/"
+EXTENSIONS_URL = "extensions/"
+COMFY_MODULES = "scripts/"
 DYNAMIC_IMPORT = re.compile(r"(?<![\w$])(?<![^.]\.)import\s*\(")
 DYNAMIC_LITERAL_IMPORT = re.compile(r"""(?<![\w$])(?<![^.]\.)import\s*\(\s*(['"`])([^'"`\n]+)\1""")
 LITERAL_ARGUMENT = re.compile(r"\s*(?:''|\"\"|``)\s*[,)]")
@@ -238,7 +238,7 @@ def original_module_problems(name, code, folders):
 
 
 def served_urls(name, pattern, code):
-    """Each relative specifier the pattern finds, with the URL ComfyUI would serve it from."""
+    """Each relative specifier the pattern finds, with the URL ComfyUI would serve it from below its root."""
     folder = posixpath.dirname(WEB_URL + name)
     return [(specifier, posixpath.normpath(posixpath.join(folder, specifier)))
             for _, specifier in pattern.findall(code) if specifier.startswith(".")]
@@ -563,6 +563,8 @@ def test_original_module_is_imported_under_its_own_name(tmp_path, binding, refus
     ("pack-a/x.js", "import {\n  a\n} from '../../other-pack/x.js'\n", True),
     ("pack-a/nested/x.js", "import { app } from '../../../scripts/app.js'\n", True),
     ("pack-a/nested/x.js", "import { a } from '../../../../rgthree/x.js'\n", True),
+    ("pack-a/x.js", "import { app } from '../../../../scripts/app.js'\n", True),
+    ("pack-a/nested/x.js", "import { app } from '../../../../../scripts/app.js'\n", True),
     ("shared/x.js", "import { a } from '../../../rgthree/common/dialog.js'\n", True),
     ("pack-a/x.js", "import { app } from '../../../scripts/app.js'\n", False),
     ("pack-a/nested/x.js", "import { api } from '../../../../scripts/api.js'\n", False),
