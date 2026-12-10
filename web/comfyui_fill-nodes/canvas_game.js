@@ -16,6 +16,7 @@ function isOnCanvas(node) {
  * Keys go only to the game pressed last, while its graph is on the canvas. */
 export function addCanvasGame(node, game) {
     let field = null;
+    let drawn = false;
     let holding = false;
     let active = false;
     let frame;
@@ -27,7 +28,8 @@ export function addCanvasGame(node, game) {
         lag = Math.min(lag + (time - (lastTime ?? time)) * STEPS_PER_MS, MAX_LAG_STEPS);
         lastTime = time;
         for (; field && lag >= 1; lag -= 1) game.step();
-        node.setDirtyCanvas(true, false);
+        if (drawn) node.setDirtyCanvas(true, false);
+        drawn = false;
     }
 
     function onKeyDown(event) {
@@ -78,6 +80,7 @@ export function addCanvasGame(node, game) {
             const fieldHeight = Math.max(this.computedHeight ?? 0, minHeight) - game.padding * 2;
             if (fieldWidth !== field?.width || fieldHeight !== field?.height) game.resize(fieldWidth, fieldHeight);
             field = { x: game.padding, y: y + game.padding, width: fieldWidth, height: fieldHeight };
+            drawn = true;
 
             ctx.save();
             ctx.translate(field.x, field.y);

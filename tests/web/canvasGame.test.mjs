@@ -18,7 +18,9 @@ function addGame(add = addCanvasGame) {
       this.widgets.push(widget)
       return widget
     },
-    setDirtyCanvas() {}
+    setDirtyCanvas() {
+      calls.push('dirty')
+    }
   }
   add(node, {
     name: 'game',
@@ -154,4 +156,13 @@ test('with two copies of the module only the game pressed last takes keys', (t) 
   pressKey(37)
   assert.deepEqual(keysTaken(first), [])
   assert.deepEqual(keysTaken(second), [['key', 37]])
+})
+
+test('a frame redraws the canvas only if the field was drawn since the last frame', (t) => {
+  const { calls, drawAt } = addRunningGame(t)
+  runFrame(1000)
+  runFrame(1017)
+  drawAt(40)
+  runFrame(1034)
+  assert.equal(calls.filter((call) => call === 'dirty').length, 2)
 })
