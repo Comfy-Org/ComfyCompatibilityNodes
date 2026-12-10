@@ -11,5 +11,6 @@ export const PACK_FOLDERS = {
   "comfyui_ttp_toolset": ["comfyui_ttp_toolset"],
   "crt-nodes": ["crt-nodes"],
   "efficiency-nodes-comfyui": ["efficiency-nodes-comfyui"],
+  "rgthree-comfy": ["rgthree-comfy"],
   "tts-audio-suite": ["tts-audio-suite"],
 }
