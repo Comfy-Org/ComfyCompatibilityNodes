@@ -1,11 +1,13 @@
-From 53dd16d7de33d17a1aecca48a04a8e6d9429251d Mon Sep 17 00:00:00 2001
+From e956cd7090eba789f081d4a357e40bbe0b628be9 Mon Sep 17 00:00:00 2001
 From: Comfy Compatibility <compat@comfy.org>
-Date: Tue, 8 Dec 2026 04:24:55 -0800
-Subject: [PATCH] Keep Curve handles inside the widget on Nodes 2.0
+Date: Thu, 10 Dec 2026 05:23:27 -0800
+Subject: [PATCH] Keep Curve handles inside the widget and open one colour
+ picker per click on Nodes 2.0
 
 ---
- web/curve_widget.js | 51 +++++++++++++++++++++++++++++++++++----------
- 1 file changed, 40 insertions(+), 11 deletions(-)
+ web/curve_widget.js | 51 +++++++++++++++++++++++++-------
+ web/mtb_widgets.js  | 72 ++++++++++++++++++++-------------------------
+ 2 files changed, 72 insertions(+), 51 deletions(-)
 
 diff --git a/web/curve_widget.js b/web/curve_widget.js
 index ee9b505..3410a72 100644
@@ -108,6 +110,86 @@ index ee9b505..3410a72 100644
        return true
      } else if (
        event.type === LiteGraph.pointerevents_method + 'up' &&
--- 
-2.50.1 (Apple Git-155)
-
+diff --git a/web/mtb_widgets.js b/web/mtb_widgets.js
+index 93a343d..b1955b7 100644
+--- a/web/mtb_widgets.js
++++ b/web/mtb_widgets.js
+@@ -526,46 +526,38 @@ export const MtbWidgets = {
+     }
+     widget.mouse = function (e, pos, node) {
+       if (e.type === 'pointerdown') {
+-        const widgets = node.widgets.filter((w) => w.type === 'COLOR')
+-
+-        for (const w of widgets) {
+-          // color picker
+-          const rect = [w.last_y, w.last_y + 32]
+-          if (pos[1] > rect[0] && pos[1] < rect[1]) {
+-            const picker = document.createElement('input')
+-            picker.type = 'color'
+-            picker.value = this.value
+-
+-            Object.assign(picker.style, {
+-              position: 'fixed',
+-              left: `${e.clientX}px`,
+-              top: `${e.clientY}px`,
+-              height: '0px',
+-              width: '0px',
+-              padding: '0px',
+-              opacity: 0,
+-            })
+-
+-            picker.addEventListener('blur', () => {
+-              this.callback?.(this.value)
+-              node.graph._version++
+-              picker.remove()
+-            })
+-            picker.addEventListener('input', () => {
+-              if (!picker.value) return
+-
+-              this.value = picker.value
+-              app.canvas.setDirty(true)
+-            })
+-
+-            document.body.appendChild(picker)
+-
+-            requestAnimationFrame(() => {
+-              picker.showPicker()
+-              picker.focus()
+-            })
+-          }
+-        }
++        const picker = document.createElement('input')
++        picker.type = 'color'
++        picker.value = this.value
++
++        Object.assign(picker.style, {
++          position: 'fixed',
++          left: `${e.clientX}px`,
++          top: `${e.clientY}px`,
++          height: '0px',
++          width: '0px',
++          padding: '0px',
++          opacity: 0,
++        })
++
++        picker.addEventListener('blur', () => {
++          this.callback?.(this.value)
++          node.graph._version++
++          picker.remove()
++        })
++        picker.addEventListener('input', () => {
++          if (!picker.value) return
++
++          this.value = picker.value
++          app.canvas.setDirty(true)
++        })
++
++        document.body.appendChild(picker)
++
++        requestAnimationFrame(() => {
++          picker.showPicker()
++          picker.focus()
++        })
+       }
+     }
+     widget.computeSize = function (width) {
