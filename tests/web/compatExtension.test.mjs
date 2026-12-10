@@ -144,7 +144,7 @@ test('a frontend with widget augmentations offers them on its own types only', (
   assert.equal(extension.widgetAugmentations[1].text('abc'), '3 characters')
 })
 
-test('a frontend with widget augmentations gets every field and only the targets checked at load', () => {
+test('a frontend with widget augmentations gets the fields its kind uses and only the targets checked at load', () => {
   class Action {
     #label = 'Trim'
     id = 'action'
