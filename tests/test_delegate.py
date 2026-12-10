@@ -87,15 +87,24 @@ def test_an_execute_override_is_imported_when_the_stand_in_runs_not_when_built_o
     assert (compat.INPUT_TYPES(), compat.FUNCTION, node.RETURN_TYPES) == (Original.INPUT_TYPES(), "run_original",
                                                                           ("INT",))
     assert OVERRIDES not in sys.modules
-    with pytest.raises(ModuleNotFoundError, match=OVERRIDES):
-        getattr(node, node.FUNCTION)
 
 
-def test_a_missing_execute_override_fails_the_run(monkeypatch):
-    monkeypatch.setitem(sys.modules, OVERRIDES, overrides_module())
-    node = with_execute("absent")()
-    with pytest.raises(AttributeError, match=f"no function absent in {OVERRIDES}"):
-        getattr(node, node.FUNCTION)
+@pytest.mark.parametrize(("overrides", "error", "message"), [
+    ("", AttributeError, f"no function absent in {OVERRIDES}"),
+    (None, ModuleNotFoundError, OVERRIDES),
+    ("raise RuntimeError('overrides.py is broken')", RuntimeError, "overrides.py is broken"),
+])
+def test_an_execute_override_that_cant_be_had_fails_only_the_run(monkeypatch, tmp_path, overrides, error, message):
+    monkeypatch.delitem(sys.modules, OVERRIDES, raising=False)
+    if overrides is not None:
+        (tmp_path / f"{OVERRIDES}.py").write_text(overrides)
+        monkeypatch.syspath_prepend(tmp_path)
+    compat = with_execute("absent")
+    assert not inspect.iscoroutinefunction(getattr(compat, compat.FUNCTION))
+    node = compat()
+    run = getattr(node, node.FUNCTION)
+    with pytest.raises(error, match=message):
+        run(value=1)
 
 
 def test_an_async_execute_override_makes_the_stand_in_async(monkeypatch):

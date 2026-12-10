@@ -76,14 +76,29 @@ class _OverrideFunction:
         self._overrides_module = overrides_module
 
     def __get__(self, instance, owner):
-        override = getattr(importlib.import_module(self._overrides_module), self._node.execute, None)
-        if not callable(override):
-            raise AttributeError(
-                f"{self._node.compat_type}: no function {self._node.execute} in {self._overrides_module}"
-            )
+        override = self._override()
         if instance is None:
             return override
         return functools.partial(override, sys.modules[type(instance.original).__module__], instance.original)
+
+    def _override(self) -> Callable:
+        """The override, or a sync function that raises why it can't be had, so only the node's own call fails."""
+        try:
+            override = getattr(importlib.import_module(self._overrides_module), self._node.execute, None)
+            if not callable(override):
+                raise AttributeError(
+                    f"{self._node.compat_type}: no function {self._node.execute} in {self._overrides_module}"
+                )
+            return override
+        except Exception as error:
+            return _raising(error)
+
+
+def _raising(error: Exception) -> Callable:
+    def fail(*args, **kwargs):
+        raise error
+
+    return fail
 
 
 def _drop_widget_types(value) -> None:
