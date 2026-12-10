@@ -56,7 +56,7 @@ async function mountPanel() {
   })
   const [handle] = section.querySelectorAll('[data-deno-audio-reorder]')
   const order = () => JSON.parse(audioSources.value).map((row) => row.id)
-  return { section, handle, order }
+  return { node, section, handle, order }
 }
 
 function pointer(type, clientY, extra = {}) {
@@ -101,5 +101,35 @@ test('losing pointer capture or a pointercancel ends the drag without a reorder'
     handle.dispatchEvent(pointer(ending, 70))
     handle.dispatchEvent(pointer('pointerup', 70))
     assert.deepEqual(order(), ['first', 'second'], ending)
+  }
+})
+
+function allText(element) {
+  return [element.textContent, ...element.children.map(allText)].join(' ')
+}
+
+function connectBothRowsTo(node, target) {
+  node.outputs[2].links = [1]
+  node.outputs[3].links = [2]
+  node.graph.links = {
+    1: { origin_id: node.id, origin_slot: 2, target_id: 9 },
+    2: { origin_id: node.id, origin_slot: 3, target_id: 9 }
+  }
+  node.graph.getNodeById = (id) => (id === 9 ? target : null)
+  node.onConnectionsChange()
+}
+
+test('the connection note checks an original or a stand-in H3 Reference to Video', async () => {
+  for (const type of ['DenoMiniMaxH3ReferenceToVideo', 'DenoMiniMaxH3ReferenceToVideo (Compat)']) {
+    const { node, section } = await mountPanel()
+    connectBothRowsTo(node, {
+      type,
+      inputs: [
+        { name: 'ref_audios.ref_audio_0', link: 1 },
+        { name: 'ref_audios.ref_audio_1', link: 2 },
+        { name: 'audio_vae', link: null }
+      ]
+    })
+    assert.match(allText(section), /Connect audio_vae to this H3/, type)
   }
 })

@@ -48,6 +48,18 @@ PACK = CompatPack(
             ),
         ),
         CompatNode(
+            original_type="DenoMiniMaxH3ReferenceToVideo",
+            compat_type="DenoMiniMaxH3ReferenceToVideo (Compat)",
+            display_name="(Deno) MiniMax H3 Reference to Video (compatible)",
+            issue=(
+                "MiniMax H3 Reference to Video numbers reference audio only from a node whose class is exactly the "
+                "H3 Reference Image Loader, so it treats the loader stand-in's audio as standalone audio: it skips "
+                "the reference checks, and a disabled row that is still connected blocks the node without an error"
+            ),
+            v3=True,
+            execute="execute_recognising_loader_by_interface",
+        ),
+        CompatNode(
             original_type="DenoVideoCompare",
             compat_type="DenoVideoCompare (Compat)",
             display_name="(Deno) Video Compare (compatible)",

@@ -1,4 +1,4 @@
-/* Derived from Deno2026/comfyui-deno-custom-nodes web/js/deno_minimax_h3_audio.js at e5b4fe12, GNU General Public License v3.0 (see LICENSE). Modified by Comfy Compatibility: the H3 Reference Image Loader stand-in's audio panel. It registers nothing and exports only setupH3AudioPanel. It no longer depends on drawing: audio_sources gets a value accessor that re-renders the panel after a programmatic set (the panel's own commits and configure skip it; configure keeps the pack's re-render after onConfigure), and the connection note refreshes on the node's connection changes and when the pointer enters the panel, besides on every draw as before. Its user edits (commit) are recorded as one undo step each. It adds no listeners on window: a row drag holds pointer capture on the row's handle, Escape is heard on the panel, and the input-folder dialog hears Escape on its own focused overlay. */
+/* Derived from Deno2026/comfyui-deno-custom-nodes web/js/deno_minimax_h3_audio.js at e5b4fe12, GNU General Public License v3.0 (see LICENSE). Modified by Comfy Compatibility: the H3 Reference Image Loader stand-in's audio panel. It registers nothing and exports only setupH3AudioPanel. It no longer depends on drawing: audio_sources gets a value accessor that re-renders the panel after a programmatic set (the panel's own commits and configure skip it; configure keeps the pack's re-render after onConfigure), and the connection note counts both the original and the stand-in MiniMax H3 Reference to Video, and refreshes on the node's connection changes and when the pointer enters the panel, besides on every draw as before. Its user edits (commit) are recorded as one undo step each. It adds no listeners on window: a row drag holds pointer capture on the row's handle, Escape is heard on the panel, and the input-folder dialog hears Escape on its own focused overlay. */
 import { capturePointerDrag } from "./pointer_drag.js";
 // The serialized order chooses backend slots; stable IDs keep every cable on
 // its original file when the user moves or removes a row. Displayed Audio N is
@@ -9,6 +9,7 @@ const OUTPUT_IDS = "denoH3AudioOutputIds";
 const AUDIO_OPEN = "denoH3AudioOpen";
 const AUDIO_EXTENSION = /\.(?:wav|mp3|flac|ogg|oga|opus|m4a|aac|aif|aiff)$/i;
 const AUDIO_ACCEPT = ".wav,.mp3,.flac,.ogg,.oga,.opus,.m4a,.aac,.aif,.aiff";
+const H3_REFERENCE_TO_VIDEO_TYPES = new Set(["DenoMiniMaxH3ReferenceToVideo", "DenoMiniMaxH3ReferenceToVideo (Compat)"]);
 let fallbackIdentitySequence = 0;
 
 function createH3AudioId() {
@@ -252,7 +253,7 @@ export function setupH3AudioPanel(node, container, { app, api, createActionButto
             for (const id of output.links || []) {
                 const link = graphLink(node, id);
                 const target = node.graph?.getNodeById?.(link?.target_id);
-                if ((target?.comfyClass || target?.type) === "DenoMiniMaxH3ReferenceToVideo") targets.add(target);
+                if (H3_REFERENCE_TO_VIDEO_TYPES.has(target?.comfyClass || target?.type)) targets.add(target);
             }
         }
         const activeSlots = rows.flatMap((row, index) => row.enabled ? [index + OUTPUT_OFFSET] : []);
