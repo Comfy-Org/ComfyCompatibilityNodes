@@ -26,5 +26,14 @@ PACK = CompatPack(
                 "which Nodes 2.0 never calls"
             ),
         ),
+        CompatNode(
+            original_type="FL_ImageAdjuster",
+            compat_type="FL_ImageAdjuster (Compat)",
+            display_name="FL Image Adjuster (compatible)",
+            issue=(
+                "NC-01 (FRONT-4441): the adjusted image is painted in onDrawBackground below lastWidget.last_y, "
+                "which Nodes 2.0 never calls"
+            ),
+        ),
     ],
 )
