@@ -71,7 +71,9 @@ Nodes 2.0 never calls `onDrawBackground`; it calls `onDrawForeground` since #245
 | Help button on every deno node (`deno_node_help.js`) | `onDrawForeground` → help and tip buttons | drawn since #24558 | help plan (won't fix) |
 | RTX VFX Easy Upscale | `onDrawBackground` → hides the native preview | nothing; Nodes 2.0 hides it through `hideOutputImages` | not needed |
 
-The Python side is the usual delegate: schema and execution come from the original classes, so a swap keeps every link and widget value.
+The Python side is the usual delegate: schema and execution come from the original classes. A swap is lossless only for a node whose inputs, outputs and widgets are all fixed by its definition, because the frontend's swap (`replaceWithMapping`) doesn't configure the new node from the saved one: it copies only the widgets the fresh node already has, by name. That holds for Resize Box (it hides widgets but adds none), the Multi Image Loader and Video Compare, which keep every link and widget value. Two nodes wait on the frontend fix that configures the new node:
+- LTX Sequencer: its 150 `insert_frame_N`, `insert_second_N` and `strength_N` widgets are in the definition, but its frontend keeps in `node.widgets` only the rows that `num_images` shows, creates the rest from `num_images` and in `onConfigure`, and keeps their values in `node.properties`. A fresh node has only its default row, so a swap either way loses the values of the other rows.
+- H3 Reference Image Loader (stand-in held back): it adds one `AUDIO` output per `audio_sources` row when it syncs, so a swap either way loses the links from those outputs.
 
 ## Evidence
 Integration frontend build 4 (`7720e37aed`), pack at the pin with `upstream.patch` applied:
