@@ -1,15 +1,16 @@
-From a6071d2a26cf8a33cd4d8415d8d8240ae297cc32 Mon Sep 17 00:00:00 2001
+From 3d0c8b3a85fcd08698e497a21a88cbb90af2ac62 Mon Sep 17 00:00:00 2001
 From: Comfy Compatibility <compat@comfy.org>
-Date: Thu, 10 Dec 2026 05:30:27 -0800
+Date: Thu, 10 Dec 2026 15:41:25 -0800
 Subject: [PATCH] Size the Canvas node from computeSize instead of the drawn
- panel position, and listen for upstream execution per node
+ panel position, listen for upstream execution per node, and restore the saved
+ canvas height on load
 
 ---
- web/js/Canvas.js | 138 ++++++++++++++++++++++++++++-------------------
- 1 file changed, 82 insertions(+), 56 deletions(-)
+ web/js/Canvas.js | 140 ++++++++++++++++++++++++++++-------------------
+ 1 file changed, 84 insertions(+), 56 deletions(-)
 
 diff --git a/web/js/Canvas.js b/web/js/Canvas.js
-index 6938986..bf0b818 100644
+index 6938986..581569d 100644
 --- a/web/js/Canvas.js
 +++ b/web/js/Canvas.js
 @@ -13,7 +13,6 @@ const STYLE_ID = "ailab-canvas-styles";
@@ -144,7 +145,16 @@ index 6938986..bf0b818 100644
                      node.setCanvasDimensions(targetW, targetH);
                  }
                  newSize[0] = node.size[0];
-@@ -1377,14 +1380,46 @@ app.registerExtension({
+@@ -1302,6 +1305,8 @@ app.registerExtension({
+             const savedW = (wCanvasWidth && wCanvasWidth.value > 0)
+                 ? wCanvasWidth.value
+                 : ((this.size && this.size[0] > 0) ? this.size[0] - SIDE_SPACING * 2 : 640);
++            const savedH = this.widgets?.find(x => x.name === "canvas_height")?.value;
++            if (savedH > 0) this.currentH = savedH;
+             this.syncGeometry(savedW);
+ 
+             const wCanvasState = this.widgets?.find(x => x.name === "canvas_state");
+@@ -1377,14 +1382,46 @@ app.registerExtension({
              });
          };
  
@@ -194,7 +204,7 @@ index 6938986..bf0b818 100644
              if (!originNode) return;
  
              let imgSrc = null;
-@@ -1462,7 +1497,13 @@ app.registerExtension({
+@@ -1462,7 +1499,13 @@ app.registerExtension({
              for (let i = 2; i <= desiredSlots; i++) {
                  const name = `layer_${i}`;
                  if (!this.inputs.find(inp => inp.name === name)) {
@@ -209,7 +219,7 @@ index 6938986..bf0b818 100644
                  }
              }
  
-@@ -1475,6 +1516,8 @@ app.registerExtension({
+@@ -1475,6 +1518,8 @@ app.registerExtension({
                          const hasLink = input.link != null && (!app.graph || !app.graph.links || app.graph.links[input.link] != null);
                          if (num > desiredSlots && !hasLink) {
                              this.removeInput(i);
@@ -218,7 +228,7 @@ index 6938986..bf0b818 100644
                          }
                      }
                  }
-@@ -1483,20 +1526,3 @@ app.registerExtension({
+@@ -1483,20 +1528,3 @@ app.registerExtension({
      }
  });
  
