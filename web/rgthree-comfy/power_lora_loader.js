@@ -661,8 +661,10 @@ function addNewLoraWidget(node, lora) {
 }
 
 function addNonLoraWidgets(node) {
-  moveArrayItem(node.widgets, node.addCustomWidget(new DividerWidget()), 0)
-  moveArrayItem(node.widgets, node.addCustomWidget(new HeaderWidget()), 1)
+  const divider = node.addCustomWidget(new DividerWidget())
+  moveArrayItem(node.widgets, divider, 0)
+  const header = node.addCustomWidget(new HeaderWidget())
+  moveArrayItem(node.widgets, header, 1)
   node.widgetButtonSpacer = node.addCustomWidget(new DividerWidget())
   node.addCustomWidget(
     new ButtonWidget('➕ Add Lora', (event) => {
