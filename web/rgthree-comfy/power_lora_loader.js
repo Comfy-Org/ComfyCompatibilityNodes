@@ -2,7 +2,8 @@
 // registers, and copies from rgthree-comfy at bc48c6a (MIT, see LICENSE) only what rgthree doesn't export: the node's
 // methods and its two row widgets, from web/comfyui/power_lora_loader.js, and the help text, edited to name the node
 // menu's "LoRA rows". If any module or name it needs is missing, the node keeps each saved row unedited, with no
-// controls, shows that rgthree-comfy didn't load, and the console names what is missing.
+// controls, shows that rgthree-comfy is missing or changed, and the console names what is missing. An API JSON load
+// keeps the rows only if rgthree.js loaded.
 // Limits: a swap to or from the original keeps the rows only on a frontend that configures the swapped node from the
 // saved one (FRONT-5193), so this folder ships with or after that. Until rgthree takes upstream.patch, Power Puter
 // doesn't see the stand-in, and dropping a workflow onto it finds the node only if the row counts match. Left out:
@@ -545,15 +546,15 @@ function patchPowerLoraLoader(nodeType, m) {
   }
 }
 
-function keepRowsWithoutRgthree(nodeType) {
+function keepRowsWithoutRgthree(nodeType, rgthree) {
   const proto = nodeType.prototype
-  const { onNodeCreated, configure } = proto
+  const { onNodeCreated, onAdded, configure } = proto
   proto.onNodeCreated = function () {
     const result = onNodeCreated?.apply(this, arguments)
     this.serialize_widgets = true
     this.addCustomWidget({
       type: 'button',
-      name: "rgthree-comfy didn't load: rows kept, not editable",
+      name: "rgthree-comfy is missing or changed: rows kept, not editable",
       value: null,
       serialize: false,
       options: { serialize: false },
@@ -570,6 +571,12 @@ function keepRowsWithoutRgthree(nodeType) {
       this.addCustomWidget({ type: 'rgthree-lora-row', name: `lora_${index + 1}`, value: { ...value }, options: {} })
     )
   }
+  proto.onAdded = function () {
+    const result = onAdded?.apply(this, arguments)
+    const nodeData = rgthree?.loadingApiJson?.[this.id]
+    if (nodeData) this.configure({ widgets_values: Object.values(nodeData.inputs) })
+    return result
+  }
 }
 
 app.registerExtension(
@@ -582,7 +589,7 @@ app.registerExtension(
       const missing = missingFromRgthree(modules)
       if (missing.length) {
         console.error(`${TYPE}: keeps its rows unedited; the loaded rgthree-comfy lacks ${missing.join(', ')}`)
-        keepRowsWithoutRgthree(nodeType)
+        keepRowsWithoutRgthree(nodeType, modules.main?.rgthree)
         return
       }
       patchPowerLoraLoader(nodeType, modules)
