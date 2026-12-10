@@ -23,12 +23,43 @@ TOP_LEVEL_CALL = re.compile(r"([\w$]+|\)|\])\s*\(\)")
 DECLARED_NAME = re.compile(r"\bfunction\s*\*?\s*$")
 NOT_A_CALL = {"function", "async"}
 DECLARATION_STARTS = {"import", "export", "function", "async", "class", "const", "let"}
+LOAD_TIME_SYNTAX = re.compile(r"\$\{|/\./|\?\.\(|[\w$\])]\s*``")
+CLASS_KEYWORD = re.compile(r"(?<![\w$])class(?![\w$])")
+STATIC_AT_LOAD = re.compile(r"\bstatic\s*\{|\bstatic\s+(?:async\s+)?[\w$#]+\s*=")
 APP_OR_API = re.compile(r"(?<![\w$.])(?:app|api)(?![\w$])")
 APP_OR_API_MODULE = re.compile(r"/scripts/(?:app|api)\.js$")
 
 
+REGEX_MAY_FOLLOW = set("(,=:[!&|?{};+-*%<>~^") | {""}
+REGEX_KEYWORDS = {"return", "typeof", "case", "do", "else", "in", "of", "yield", "await", "void", "delete", "new"}
+
+
+def regex_may_start(out):
+    """Whether a / here opens a regex literal rather than dividing, from what precedes it."""
+    before = "".join(out).rstrip()
+    word = re.search(r"[\w$]+$", before)
+    return (before[-1:] in REGEX_MAY_FOLLOW) or bool(word and word.group(0) in REGEX_KEYWORDS)
+
+
+def literal_end(text, i):
+    """The index just past the string, template or regex literal that starts at i."""
+    quote, i = text[i], i + 1
+    in_class = False
+    while i < len(text) and (in_class or text[i] != quote):
+        if text[i] == "\\":
+            i += 1
+        elif quote == "/" and text[i] in "[]":
+            in_class = text[i] == "["
+        i += 1
+    i += 1
+    if quote == "/":
+        while i < len(text) and text[i].isalpha():
+            i += 1
+    return i
+
+
 def without_comments(text, empty_strings=False):
-    """The text with comments removed and, if asked, every string or template literal emptied."""
+    """The text with comments removed and, if asked, every literal emptied; a template that interpolates keeps ${}."""
     out, i = [], 0
     while i < len(text):
         if text.startswith("//", i):
@@ -37,22 +68,27 @@ def without_comments(text, empty_strings=False):
         elif text.startswith("/*", i):
             end = text.find("*/", i + 2)
             i = len(text) if end < 0 else end + 2
-        elif text[i] in "'\"`":
-            start, quote, i = i, text[i], i + 1
-            while i < len(text) and text[i] != quote:
-                i += 2 if text[i] == "\\" else 1
-            i += 1
-            out.append(quote * 2 if empty_strings else text[start:i])
+        elif text[i] in "'\"`" or (text[i] == "/" and regex_may_start(out)):
+            start, i = i, literal_end(text, i)
+            literal = text[start:i]
+            if not empty_strings:
+                out.append(literal)
+            elif literal[0] == "/":
+                out.append("/./")
+            elif literal[0] == "`" and "${" in literal:
+                out.append("`${}`")
+            else:
+                out.append(literal[0] * 2)
         else:
             out.append(text[i])
             i += 1
     return "".join(out)
 
 
-def top_level_statements(text):
-    """Each statement at the top of a module, with bracketed parts emptied; a continuation line is indented."""
+def collapse(text):
+    """The text with every bracketed part emptied, keeping only its outermost brackets."""
     flat, depth = [], 0
-    for char in without_comments(text, empty_strings=True):
+    for char in text:
         if char in "([{":
             depth += 1
             if depth == 1:
@@ -63,8 +99,13 @@ def top_level_statements(text):
                 flat.append(char)
         elif depth == 0:
             flat.append(char)
+    return "".join(flat)
+
+
+def top_level_statements(text):
+    """Each statement at the top of a module, with bracketed parts emptied; a continuation line is indented."""
     statements = []
-    for line in "".join(flat).splitlines():
+    for line in collapse(without_comments(text, empty_strings=True)).splitlines():
         if not line.strip():
             continue
         if line[0].isspace() and statements:
@@ -72,6 +113,24 @@ def top_level_statements(text):
         else:
             statements.append(line.strip())
     return statements
+
+
+def top_level_class_bodies(text):
+    """The body of each class written at the top of a module, with its own bracketed parts emptied."""
+    stripped, bodies, depth, in_class, body_start = without_comments(text, empty_strings=True), [], 0, False, None
+    for index, char in enumerate(stripped):
+        if depth == 0 and CLASS_KEYWORD.match(stripped, index):
+            in_class = True
+        if char in "([{":
+            if depth == 0 and char == "{" and in_class:
+                body_start, in_class = index + 1, False
+            depth += 1
+        elif char in ")]}":
+            depth = max(depth - 1, 0)
+            if depth == 0 and body_start is not None:
+                bodies.append(collapse(stripped[body_start:index]))
+                body_start = None
+    return bodies
 
 
 def runs_at_import(text):
@@ -82,11 +141,16 @@ def runs_at_import(text):
             return f"runs code at the top level: {statement[:40]}"
         if re.search(r"\b(?:new|await)\b", statement):
             return f"runs code at the top level: {statement[:40]}"
+        if LOAD_TIME_SYNTAX.search(statement):
+            return f"may run code at load; write it inside a function: {statement[:40]}"
         for call in TOP_LEVEL_CALL.finditer(statement):
             if call.group(1) not in NOT_A_CALL and not DECLARED_NAME.search(statement[:call.start()]):
                 return f"calls at the top level: {statement[:40]}"
         if first != "import" and APP_OR_API.search(statement):
             return f"uses app or api at the top level: {statement[:40]}"
+    for body in top_level_class_bodies(text):
+        if STATIC_AT_LOAD.search(body):
+            return "may run code at load; write it inside a function: a static field or block"
     return None
 
 
@@ -278,6 +342,28 @@ def test_shared_files_that_run_code_or_reach_a_pack_are_reported(tmp_path):
         "shared/statement.js: runs code at the top level: window.rows = 1",
         "shared/uses_app.js: uses app or api at the top level: export const graph = app",
     ]
+
+
+@pytest.mark.parametrize("source", [
+    "export class A {\n  static x = foo()\n}\n",
+    "export class A {\n  static { foo() }\n}\n",
+    "export const s = `${foo()}`\n",
+    "const re = /[\"']/\nfoo()\n",
+    "export const x = a?.()\n",
+    "export const x = tag`y`\n",
+])
+def test_code_that_runs_at_load_is_reported(source):
+    assert runs_at_import(source) is not None
+
+
+@pytest.mark.parametrize("source", [
+    "export class A {\n  static make() {\n    return new A()\n  }\n}\n",
+    "export function label(index) {\n  return `${index + 1}.`\n}\n",
+    "export function quoted(text) {\n  return /[\"']/.test(text)\n}\n",
+    "export const PLAIN = `rows`\n",
+])
+def test_code_that_runs_only_when_called_is_allowed(source):
+    assert runs_at_import(source) is None
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
