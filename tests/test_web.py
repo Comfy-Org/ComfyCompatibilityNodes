@@ -32,6 +32,7 @@ APP_OR_API_MODULE = re.compile(r"/scripts/(?:app|api)\.js$")
 DYNAMIC_IMPORT = re.compile(r"(?<![\w$])(?<![^.]\.)import\s*\(")
 LITERAL_ARGUMENT = re.compile(r"\s*(?:''|\"\"|``)\s*[,)]")
 ORIGINAL_MODULE_CALL = re.compile(r"(?<![\w$.])originalModule\s*\(")
+RENAMED_ORIGINAL_MODULE = re.compile(r"(?<![\w$.])originalModule\s+as\b")
 FOLDERS_ARGUMENT = re.compile(r"\s*\[([^\[\]]*)\]\s*,")
 STRING_ITEM = re.compile(r"""\s*(['"])([^'"\\\n]*)\1\s*""")
 COMPUTED_IMPORT = f"imports a computed path; reach an original's loaded module through {HELPER}'s originalModule"
@@ -184,8 +185,10 @@ def written_folders(code, call_end):
 def original_module_problems(name, code, folders):
     """Each originalModule call must name the pack's folders, cnr_id then other_folders, as an array literal."""
     expected = "[" + ", ".join(f"'{folder}'" for folder in folders) + "]"
-    return [f"{name}: originalModule must take {expected}, this pack's folders, written out"
-            for call in ORIGINAL_MODULE_CALL.finditer(code) if written_folders(code, call.end()) != tuple(folders)]
+    renamed = [f"{name}: import originalModule under its own name"] if RENAMED_ORIGINAL_MODULE.search(code) else []
+    unwritten = [f"{name}: originalModule must take {expected}, this pack's folders, written out"
+                 for call in ORIGINAL_MODULE_CALL.finditer(code) if written_folders(code, call.end()) != tuple(folders)]
+    return renamed + unwritten
 
 
 def import_targets(script, web):
@@ -439,6 +442,20 @@ def test_original_module_takes_the_packs_folders_written_out(tmp_path, call, ref
         "import { originalModule } from '../compatExtension.js'\n"
         f"export function load() {{\n  return {call}\n}}\n", encoding="utf-8")
     expected = ["pack-a/reuse.js: originalModule must take ['pack-a', 'pack-a-git'], this pack's folders, written out"]
+    assert web_problems(tmp_path, {"pack-a": set()}, {"pack-a": FOLDERS}) == (expected if refused else [])
+
+
+@pytest.mark.parametrize(("binding", "refused"), [
+    ("{ originalModule }", False),
+    ("{ scopedExtension, originalModule }", False),
+    ("{ originalModule as load }", True),
+    ("{\n  originalModule\n    as load\n}", True),
+])
+def test_original_module_is_imported_under_its_own_name(tmp_path, binding, refused):
+    (tmp_path / "pack-a").mkdir()
+    (tmp_path / "pack-a" / "reuse.js").write_text(
+        f"import {binding} from '../compatExtension.js'\n", encoding="utf-8")
+    expected = ["pack-a/reuse.js: import originalModule under its own name"]
     assert web_problems(tmp_path, {"pack-a": set()}, {"pack-a": FOLDERS}) == (expected if refused else [])
 
 
