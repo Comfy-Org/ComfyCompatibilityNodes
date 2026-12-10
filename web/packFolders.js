@@ -4,6 +4,7 @@ export const PACK_FOLDERS = {
   "comfy-mtb": ["comfy-mtb", "comfy_mtb"],
   "comfyui-custom-scripts": ["comfyui-custom-scripts"],
   "comfyui-deno-custom-nodes": ["comfyui-deno-custom-nodes"],
+  "comfyui-easy-use": ["comfyui-easy-use"],
   "comfyui-mixlab-nodes": ["comfyui-mixlab-nodes"],
   "comfyui-mxtoolkit": ["comfyui-mxtoolkit"],
   "comfyui-rmbg": ["comfyui-rmbg"],

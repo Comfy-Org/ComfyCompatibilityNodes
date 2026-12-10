@@ -1,0 +1,134 @@
+From ba508ee56d93e477ab1b4e6284903ab38dad5c69 Mon Sep 17 00:00:00 2001
+From: Comfy Compatibility <compat@comfy.org>
+Date: Tue, 8 Dec 2026 14:08:26 -0800
+Subject: [PATCH] Show Image Chooser's images on Nodes 2.0 and stop waiting
+ after an interrupt
+
+---
+ py/libs/chooser.py                   |  3 +-
+ web_version/v2/chooserGallery.js     | 64 ++++++++++++++++++++++++++++
+ web_version/v2/imageChooserNodes2.js | 23 ++++++++++
+ 3 files changed, 89 insertions(+), 1 deletion(-)
+ create mode 100644 web_version/v2/chooserGallery.js
+ create mode 100644 web_version/v2/imageChooserNodes2.js
+
+diff --git a/py/libs/chooser.py b/py/libs/chooser.py
+index 139a064..9c103fc 100644
+--- a/py/libs/chooser.py
++++ b/py/libs/chooser.py
+@@ -63,7 +63,7 @@ def wait_for_chooser(id, images, mode, period=0.1):
+ 
+         while id in node_data:
+             node_info = node_data[id]
+-            if node_info.get("cancelled", False):
++            if node_info.get("cancelled", False) or mm.processing_interrupted():
+                 cleanup_session_data(id)
+                 raise ChooserCancelled("Manual selection cancelled")
+ 
+@@ -98,6 +98,7 @@ def wait_for_chooser(id, images, mode, period=0.1):
+             return {"result": (images[0] if len(images) > 0 else ExecutionBlocker(None),)}
+ 
+     except ChooserCancelled:
++        mm.throw_exception_if_processing_interrupted()
+         raise mm.InterruptProcessingException()
+     except Exception as e:
+         node_data = get_chooser_cache()
+diff --git a/web_version/v2/chooserGallery.js b/web_version/v2/chooserGallery.js
+new file mode 100644
+index 0000000..60f4b21
+--- /dev/null
++++ b/web_version/v2/chooserGallery.js
+@@ -0,0 +1,64 @@
++const GALLERY_MIN_HEIGHT = 200
++
++export const NODES2_ONLY = { canvas: 'never', vueNode: 'shown', panel: 'never' }
++
++const galleryMinHeight = (node) =>
++  node.imageData?.length ? GALLERY_MIN_HEIGHT : 0
++
++function viewUrl(api, { filename, subfolder, type }) {
++  const query = new URLSearchParams({ filename, subfolder, type })
++  return api.apiURL(`/view?${query}`)
++}
++
++function imageBorder(node, index) {
++  if (node.selected_images?.has(index)) return 'green'
++  if (node.anti_selected?.has(index)) return '#F88'
++  return 'transparent'
++}
++
++function growToFit(node) {
++  const [width, height] = node.computeSize()
++  if (node.size[1] < height) node.setSize([Math.max(node.size[0], width), height])
++}
++
++export function addGallery(node, { surfaces, before } = {}) {
++  const gallery = document.createElement('div')
++  gallery.style.cssText =
++    'display:grid;gap:4px;width:100%;height:100%;grid-auto-rows:minmax(0,1fr)'
++  const widget = node.addDOMWidget('chooser', 'easyuse_chooser', gallery, {
++    serialize: false,
++    hideOnZoom: false,
++    getMinHeight: () => galleryMinHeight(node),
++    ...(surfaces && { surfaces })
++  })
++  widget.serialize = false
++  if (before && node.widgets.includes(before)) {
++    node.widgets.splice(node.widgets.indexOf(widget), 1)
++    node.widgets.splice(node.widgets.indexOf(before), 0, widget)
++  }
++  node.chooserGallery = gallery
++}
++
++export function renderGallery(node, api) {
++  const gallery = node.chooserGallery
++  if (!gallery) return
++  const images = node.imageData ?? []
++  const columns = Math.max(1, Math.ceil(Math.sqrt(images.length)))
++  gallery.style.minHeight = `${galleryMinHeight(node)}px`
++  gallery.style.gridTemplateColumns = `repeat(${columns}, minmax(0, 1fr))`
++  gallery.replaceChildren(
++    ...images.map((image, index) => {
++      const img = document.createElement('img')
++      img.src = viewUrl(api, image)
++      img.alt = `${index + 1}`
++      img.draggable = false
++      img.dataset.index = String(index)
++      img.style.cssText =
++        'width:100%;height:100%;min-height:0;object-fit:contain;cursor:pointer;box-sizing:border-box;border:2px solid transparent;background:#000'
++      img.style.borderColor = imageBorder(node, index)
++      img.addEventListener('click', () => node.toggleImageSelection(index))
++      return img
++    })
++  )
++  growToFit(node)
++}
+diff --git a/web_version/v2/imageChooserNodes2.js b/web_version/v2/imageChooserNodes2.js
+new file mode 100644
+index 0000000..d629e9c
+--- /dev/null
++++ b/web_version/v2/imageChooserNodes2.js
+@@ -0,0 +1,23 @@
++import { app } from '../../scripts/app.js'
++import { api } from '../../scripts/api.js'
++import { NODES2_ONLY, addGallery, renderGallery } from './chooserGallery.js'
++
++const CHOOSER = 'easy imageChooser'
++
++app.registerExtension({
++  name: 'Comfy.EasyUse.imageChooser.nodes2',
++  nodeCreated(node) {
++    if (node.comfyClass !== CHOOSER) return
++    addGallery(node, { surfaces: NODES2_ONLY, before: node.confirm_button_widget })
++    renderGallery(node, api)
++  },
++  beforeRegisterNodeDef(nodeType, nodeData) {
++    if (nodeData.name !== CHOOSER) return
++    const update = nodeType.prototype.update
++    nodeType.prototype.update = function () {
++      const result = update?.apply(this, arguments)
++      renderGallery(this, api)
++      return result
++    }
++  }
++})
