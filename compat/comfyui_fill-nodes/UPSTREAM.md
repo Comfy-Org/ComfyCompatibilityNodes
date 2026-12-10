@@ -8,6 +8,8 @@ Nodes 2.0 never calls a node's `onDrawBackground`, `onMouseDown`, `onMouseMove` 
 - **FL_GradGenerator**: the gradient bar, the stop markers and the RGB editor are drawn in `onDrawBackground` and edited through node mouse callbacks. On Nodes 2.0 the editor is blank and clicks do nothing.
 - **FL_SaveImages**: the folder tree is drawn in `onDrawBackground` and picked with `onMouseDown`. On Nodes 2.0 the tree is missing, so "Remove Selected Folder" works blind.
 - **FL_ImageAdjuster**: the Python node sends the adjusted image as a base64 `fl_image_adjuster` event, and the JS paints it in `onDrawBackground` below `lastWidget.last_y`. On Nodes 2.0 no preview is shown.
+- **FL_BulletHellGame**: the game field is drawn in `onDrawBackground`, the ship follows the hovering pointer through `onMouseMove`, and `onMouseDown` fires. On Nodes 2.0 the field is blank and the ship can't be steered.
+- **FL_TetrisGame**: the board is drawn in `onDrawBackground` from an offscreen canvas. On Nodes 2.0 it is blank, although its arrow keys, read from a `document` listener, still move the unseen piece.
 
 ## What the author should change
 The patch is `upstream.patch`:
@@ -16,10 +18,13 @@ The patch is `upstream.patch`:
 - `FL_SaveImages.js`: the folder tree becomes one custom widget whose `computeSize` height grows with the folder count. A click selects the folder row under it. Only a primary-button press selects. It also reloads the saved structure in `onConfigure`, so a loaded workflow shows its folders and "Add Subfolder" no longer drops them. A malformed `folder_structure` is repaired rather than rejected: entries with a string `name` are kept, a missing `children` becomes `[]`, anything else is dropped, and the repaired value is written back, so the Python node, which reads `folder['children']`, gets a valid structure. The node grows to fit its folders and shrinks back to fit after a removal, unless its height was changed by hand, so a widened or user-resized node keeps its size. `folder_structure` stays hidden with `widget.hidden = true`, as it already is at the base commit. The compat node hides it the same way, so the raw JSON is not shown on either renderer.
 - `FL_ImageAdjuster.py`: the node returns `{"ui": {"images": ...}, "result": ...}` from core `PreviewImage().save_images`, so ComfyUI shows the adjusted image as a standard node preview on both renderers. The base64 event and `prepare_image_for_display` are gone.
 - `FL_ImageAdjuster.js`: the hand-drawn preview, the event listener and the `converted-widget` hack are removed. The original inputs are hidden with `widget.hidden = true`, which needs ComfyUI frontend v1.3.31 (litegraph 0.8.14, November 2024) or later. The slider widgets and the Reset button stay.
+- `web/nodes/games/canvas_game.js` (new): `addCanvasGame(node, game)` puts a game in one custom widget (`draw`, `mouse` and `computeLayoutSize`) that fills the node below the Reset button, inset by the game's padding. The field is measured from where the widget was last drawn. While the node is in a graph (from `onAdded` to `onRemoved`), one `requestAnimationFrame` loop steps the game 60 times a second and redraws the node, and the game's `keydown` handler, if it has one, listens on `document`. A primary-button `pointerdown` inside the field starts a hold, `pointermove` with a button held drags, and `pointerup`, `pointercancel` or a move with no button held ends it. Both games use it.
+- `FL_BulletHell.js`: Bullet Hell becomes hold-to-steer. The ship follows the pointer while the primary button is held, and each press fires a shot, or restarts the game after Game Over. It used to follow the hovering pointer, but pointer moves without a press never reach `widget.mouse` on either renderer, so hover steering can't work in a widget. Its `setInterval` loop, which kept running after the node was removed, and the `requestAnimationFrame` call in each draw are gone. The game restarts when its field changes size, as it did on every node resize.
+- `FL_TetrisGame.js`: the board is drawn in the widget, directly instead of from an offscreen canvas. Its arrow keys stay a `document` `keydown` listener, now added when the node joins a graph and removed in `onRemoved`. Its `requestAnimationFrame` loop, which kept running after the node was removed, is gone.
 
-Both canvas widgets have `serialize: false`, so saved `widgets_values` keep their shape. On Nodes 2.0 the frontend renders them in its legacy-widget canvas, which forwards `pointerdown`, drag `pointermove` and `pointerup` to `widget.mouse`.
+Every canvas widget has `serialize: false`, so saved `widgets_values` keep their shape. On Nodes 2.0 the frontend renders them in its legacy-widget canvas, which forwards `pointerdown`, drag `pointermove` and `pointerup` to `widget.mouse`.
 
-Classic layout changes: the gradient editor now sits directly below the "-" button, 28 px higher than before, and is a fixed 180 px tall instead of stretching to the node's bottom edge. The folder panel ends at the last folder row instead of the node's bottom edge.
+Classic layout changes: the gradient editor now sits directly below the "-" button, 28 px higher than before, and is a fixed 180 px tall instead of stretching to the node's bottom edge. The folder panel ends at the last folder row instead of the node's bottom edge. Each game's field starts below the Reset button instead of being painted under it: on a 600x400 Bullet Hell node its top moves from y 53 to y 49, and on a 290x450 Tetris node from y 40 to y 36.
 
 FL_ImageAdjuster's fix is in Python: with the patch, core renders the preview. Until the pack takes it, `FL_ImageAdjuster (Compat)` covers users on the pinned pack. A stand-in can't change what the original returns, so it keeps the pack's base64 `fl_image_adjuster` event. That event names no node, so a stand-in shows the image only if it is the node the frontend reports as executing (`app.runningNodeId`, read when the event arrives). The stand-in:
 - shows the image in a DOM widget;
@@ -27,10 +32,10 @@ FL_ImageAdjuster's fix is in Python: with the patch, core renders the preview. U
 - keeps the five sliders and Reset with `serialize: false`, so `widgets_values` keep the original's shape;
 - listens only while it is in a graph.
 
-FL_BulletHellGame and FL_TetrisGame have the same draw-hook problem. They are recorded as SKIP (games with no-op Python nodes), so the patch leaves them out.
-
 ## Evidence
 Frontend main d1983d5710 production build, Playwright project `nodes2-acceptance-packs`.
+
+Evidence: pending browser run for FL_BulletHellGame and FL_TetrisGame, as patched and as stand-ins. The rows below predate the games' patch.
 
 - `compat.fillNodes.spec.ts` (local, 27 checks) measures the editor and the folder tree at the widget's position after one redraw. It runs on the compat types, or on the original types with `FILL_ORIGINAL_TYPES=1`. The slider and drag checks use the real mouse. Pointer moves without a press never reach `widget.mouse` on either renderer, so the release, cancel and button checks call the editor's `mouse` directly with the event's type, `button` and `buttons`, after drawing it at a known origin on a scratch canvas. Its checks:
   - the gradient draws its stops;
@@ -75,7 +80,7 @@ The Image Adjuster stand-in was tested in Run A with the pinned original and thi
 On build 7, the execution store applies `progress_state` once per animation frame. So `app.runningNodeId` can still name the previous node when the pack's event arrives. The frontend branch makes `app.runningNodeId` apply a pending `progress_state` before it reads.
 
 Notes:
-- The two patched-HEAD failures on Nodes 2.0 are Bullet Hell and Tetris, which are SKIPs and are not patched.
+- The two patched-HEAD failures on Nodes 2.0 were Bullet Hell and Tetris, measured before the games were patched.
 - Unpatched HEAD passes the shrink and widened-size checks on both renderers and the preview check on classic. It has no editor or folder-tree widget, its drag does not move the stop, it shows the default stops after a reload, it rejects the repaired values, and it does not write the compact value back on open.
 - On classic, unpatched HEAD fails the Image Adjuster height check: its `converted-widget` hack zeroes the inputs' size instead of hiding them. On Nodes 2.0 that hack does not hide them at all.
 - Each new or changed check was seen failing with only its fix removed:
