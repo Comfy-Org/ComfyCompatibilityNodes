@@ -37,6 +37,16 @@ export function scopedExtension({ pack, name, types, ...hooks }) {
 const SCHEME = /^[a-z][a-z\d+.-]*:/i
 const EXTENSION_ENTRY = /^\/extensions\/([^/]+)\/(.+)$/
 
+let loadedExtensions = null
+
+function extensionList(api) {
+  loadedExtensions ??= api.getExtensions().catch((error) => {
+    loadedExtensions = null
+    throw error
+  })
+  return loadedExtensions
+}
+
 function isPlainPath(file) {
   return (
     typeof file === 'string' &&
@@ -55,7 +65,8 @@ function isEntryFor(extension, folder, file) {
 
 /**
  * The original pack's loaded module `file`, imported by the URL the extension loader used, so it is that same instance; null if no folder in `folders` loaded it.
- * `folders` are the original's folder names (its PACK's cnr_id and other_folders); `file` is a plain path inside that folder, or this throws.
+ * `folders` are the names ComfyUI serves the original under (its PACK's cnr_id and other_folders); `file` is a plain path inside that folder, or this throws.
+ * A failure to list or import the module is also null, with a console warning.
  */
 export function originalModule(folders, file) {
   if (!Array.isArray(folders) || !folders.length || folders.some((folder) => typeof folder !== 'string' || !folder))
@@ -64,12 +75,15 @@ export function originalModule(folders, file) {
     throw new Error(`originalModule: ${String(file)} is not a plain path inside the original's folder`)
   return import('../../scripts/api.js')
     .then(async ({ api }) => {
-      const extensions = await api.getExtensions()
+      const extensions = await extensionList(api)
       for (const folder of folders) {
         const entry = extensions.find((extension) => isEntryFor(extension, folder, file))
         if (entry) return await import(api.fileURL(entry))
       }
       return null
     })
-    .catch(() => null)
+    .catch((error) => {
+      console.warn(`originalModule: could not load ${file} from ${folders.join(', ')}`, error)
+      return null
+    })
 }
