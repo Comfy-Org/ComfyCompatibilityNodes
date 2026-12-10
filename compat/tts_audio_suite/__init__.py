@@ -1,7 +1,7 @@
 from ...comfy_compat.declarations import CompatNode, CompatPack, Upstream
 
 PACK = CompatPack(
-    cnr_id="tts-audio-suite",
+    cnr_id="tts_audio_suite",
     upstream=Upstream(
         repo="https://github.com/diodiogod/TTS-Audio-Suite",
         base_commit="fd40291c7a48e61bc33900d63932cd7e241c9415",
@@ -28,4 +28,5 @@ PACK = CompatPack(
             ),
         ),
     ],
+    other_folders=["tts-audio-suite"],
 )

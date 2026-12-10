@@ -2848,7 +2848,7 @@ function createBuilder(node) {
 }
 
 function installOmniVoiceInstructionBuilderExtension(app) {
-    app.registerExtension(scopedExtension({ pack: 'tts-audio-suite',
+    app.registerExtension(scopedExtension({ pack: 'tts_audio_suite',
         name: "omnivoice_instruction_builder",
         types: [NODE_CLASS],
         beforeRegisterNodeDef(nodeType) {

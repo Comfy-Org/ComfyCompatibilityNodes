@@ -402,7 +402,7 @@ function heuristicFieldEdited(node) {
     }
 }
 
-app.registerExtension(scopedExtension({ pack: 'tts-audio-suite',
+app.registerExtension(scopedExtension({ pack: 'tts_audio_suite',
     name: "srt_preset_widgets",
     types: ["SRTAdvancedOptionsNode (Compat)"],
     nodeCreated(node) {

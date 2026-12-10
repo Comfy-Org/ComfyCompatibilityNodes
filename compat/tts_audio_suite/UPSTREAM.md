@@ -20,7 +20,7 @@ Give each panel a row of the right height through the DOM widget options, and dr
 None.
 
 ## Compat nodes
-`OmniVoiceInstructionBuilderNode (Compat)` and `SRTAdvancedOptionsNode (Compat)` run the original Python nodes. Their code in `web/tts-audio-suite/` is the patched panels and the SRT preset handling, derived from the pack (MIT, see `web/tts-audio-suite/LICENSE`), and acts only on the compat types. The prototype-page exports of the Visual Tag Builder are left out.
+`OmniVoiceInstructionBuilderNode (Compat)` and `SRTAdvancedOptionsNode (Compat)` run the original Python nodes. Their code in `web/tts_audio_suite/` is the patched panels and the SRT preset handling, derived from the pack (MIT, see `web/tts_audio_suite/LICENSE`), and acts only on the compat types. The prototype-page exports of the Visual Tag Builder are left out.
 
 ## Evidence
 Frontend main d1983d5710. `compat.ttp_tts.spec.ts` checks that each panel stays inside the node below the title, covers no other widget, that its visible controls are not under anything, and that a panel control works: **CN** sets `accent` to `chinese accent`, and the **TTS-Ready Mode** switch sets `tts_ready_mode`. With `NC14_ORIGINAL_TYPES=1` it runs the same checks on the original types.
