@@ -177,8 +177,9 @@ test('a frontend with widget augmentations gets every field and only the targets
     widgetAugmentations: [original, fixed, rewriting]
   })
   const [action, offered, rewritten] = extension.widgetAugmentations
-  original.id = 'renamed'
+  Object.assign(original, { id: 'renamed', kind: 'hint' })
   assert.equal(action.id, 'action')
+  assert.equal(action.kind, 'text-action')
   assert.equal(action.label, 'Trim')
   assert.equal(action.transform(' x '), 'Trim: x')
   target.nodeType = 'KSampler'
