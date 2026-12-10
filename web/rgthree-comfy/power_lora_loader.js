@@ -3,7 +3,7 @@
 // methods and its two row widgets, from web/comfyui/power_lora_loader.js, and the help text, edited to name the node
 // menu's "LoRA rows". If any module or name it needs is missing, the node keeps each saved row unedited, with no
 // controls, shows that rgthree-comfy is missing or changed, and the console names what is missing. An API JSON load
-// keeps the rows only if rgthree.js loaded.
+// keeps the rows only if rgthree.js loaded with its loadingApiJson; otherwise the marker says those rows are dropped.
 // Limits: a swap to or from the original keeps the rows only on a frontend that configures the swapped node from the
 // saved one (FRONT-5193), so this folder ships with or after that. Until rgthree takes upstream.patch, Power Puter
 // doesn't see the stand-in, and dropping a workflow onto it finds the node only if the row counts match. Left out:
@@ -554,7 +554,9 @@ function keepRowsWithoutRgthree(nodeType, rgthree) {
     this.serialize_widgets = true
     this.addCustomWidget({
       type: 'button',
-      name: "rgthree-comfy is missing or changed: rows kept, not editable",
+      name: rgthree
+        ? 'rgthree-comfy is missing or changed: rows kept, not editable'
+        : 'rgthree-comfy is missing or changed: workflow rows kept, not editable; API JSON rows dropped',
       value: null,
       serialize: false,
       options: { serialize: false },
@@ -589,7 +591,8 @@ app.registerExtension(
       const missing = missingFromRgthree(modules)
       if (missing.length) {
         console.error(`${TYPE}: keeps its rows unedited; the loaded rgthree-comfy lacks ${missing.join(', ')}`)
-        keepRowsWithoutRgthree(nodeType, modules.main?.rgthree)
+        const rgthree = modules.main?.rgthree
+        keepRowsWithoutRgthree(nodeType, rgthree && 'loadingApiJson' in rgthree ? rgthree : null)
         return
       }
       patchPowerLoraLoader(nodeType, modules)
