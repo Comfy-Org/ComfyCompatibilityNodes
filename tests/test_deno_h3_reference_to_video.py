@@ -17,7 +17,6 @@ from pathlib import Path
 
 import pytest
 
-from ComfyCompatibilityNodes.comfy_compat.declarations import CompatNode
 from ComfyCompatibilityNodes.comfy_compat.delegate import make_delegate_class
 
 from _package import PACKAGE, ROOT
@@ -46,7 +45,10 @@ ORDERED_REWRITES = [
     ("    rows = parse_audio_sources(", "    rows = original_module.parse_audio_sources("),
 ]
 EXECUTE_REWRITES = [
-    ("@classmethod\ndef execute(\n    cls,\n", "def execute_recognising_loader_by_interface(\n    original_module,\n    cls,\n"),
+    (
+        "@classmethod\ndef execute(\n    cls,\n",
+        "def execute_recognising_loader_by_interface(\n    original_module,\n    cls,\n",
+    ),
     ("ref_images=_bundle_to_stock_ref_images(", "ref_images=original_module._bundle_to_stock_ref_images("),
     ("if not any(_is_audio_link(value)", "if not any(original_module._is_audio_link(value)"),
     ("return MiniMaxH3ReferenceToVideo.execute(", "return original_module.MiniMaxH3ReferenceToVideo.execute("),
@@ -188,7 +190,9 @@ def h3(monkeypatch, tmp_path):
     try:
         pin = load("deno_pin_under_test", DENO_PACK_PATH)
         patched = load("deno_patched_under_test", patched_pack(tmp_path))
-        mappings.update({LOADER: pin.DenoMiniMaxH3ReferenceImageLoader, REFERENCE_TO_VIDEO: pin.DenoMiniMaxH3ReferenceToVideo})
+        mappings.update(
+            {LOADER: pin.DenoMiniMaxH3ReferenceImageLoader, REFERENCE_TO_VIDEO: pin.DenoMiniMaxH3ReferenceToVideo}
+        )
         loader_node, _ = pack_declaration(LOADER_STAND_IN)
         mappings[LOADER_STAND_IN] = make_delegate_class((FOLDER,), loader_node, lambda: mappings)
         stand_in = make_delegate_class((FOLDER,), pack_declaration(STAND_IN)[0], lambda: mappings, OVERRIDES)
