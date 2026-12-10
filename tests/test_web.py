@@ -170,6 +170,8 @@ def shared_problems(folder, web):
     for script in sorted(script for pattern in SCRIPTS for script in folder.rglob(pattern)):
         name = script.relative_to(web).as_posix()
         text = script.read_text(encoding="utf-8")
+        if script.parent != folder:
+            problems.append(f"{name}: a shared file sits directly in web/{SHARED}/, where packs can import it")
         if NON_RELATIVE_IMPORT.search(text):
             problems.append(f"{name}: imports by a non-relative path")
         reason = runs_at_import(text)
@@ -313,6 +315,8 @@ def test_shared_files_that_run_code_or_reach_a_pack_are_reported(tmp_path):
         "export function register(app) {\n  app.registerExtension({ name: 'n' })\n}\n", encoding="utf-8")
     (shared / "names.js").write_text("export const TYPE = 'A (Compat)'\n", encoding="utf-8")
     (shared / "reaches.js").write_text("import { a } from '../pack-a/good.js'\n", encoding="utf-8")
+    (shared / "nested").mkdir()
+    (shared / "nested" / "deep.js").write_text("export const deep = 1\n", encoding="utf-8")
     pack = tmp_path / "pack-a"
     (pack / "nested").mkdir(parents=True)
     (pack / "good.js").write_text(
@@ -337,6 +341,7 @@ def test_shared_files_that_run_code_or_reach_a_pack_are_reported(tmp_path):
         "shared/iife.js: runs code at the top level: ;()()",
         "shared/imports_app.js: imports ../../../scripts/app.js; pass app or api in instead",
         "shared/names.js: names A (Compat); a shared file names no stand-in",
+        "shared/nested/deep.js: a shared file sits directly in web/shared/, where packs can import it",
         "shared/reaches.js: imports ../pack-a/good.js from outside web/shared/",
         "shared/registers.js: a shared file registers no extension",
         "shared/statement.js: runs code at the top level: window.rows = 1",
