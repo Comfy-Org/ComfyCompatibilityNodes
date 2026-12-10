@@ -162,3 +162,52 @@ def test_an_original_not_from_its_own_v1_pack_leaves_every_attribute_absent(mapp
     with pytest.raises(AttributeError, match=reason):
         compat()
 
+
+
+class ColourOriginal(Original):
+    """Returns the same dict on every call, as many packs do."""
+
+    INPUTS = {
+        "required": {
+            "color": ("COLOR", {"default": "#fff", "widgetType": "MTB_COLOR"}),
+            "mode": ("COMFY_DYNAMICCOMBO_V3", {"options": [
+                {"key": "a", "inputs": {"required": {"tint": ("COLOR", {"widgetType": "MTB_COLOR"})}}},
+            ]}),
+            "value": ("INT", {"default": 1}),
+        },
+        "optional": {"plain": ("STRING",)},
+    }
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return cls.INPUTS
+
+
+CORE_WIDGETS_EXPECTED = {
+    "required": {
+        "color": ("COLOR", {"default": "#fff"}),
+        "mode": ("COMFY_DYNAMICCOMBO_V3", {"options": [{"key": "a", "inputs": {"required": {"tint": ("COLOR", {})}}}]}),
+        "value": ("INT", {"default": 1}),
+    },
+    "optional": {"plain": ("STRING",)},
+}
+
+
+def test_core_widgets_serves_the_original_inputs_without_widget_types_and_delegates_the_rest():
+    node = CompatNode(original_type="Original", compat_type="Original (Compat)", issue="broken", core_widgets=True)
+    compat = make_delegate_class(("example-pack",), node, lambda: {"Original": ColourOriginal})
+    assert compat.INPUT_TYPES() == CORE_WIDGETS_EXPECTED
+    assert compat().INPUT_TYPES() == CORE_WIDGETS_EXPECTED
+    assert ColourOriginal.INPUT_TYPES()["required"]["color"][1]["widgetType"] == "MTB_COLOR"
+    assert getattr(compat(), compat.FUNCTION)(value=4) == (8,)
+
+
+def test_without_core_widgets_the_inputs_keep_their_widget_types():
+    compat = delegate({"Original": ColourOriginal})
+    assert compat.INPUT_TYPES() == ColourOriginal.INPUT_TYPES()
+
+
+def test_core_widgets_leaves_inputs_absent_when_the_original_is_not_its_packs():
+    node = CompatNode(original_type="Original", compat_type="Original (Compat)", issue="broken", core_widgets=True)
+    compat = make_delegate_class(("example-pack",), node, lambda: {"Original": OtherPacksOriginal})
+    assert not hasattr(compat, "INPUT_TYPES")

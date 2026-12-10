@@ -11,12 +11,17 @@ PATCH_FILE = "upstream.patch"
 
 @dataclass(frozen=True, kw_only=True)
 class CompatNode:
-    """A replacement for one V1 node type of the original pack."""
+    """A replacement for one V1 node type of the original pack.
+
+    core_widgets: serve the original's inputs without their widgetType, so each input gets core's widget for its
+    type. A widgetType only picks the frontend widget; the input's type and value are the same.
+    """
 
     original_type: str
     compat_type: str
     issue: str
     display_name: str | None = None
+    core_widgets: bool = False
 
     def __post_init__(self):
         if not self.issue:

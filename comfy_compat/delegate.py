@@ -1,6 +1,7 @@
 """A V1 node class whose schema and execution are the installed original's."""
 from __future__ import annotations
 
+import copy
 from typing import Callable, Mapping
 
 from .declarations import CompatNode
@@ -61,6 +62,34 @@ class _OriginalFunction(_FromOriginal):
         return source.FUNCTION
 
 
+def _drop_widget_types(value) -> None:
+    """Remove widgetType from every input's options, in required and optional inputs at any depth."""
+    if isinstance(value, (list, tuple)):
+        for item in value:
+            _drop_widget_types(item)
+    elif isinstance(value, dict):
+        for key, child in value.items():
+            if key in ("required", "optional") and isinstance(child, dict):
+                for spec in child.values():
+                    if isinstance(spec, (list, tuple)) and len(spec) > 1 and isinstance(spec[1], dict):
+                        spec[1].pop("widgetType", None)
+            _drop_widget_types(child)
+
+
+class _CoreWidgetInputTypes(_FromOriginal):
+    """The original's INPUT_TYPES, deep-copied without any widgetType."""
+
+    def __get__(self, instance, owner):
+        input_types = super().__get__(instance, owner)
+
+        def core_widget_input_types(*args, **kwargs):
+            copied = copy.deepcopy(input_types(*args, **kwargs))
+            _drop_widget_types(copied)
+            return copied
+
+        return core_widget_input_types
+
+
 def make_delegate_class(folders: tuple[str, ...], node: CompatNode, mappings: NodeMappings) -> type:
     """A class that reads every V1 attribute from the original; each class read resolves it from mappings.
 
@@ -88,4 +117,6 @@ def make_delegate_class(folders: tuple[str, ...], node: CompatNode, mappings: No
         "FUNCTION": "run_original",
         "run_original": _OriginalFunction(resolve_original),
     }
+    if node.core_widgets:
+        namespace["INPUT_TYPES"] = _CoreWidgetInputTypes(resolve_original)
     return type(f"Compat_{node.compat_type}", (), namespace)
