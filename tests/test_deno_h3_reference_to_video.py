@@ -194,7 +194,7 @@ def h3(monkeypatch, tmp_path):
             {LOADER: pin.DenoMiniMaxH3ReferenceImageLoader, REFERENCE_TO_VIDEO: pin.DenoMiniMaxH3ReferenceToVideo}
         )
         loader_node, _ = pack_declaration(LOADER_STAND_IN)
-        mappings[LOADER_STAND_IN] = make_delegate_class((FOLDER,), loader_node, lambda: mappings)
+        mappings[LOADER_STAND_IN] = make_delegate_class((FOLDER,), loader_node, lambda: mappings, OVERRIDES)
         stand_in = make_delegate_class((FOLDER,), pack_declaration(STAND_IN)[0], lambda: mappings, OVERRIDES)
         yield types.SimpleNamespace(io=io, pin=pin, patched=patched, stand_in=stand_in)
     finally:
