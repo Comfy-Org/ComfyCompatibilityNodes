@@ -249,6 +249,15 @@ test('refuses widget augmentations the frontend would drop or that reach past it
     /h needs suggest to be a function/
   )
   assert.throws(scoped({ ...hint, id: 'h', target }, { ...hint, id: 'h', target }), /h is listed twice/)
+  let idReads = 0
+  const renamedWhileRead = {
+    ...hint,
+    target,
+    get id() {
+      return idReads++ ? 'other' : 'h'
+    }
+  }
+  assert.throws(scoped(renamedWhileRead, { ...hint, id: 'h', target }), /h is listed twice/)
   assert.throws(scoped({ ...hint, id: 'h', kind: 'menu', target }), /h has an unknown kind/)
   assert.throws(scoped({ id: 'h', kind: 'hint', text: 'x', target }), /h needs text to be a function/)
   assert.throws(
