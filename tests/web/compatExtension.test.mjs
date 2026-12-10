@@ -173,7 +173,7 @@ test('a frontend with widget augmentations gets every field and only the targets
     types: ['A (Compat)'],
     widgetAugmentations: [original, fixed, rewriting]
   })
-  const [action, , rewritten] = extension.widgetAugmentations
+  const [action, offered, rewritten] = extension.widgetAugmentations
   original.id = 'renamed'
   assert.equal(action.id, 'action')
   assert.equal(action.label, 'Trim')
@@ -182,6 +182,7 @@ test('a frontend with widget augmentations gets every field and only the targets
   fixed.target = () => true
   rewritten.text('')
   assert.throws(() => Object.assign(rewritten, { target: () => true }), TypeError)
+  assert.throws(() => Object.assign(offered.target, { nodeType: 'KSampler' }), TypeError)
   assert.deepEqual(
     hostWithWidgetAugmentations(extension, { nodeType: 'KSampler', widgetName: 'text' }),
     []
@@ -259,6 +260,17 @@ test('refuses widget augmentations the frontend would drop or that reach past it
   assert.throws(scoped({ ...hint, id: 'h', target: { nodeType: 'A (Compat)' } }), /needs a target function/)
   assert.throws(
     scoped({ ...hint, id: 'h', target: { nodeType: 'KSampler', widgetName: 'text' } }),
+    /h targets KSampler, which is not in types/
+  )
+  const targets = [{ nodeType: 'KSampler', widgetName: 'text' }, target]
+  assert.throws(
+    scoped({
+      ...hint,
+      id: 'h',
+      get target() {
+        return targets.shift()
+      }
+    }),
     /h targets KSampler, which is not in types/
   )
 })
