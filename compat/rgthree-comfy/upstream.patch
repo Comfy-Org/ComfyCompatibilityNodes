@@ -1,0 +1,370 @@
+From b8901bad70975f2e9392b6976fbf5f0338a9224b Mon Sep 17 00:00:00 2001
+From: Comfy Compatibility <compat@comfy.org>
+Date: Thu, 10 Dec 2026 06:47:22 -0800
+Subject: [PATCH] List each Power Lora Loader row in the node menu, and treat a
+ compat stand-in as the loader in Power Puter and node import
+
+---
+ py/power_puter.py                             |  11 +-
+ .../feature_import_individual_nodes.ts        |   5 +-
+ src_web/comfyui/power_lora_loader.ts          | 130 ++++++++++++------
+ .../feature_import_individual_nodes.js        |   5 +-
+ web/comfyui/power_lora_loader.js              | 115 ++++++++++------
+ 5 files changed, 181 insertions(+), 85 deletions(-)
+
+diff --git a/py/power_puter.py b/py/power_puter.py
+index 440c8c4..2fa4de0 100644
+--- a/py/power_puter.py
++++ b/py/power_puter.py
+@@ -195,6 +195,12 @@ _SPECIAL_FUNCTIONS = {
+   }
+ }
+ 
++
++def _special_functions_for(class_type):
++  """The special functions of a class type, or of the original that a "<type> (Compat)" stand-in runs."""
++  return _SPECIAL_FUNCTIONS.get(class_type) or _SPECIAL_FUNCTIONS.get(
++    str(class_type).removesuffix(" (Compat)"), {})
++
+ # Series of regex checks for usage of a non-deterministic function. Using these is fine, but means
+ # the output can't be cached because it's either random, or is associated with another node that is
+ # not connected to ours (like looking up a node in the prompt). Using these means downstream nodes
+@@ -582,8 +588,9 @@ class _Puter:
+           if isinstance(item, dict):
+             # Any special cases in the _SPECIAL_FUNCTIONS
+             class_type = get_dict_value(item, "class_type")
+-            if class_type in _SPECIAL_FUNCTIONS and attr in _SPECIAL_FUNCTIONS[class_type]:
+-              val = _SPECIAL_FUNCTIONS[class_type][attr]
++            special_functions = _special_functions_for(class_type)
++            if attr in special_functions:
++              val = special_functions[attr]
+               # If our previous statment was a Call, then send back a tuple of the callable and
+               # the evaluated item, and it will make the call; perhaps also adding other arguments
+               # only it knows about.
+diff --git a/src_web/comfyui/feature_import_individual_nodes.ts b/src_web/comfyui/feature_import_individual_nodes.ts
+index 6dc20f6..091333f 100644
+--- a/src_web/comfyui/feature_import_individual_nodes.ts
++++ b/src_web/comfyui/feature_import_individual_nodes.ts
+@@ -44,7 +44,10 @@ export async function importIndividualNodesInnerOnDragDrop(node: LGraphNode, e:
+     return false;
+   }
+ 
+-  const dynamicWidgetLengthNodes = [NodeTypesString.POWER_LORA_LOADER];
++  const dynamicWidgetLengthNodes = [
++    NodeTypesString.POWER_LORA_LOADER,
++    `${NodeTypesString.POWER_LORA_LOADER} (Compat)`,
++  ];
+ 
+   let handled = false;
+   const {workflow, prompt} = await tryToGetWorkflowDataFromEvent(e);
+diff --git a/src_web/comfyui/power_lora_loader.ts b/src_web/comfyui/power_lora_loader.ts
+index 3e51592..7527911 100644
+--- a/src_web/comfyui/power_lora_loader.ts
++++ b/src_web/comfyui/power_lora_loader.ts
+@@ -47,6 +47,10 @@ const PROP_LABEL_LORA_MATCH_STATIC = `@${PROP_LABEL_LORA_MATCH}`;
+ const PROP_VALUE_SHOW_STRENGTHS_SINGLE = "Single Strength";
+ const PROP_VALUE_SHOW_STRENGTHS_SEPARATE = "Separate Model & Clip";
+ 
++function isLoraWidget(widget?: {name?: string} | null) {
++  return !!widget?.name?.startsWith("lora_");
++}
++
+ /**
+  * The Power Lora Loader is a super-simply Lora Loader node that can load multiple Loras at once
+  * in an ultra-condensed node allowing fast toggling, and advanced strength setting.
+@@ -297,46 +301,8 @@ class RgthreePowerLoraLoader extends RgthreeBaseServerNode {
+     // Oddly, LiteGraph doesn't call back into our node with a custom menu (even though it let's us
+     // define a custom menu to begin with... wtf?). So, we'll return null so the default is not
+     // triggered and then we'll just show one ourselves because.. yea.
+-    if (slot?.widget?.name?.startsWith("lora_")) {
+-      const widget = slot.widget as PowerLoraLoaderWidget;
+-      const index = this.widgets.indexOf(widget);
+-      const canMoveUp = !!this.widgets[index - 1]?.name?.startsWith("lora_");
+-      const canMoveDown = !!this.widgets[index + 1]?.name?.startsWith("lora_");
+-      const menuItems: (IContextMenuValue | null)[] = [
+-        {
+-          content: `ℹ️ Show Info`,
+-          callback: () => {
+-            widget.showLoraInfoDialog();
+-          },
+-        },
+-        null, // Divider
+-        {
+-          content: `${widget.value.on ? "⚫" : "🟢"} Toggle ${widget.value.on ? "Off" : "On"}`,
+-          callback: () => {
+-            widget.value.on = !widget.value.on;
+-          },
+-        },
+-        {
+-          content: `⬆️ Move Up`,
+-          disabled: !canMoveUp,
+-          callback: () => {
+-            moveArrayItem(this.widgets, widget, index - 1);
+-          },
+-        },
+-        {
+-          content: `⬇️ Move Down`,
+-          disabled: !canMoveDown,
+-          callback: () => {
+-            moveArrayItem(this.widgets, widget, index + 1);
+-          },
+-        },
+-        {
+-          content: `🗑️ Remove`,
+-          callback: () => {
+-            removeArrayItem(this.widgets, widget);
+-          },
+-        },
+-      ];
++    if (isLoraWidget(slot?.widget)) {
++      const menuItems = this.getLoraRowMenuItems(slot.widget as PowerLoraLoaderWidget);
+       new LiteGraph.ContextMenu(menuItems, {
+         title: "LORA WIDGET",
+         event: rgthree.lastCanvasMouseEvent!,
+@@ -349,6 +315,90 @@ class RgthreePowerLoraLoader extends RgthreeBaseServerNode {
+     return this.defaultGetSlotMenuOptions(slot);
+   }
+ 
++  /**
++   * The menu items for one lora row, shown both by right-clicking the row on the canvas and under
++   * the node menu's "LoRA rows". Each change is wrapped as one canvas change so undo captures it.
++   * Each item finds its row when clicked, and does nothing once the row is gone.
++   */
++  getLoraRowMenuItems(widget: PowerLoraLoaderWidget): (IContextMenuValue | null)[] {
++    const hasRowBeside = (step: number) =>
++      isLoraWidget(this.widgets[this.widgets.indexOf(widget) + step]);
++    const moveRow = (step: number) => {
++      if (hasRowBeside(step)) {
++        moveArrayItem(this.widgets, widget, this.widgets.indexOf(widget) + step);
++      }
++    };
++    const change = (mutate: () => void) => () => {
++      if (!this.widgets.includes(widget)) return;
++      const canvas = app.canvas as LGraphCanvas;
++      canvas.emitBeforeChange?.();
++      mutate();
++      this.setDirtyCanvas(true, true);
++      canvas.emitAfterChange?.();
++    };
++    const on = widget.value.on;
++    return [
++      {
++        content: `ℹ️ Show Info`,
++        callback: () => {
++          widget.showLoraInfoDialog();
++        },
++      },
++      null, // Divider
++      {
++        content: `${on ? "⚫" : "🟢"} Toggle ${on ? "Off" : "On"}`,
++        callback: change(() => {
++          widget.value.on = !on;
++        }),
++      },
++      {
++        content: `⬆️ Move Up`,
++        disabled: !hasRowBeside(-1),
++        callback: change(() => moveRow(-1)),
++      },
++      {
++        content: `⬇️ Move Down`,
++        disabled: !hasRowBeside(1),
++        callback: change(() => moveRow(1)),
++      },
++      {
++        content: `🗑️ Remove`,
++        callback: change(() => {
++          removeArrayItem(this.widgets, widget);
++        }),
++      },
++    ];
++  }
++
++  /**
++   * Nodes 2.0 has no canvas hit test for a right-click on a row, so the node menu also lists each
++   * lora row with the same items as its row menu.
++   */
++  override getExtraMenuOptions(
++    canvas: LGraphCanvas,
++    options: (IContextMenuValue<unknown> | null)[],
++  ): (IContextMenuValue<unknown> | null)[] {
++    const result = super.getExtraMenuOptions(canvas, options);
++    const loraWidgets = this.widgets.filter(isLoraWidget) as PowerLoraLoaderWidget[];
++    if (loraWidgets.length) {
++      options.unshift(
++        {
++          content: "LoRA rows",
++          has_submenu: true,
++          submenu: {
++            options: loraWidgets.map((widget, index) => ({
++              content: `${index + 1}. ${widget.value.lora || "None"} (${widget.value.on ? "on" : "off"})`,
++              has_submenu: true,
++              submenu: {options: this.getLoraRowMenuItems(widget)},
++            })),
++          },
++        } as IContextMenuValue<unknown>,
++        null,
++      );
++    }
++    return result;
++  }
++
+   /**
+    * When `refreshComboInNode` is called from ComfyUI, then we'll kick off a fresh loras fetch.
+    */
+diff --git a/web/comfyui/feature_import_individual_nodes.js b/web/comfyui/feature_import_individual_nodes.js
+index 04cd3d1..69cdfb1 100644
+--- a/web/comfyui/feature_import_individual_nodes.js
++++ b/web/comfyui/feature_import_individual_nodes.js
+@@ -35,7 +35,10 @@ export async function importIndividualNodesInnerOnDragDrop(node, e) {
+     if (!((_a = node.widgets) === null || _a === void 0 ? void 0 : _a.length) || !CONFIG_SERVICE.getFeatureValue("import_individual_nodes.enabled")) {
+         return false;
+     }
+-    const dynamicWidgetLengthNodes = [NodeTypesString.POWER_LORA_LOADER];
++    const dynamicWidgetLengthNodes = [
++        NodeTypesString.POWER_LORA_LOADER,
++        `${NodeTypesString.POWER_LORA_LOADER} (Compat)`,
++    ];
+     let handled = false;
+     const { workflow, prompt } = await tryToGetWorkflowDataFromEvent(e);
+     const exact = ((workflow === null || workflow === void 0 ? void 0 : workflow.nodes) || []).find((n) => { var _a, _b; return n.id == node.id &&
+diff --git a/web/comfyui/power_lora_loader.js b/web/comfyui/power_lora_loader.js
+index b2e7d5e..9c9b5a6 100644
+--- a/web/comfyui/power_lora_loader.js
++++ b/web/comfyui/power_lora_loader.js
+@@ -18,6 +18,10 @@ const PROP_LABEL_LORA_MATCH = "Match";
+ const PROP_LABEL_LORA_MATCH_STATIC = `@${PROP_LABEL_LORA_MATCH}`;
+ const PROP_VALUE_SHOW_STRENGTHS_SINGLE = "Single Strength";
+ const PROP_VALUE_SHOW_STRENGTHS_SEPARATE = "Separate Model & Clip";
++function isLoraWidget(widget) {
++    var _c;
++    return !!((_c = widget === null || widget === void 0 ? void 0 : widget.name) === null || _c === void 0 ? void 0 : _c.startsWith("lora_"));
++}
+ class RgthreePowerLoraLoader extends RgthreeBaseServerNode {
+     constructor(title = NODE_CLASS.title) {
+         super(title);
+@@ -164,47 +168,8 @@ class RgthreePowerLoraLoader extends RgthreeBaseServerNode {
+         return slot;
+     }
+     getSlotMenuOptions(slot) {
+-        var _c, _d, _e, _f, _g, _h;
+-        if ((_d = (_c = slot === null || slot === void 0 ? void 0 : slot.widget) === null || _c === void 0 ? void 0 : _c.name) === null || _d === void 0 ? void 0 : _d.startsWith("lora_")) {
+-            const widget = slot.widget;
+-            const index = this.widgets.indexOf(widget);
+-            const canMoveUp = !!((_f = (_e = this.widgets[index - 1]) === null || _e === void 0 ? void 0 : _e.name) === null || _f === void 0 ? void 0 : _f.startsWith("lora_"));
+-            const canMoveDown = !!((_h = (_g = this.widgets[index + 1]) === null || _g === void 0 ? void 0 : _g.name) === null || _h === void 0 ? void 0 : _h.startsWith("lora_"));
+-            const menuItems = [
+-                {
+-                    content: `ℹ️ Show Info`,
+-                    callback: () => {
+-                        widget.showLoraInfoDialog();
+-                    },
+-                },
+-                null,
+-                {
+-                    content: `${widget.value.on ? "⚫" : "🟢"} Toggle ${widget.value.on ? "Off" : "On"}`,
+-                    callback: () => {
+-                        widget.value.on = !widget.value.on;
+-                    },
+-                },
+-                {
+-                    content: `⬆️ Move Up`,
+-                    disabled: !canMoveUp,
+-                    callback: () => {
+-                        moveArrayItem(this.widgets, widget, index - 1);
+-                    },
+-                },
+-                {
+-                    content: `⬇️ Move Down`,
+-                    disabled: !canMoveDown,
+-                    callback: () => {
+-                        moveArrayItem(this.widgets, widget, index + 1);
+-                    },
+-                },
+-                {
+-                    content: `🗑️ Remove`,
+-                    callback: () => {
+-                        removeArrayItem(this.widgets, widget);
+-                    },
+-                },
+-            ];
++        if (isLoraWidget(slot === null || slot === void 0 ? void 0 : slot.widget)) {
++            const menuItems = this.getLoraRowMenuItems(slot.widget);
+             new LiteGraph.ContextMenu(menuItems, {
+                 title: "LORA WIDGET",
+                 event: rgthree.lastCanvasMouseEvent,
+@@ -213,6 +178,74 @@ class RgthreePowerLoraLoader extends RgthreeBaseServerNode {
+         }
+         return this.defaultGetSlotMenuOptions(slot);
+     }
++    getLoraRowMenuItems(widget) {
++        const hasRowBeside = (step) => isLoraWidget(this.widgets[this.widgets.indexOf(widget) + step]);
++        const moveRow = (step) => {
++            if (hasRowBeside(step)) {
++                moveArrayItem(this.widgets, widget, this.widgets.indexOf(widget) + step);
++            }
++        };
++        const change = (mutate) => () => {
++            var _c, _d;
++            if (!this.widgets.includes(widget))
++                return;
++            const canvas = app.canvas;
++            (_c = canvas.emitBeforeChange) === null || _c === void 0 ? void 0 : _c.call(canvas);
++            mutate();
++            this.setDirtyCanvas(true, true);
++            (_d = canvas.emitAfterChange) === null || _d === void 0 ? void 0 : _d.call(canvas);
++        };
++        const on = widget.value.on;
++        return [
++            {
++                content: `ℹ️ Show Info`,
++                callback: () => {
++                    widget.showLoraInfoDialog();
++                },
++            },
++            null,
++            {
++                content: `${on ? "⚫" : "🟢"} Toggle ${on ? "Off" : "On"}`,
++                callback: change(() => {
++                    widget.value.on = !on;
++                }),
++            },
++            {
++                content: `⬆️ Move Up`,
++                disabled: !hasRowBeside(-1),
++                callback: change(() => moveRow(-1)),
++            },
++            {
++                content: `⬇️ Move Down`,
++                disabled: !hasRowBeside(1),
++                callback: change(() => moveRow(1)),
++            },
++            {
++                content: `🗑️ Remove`,
++                callback: change(() => {
++                    removeArrayItem(this.widgets, widget);
++                }),
++            },
++        ];
++    }
++    getExtraMenuOptions(canvas, options) {
++        const result = super.getExtraMenuOptions(canvas, options);
++        const loraWidgets = this.widgets.filter(isLoraWidget);
++        if (loraWidgets.length) {
++            options.unshift({
++                content: "LoRA rows",
++                has_submenu: true,
++                submenu: {
++                    options: loraWidgets.map((widget, index) => ({
++                        content: `${index + 1}. ${widget.value.lora || "None"} (${widget.value.on ? "on" : "off"})`,
++                        has_submenu: true,
++                        submenu: { options: this.getLoraRowMenuItems(widget) },
++                    })),
++                },
++            }, null);
++        }
++        return result;
++    }
+     refreshComboInNode(defs) {
+         rgthreeApi.getLoras(true);
+     }
