@@ -66,6 +66,26 @@ test('passes on the host arguments, this and the hook result', async () => {
   assert.deepEqual(seen, [scoped, nodeType, nodeData, app])
 })
 
+test('widget augmentations target only widgets of its own types', () => {
+  const suggest = () => ['x']
+  const [byFunction, byWidget] = scopedExtension({
+    pack: 'p',
+    name: 'n',
+    types: ['A (Compat)'],
+    widgetAugmentations: [
+      { id: 'f', kind: 'text-completion', suggest, target: () => true },
+      { id: 'w', kind: 'hint', target: { nodeType: 'A (Compat)', widgetName: 'text' } }
+    ]
+  }).widgetAugmentations
+  assert.equal(byFunction.suggest, suggest)
+  assert.equal(byFunction.kind, 'text-completion')
+  assert.equal(byFunction.target({ nodeType: 'A (Compat)', widgetName: 'any' }), true)
+  assert.equal(byFunction.target({ nodeType: 'A', widgetName: 'any' }), false)
+  assert.equal(byWidget.target({ nodeType: 'A (Compat)', widgetName: 'text' }), true)
+  assert.equal(byWidget.target({ nodeType: 'A (Compat)', widgetName: 'other' }), false)
+  assert.equal(byWidget.target({ nodeType: 'B (Compat)', widgetName: 'text' }), false)
+})
+
 test('refuses app-wide hooks and types not named as stand-ins', () => {
   function scoped(options) {
     return () =>
@@ -92,4 +112,5 @@ test('refuses app-wide hooks and types not named as stand-ins', () => {
   assert.throws(scoped({ types: undefined }), /types must list/)
   assert.throws(scoped({ types: [] }), /types must list/)
   assert.throws(scoped({ types: 'A (Compat)' }), /types must list/)
+  assert.throws(scoped({ widgetAugmentations: {} }), /widgetAugmentations must be a list/)
 })

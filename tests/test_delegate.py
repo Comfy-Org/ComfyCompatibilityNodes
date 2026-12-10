@@ -1,5 +1,7 @@
 import asyncio
 import inspect
+import sys
+import types
 
 import pytest
 
@@ -9,10 +11,11 @@ from ComfyCompatibilityNodes.comfy_compat.delegate import V1_NODE_ATTRIBUTES, ma
 from support import Original
 
 NODE = CompatNode(original_type="Original", compat_type="Original (Compat)", issue="broken")
+OVERRIDES = "example_pack_overrides"
 
 
 def delegate(mappings):
-    return make_delegate_class(("example-pack",), NODE, lambda: mappings)
+    return make_delegate_class(("example-pack",), NODE, lambda: mappings, OVERRIDES)
 
 
 def test_schema_comes_from_the_original_class_and_instance():
@@ -54,6 +57,57 @@ def test_an_async_original_stays_async():
     run = getattr(compat(), compat.FUNCTION)
     assert inspect.iscoroutinefunction(run)
     assert asyncio.run(run(value=1)) == (2,)
+
+
+def overrides_module(**functions):
+    module = types.ModuleType(OVERRIDES)
+    module.__dict__.update(functions)
+    return module
+
+
+def with_execute(execute):
+    node = CompatNode(original_type="Original", compat_type="Original (Compat)", issue="broken", execute=execute)
+    return make_delegate_class(("example-pack",), node, lambda: {"Original": Original}, OVERRIDES)
+
+
+def test_an_execute_override_runs_instead_of_the_function_with_the_original_module_and_instance(monkeypatch):
+    def run(original_module, original_instance, value):
+        return (original_module, original_instance, value)
+
+    monkeypatch.setitem(sys.modules, OVERRIDES, overrides_module(run=run))
+    node = with_execute("run")()
+    module, instance, value = getattr(node, node.FUNCTION)(value=4)
+    assert (module, instance, value) == (sys.modules[Original.__module__], node.original, 4)
+
+
+def test_an_execute_override_is_imported_when_the_stand_in_runs_not_when_built_or_read(monkeypatch):
+    monkeypatch.delitem(sys.modules, OVERRIDES, raising=False)
+    compat = with_execute("run")
+    node = compat()
+    assert (compat.INPUT_TYPES(), compat.FUNCTION, node.RETURN_TYPES) == (Original.INPUT_TYPES(), "run_original",
+                                                                          ("INT",))
+    assert OVERRIDES not in sys.modules
+    with pytest.raises(ModuleNotFoundError, match=OVERRIDES):
+        getattr(node, node.FUNCTION)
+
+
+def test_a_missing_execute_override_fails_the_run(monkeypatch):
+    monkeypatch.setitem(sys.modules, OVERRIDES, overrides_module())
+    node = with_execute("absent")()
+    with pytest.raises(AttributeError, match=f"no function absent in {OVERRIDES}"):
+        getattr(node, node.FUNCTION)
+
+
+def test_an_async_execute_override_makes_the_stand_in_async(monkeypatch):
+    async def run(original_module, original_instance, value):
+        return (value + 1,)
+
+    monkeypatch.setitem(sys.modules, OVERRIDES, overrides_module(run=run))
+    compat = with_execute("run")
+    run_original = getattr(compat(), compat.FUNCTION)
+    assert inspect.iscoroutinefunction(getattr(compat, compat.FUNCTION))
+    assert inspect.iscoroutinefunction(run_original)
+    assert asyncio.run(run_original(value=1)) == (2,)
 
 
 def test_only_the_v1_node_interface_is_delegated():
@@ -144,7 +198,7 @@ class ClonedOriginal(Original):
 
 @pytest.mark.parametrize("original", [Original, ClonedOriginal])
 def test_an_original_from_any_installed_folder_of_its_pack_is_used(original):
-    compat = make_delegate_class(("example-pack", "example_pack"), NODE, lambda: {"Original": original})
+    compat = make_delegate_class(("example-pack", "example_pack"), NODE, lambda: {"Original": original}, OVERRIDES)
     assert isinstance(compat().original, original)
 
 
@@ -175,7 +229,7 @@ class ColourOriginal(Original):
             ]}),
             "value": ("INT", {"default": 1}),
         },
-        "optional": {"plain": ("STRING",)},
+        "optional": {"plain": ("STRING",), "shade": ("COLOR", {"widgetType": "MTB_COLOR"})},
     }
 
     @classmethod
@@ -189,13 +243,13 @@ CORE_WIDGETS_EXPECTED = {
         "mode": ("COMFY_DYNAMICCOMBO_V3", {"options": [{"key": "a", "inputs": {"required": {"tint": ("COLOR", {})}}}]}),
         "value": ("INT", {"default": 1}),
     },
-    "optional": {"plain": ("STRING",)},
+    "optional": {"plain": ("STRING",), "shade": ("COLOR", {})},
 }
 
 
 def test_core_widgets_serves_the_original_inputs_without_widget_types_and_delegates_the_rest():
     node = CompatNode(original_type="Original", compat_type="Original (Compat)", issue="broken", core_widgets=True)
-    compat = make_delegate_class(("example-pack",), node, lambda: {"Original": ColourOriginal})
+    compat = make_delegate_class(("example-pack",), node, lambda: {"Original": ColourOriginal}, OVERRIDES)
     assert compat.INPUT_TYPES() == CORE_WIDGETS_EXPECTED
     assert compat().INPUT_TYPES() == CORE_WIDGETS_EXPECTED
     assert ColourOriginal.INPUT_TYPES()["required"]["color"][1]["widgetType"] == "MTB_COLOR"
@@ -209,5 +263,5 @@ def test_without_core_widgets_the_inputs_keep_their_widget_types():
 
 def test_core_widgets_leaves_inputs_absent_when_the_original_is_not_its_packs():
     node = CompatNode(original_type="Original", compat_type="Original (Compat)", issue="broken", core_widgets=True)
-    compat = make_delegate_class(("example-pack",), node, lambda: {"Original": OtherPacksOriginal})
+    compat = make_delegate_class(("example-pack",), node, lambda: {"Original": OtherPacksOriginal}, OVERRIDES)
     assert not hasattr(compat, "INPUT_TYPES")

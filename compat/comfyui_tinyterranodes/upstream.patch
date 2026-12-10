@@ -1,0 +1,236 @@
+From e5a09166b666abc999a13774c5166e67cc955eba Mon Sep 17 00:00:00 2001
+From: Comfy Compatibility <compat@comfy.org>
+Date: Thu, 10 Dec 2026 12:45:26 -0800
+Subject: [PATCH] Complete the advanced xyPlot plot boxes on Nodes 2.0
+
+---
+ js/ttNxyPlotAdv.js | 190 ++++++++++++++++++++++++++++++++++++---------
+ 1 file changed, 152 insertions(+), 38 deletions(-)
+
+diff --git a/js/ttNxyPlotAdv.js b/js/ttNxyPlotAdv.js
+index ce2a146..181bba7 100644
+--- a/js/ttNxyPlotAdv.js
++++ b/js/ttNxyPlotAdv.js
+@@ -434,6 +434,139 @@ function tryNodeCompletion(inputEl, inputText, cursorPosition, nodeWidgets) {
+     return true;
+ }
+ 
++function getRandomSeed(range) {
++    const [max, min, step] = range.split('/');
++    const randMax = Math.min(1125899906842624, Number(max));
++    const randMin = Math.max(0, Number(min));
++    const randomRange = (randMax - Math.max(0, randMin)) / (Number(step) / 10);
++    return Math.floor(Math.random() * randomRange) * (Number(step) / 10) + randMin;
++}
++
++function getLastAxisNumber(inputText) {
++    let lastOpeningAxisBracket = -1;
++    let lastClosingAxisBracket = -1;
++    let bracketCount = 0;
++    for (let i = 0; i < inputText.length; i++) {
++        if (inputText[i] === '[') {
++            bracketCount++;
++        } else if (inputText[i] === ']') {
++            bracketCount--;
++        } else if (inputText[i] === '<' && bracketCount === 0) {
++            lastOpeningAxisBracket = i;
++        } else if (inputText[i] === '>' && bracketCount === 0) {
++            lastClosingAxisBracket = i;
++        }
++    }
++    const lastAxisBracket = inputText.substring(lastOpeningAxisBracket + 1, lastClosingAxisBracket).split(':')[0];
++    const lastAxisNumber = Number(lastAxisBracket);
++    return lastAxisBracket && !isNaN(lastAxisNumber) ? lastAxisNumber : undefined;
++}
++
++const xyPlotType = "ttN advanced xyPlot";
++const plotWidgets = ['x_plot', 'y_plot', 'z_plot'];
++const plotLineQueryRegex = /^<[^<>[\]]*$/;
++const plotLineLabels = [
++    ['Only Values Label', 'v_label'],
++    ['Title and Values Label', 'tv_label'],
++    ['ID, Title and Values Label', 'idtv_label'],
++];
++
++function missingClosing(closing, textAfter) {
++    for (let kept = 0; kept < closing.length; kept++) {
++        if (textAfter.startsWith(closing.slice(kept))) {
++            return closing.slice(0, kept);
++        }
++    }
++    return closing;
++}
++
++function expressionSuggestions(expressionBeforeCursor, textAfter, nodeWidgets) {
++    const value = expressionBeforeCursor.match(valueCompletionRegex);
++    if (value) {
++        const [, nodeId, rawWidgetName, quoteChar, valueQuery] = value;
++        const widgetName = rawWidgetName.trim();
++        const lookupWidgetName = widgetName.replace(/\.append$/, '');
++        const widgetOptions = getNodeWidgetOptions(nodeWidgets, nodeId);
++        const closing = missingClosing(`${quoteChar}]`, textAfter);
++        return rankWidgetValues(getNodeWidgetValues(nodeWidgets, nodeId, widgetName, lookupWidgetName), valueQuery)
++            .map((option) => {
++                const range = option === 'Random Seed' && (widgetOptions[widgetName] ?? widgetOptions[lookupWidgetName])[option];
++                const inserted = range ? getRandomSeed(range) : option;
++                return { label: option, insert: `[${nodeId}:${widgetName}=${quoteChar}${inserted}${closing}` };
++            });
++    }
++    const widget = expressionBeforeCursor.match(widgetCompletionRegex);
++    if (widget) {
++        const [, nodeId, widgetQuery] = widget;
++        const separator = textAfter.startsWith('=') ? '' : "='";
++        return rankAutocompleteEntries(getNodeWidgetNames(nodeWidgets, nodeId), widgetQuery)
++            .map((widgetName) => ({ label: widgetName, insert: `[${nodeId}:${widgetName}${separator}` }));
++    }
++    const node = expressionBeforeCursor.match(nodeCompletionRegex);
++    if (node) {
++        const separator = textAfter.startsWith(':') ? '' : ':';
++        return rankAutocompleteEntries(getNodeEntries(nodeWidgets), node[1], (nodeEntry) => nodeEntry.searchText)
++            .map((nodeEntry) => ({ label: nodeEntry.label, insert: `[${nodeEntry.nodeId}${separator}` }));
++    }
++    return [];
++}
++
++function plotLineSuggestions(axisNumber, query, textAfter) {
++    const newline = textAfter.startsWith('\n') ? '' : '\n';
++    return rankAutocompleteEntries(plotLineLabels, query, ([label]) => label)
++        .map(([label, key]) => ({ label: `Add Plot Line: ${label}`, insert: `<${axisNumber}:${key}>${newline}` }));
++}
++
++/** The frontend's text completion for a plot box: `{ label, insert }` items that replace the query ending at the cursor. */
++function plotSuggestions(xyNode, inputText, cursorPosition, query) {
++    const queryStart = cursorPosition - query.length;
++    const textAfter = inputText.slice(cursorPosition);
++    const nodeWidgets = getNodesWidgetsDict(xyNode);
++    const expressionContext = getOpenExpressionContext(inputText, cursorPosition);
++    if (expressionContext) {
++        if (expressionContext.expressionStart < queryStart) {
++            return [];
++        }
++        const lead = inputText.slice(queryStart, expressionContext.expressionStart);
++        return expressionSuggestions(expressionContext.expressionBeforeCursor, textAfter, nodeWidgets)
++            .map(({ label, insert }) => ({ label, insert: lead + insert }));
++    }
++    if (inputText.trim() === '') {
++        return [
++            ...plotLineSuggestions(1, '', textAfter),
++            ...getNodeEntries(nodeWidgets).map((nodeEntry) => ({ label: nodeEntry.label, insert: `<1:v_label>\n[${nodeEntry.nodeId}:` })),
++        ];
++    }
++    if (!plotLineQueryRegex.test(query)) {
++        return [];
++    }
++    const rest = inputText.slice(0, queryStart) + textAfter;
++    const axisNumber = rest.trim() === '' ? 1 : getLastAxisNumber(rest) + 1;
++    return isNaN(axisNumber) ? [] : plotLineSuggestions(axisNumber, query.slice(1), textAfter);
++}
++
++function getEditedXYPlotNode(element) {
++    const graph = app.canvas?.graph ?? app.graph;
++    const host = element?.closest?.('[data-node-id]');
++    const node = host && graph?.getNodeById(host.getAttribute('data-node-id'));
++    return node?.type === xyPlotType ? node : undefined;
++}
++
++/** Nodes 2.0 only: on the classic canvas the plot boxes keep the dropdown below, and answering here too would open a second list. */
++function suggestPlotCompletions(query, { textAfter }) {
++    const element = document.activeElement;
++    const xyNode = LiteGraph.vueNodesMode ? getEditedXYPlotNode(element) : undefined;
++    const inputText = element?.value;
++    if (!xyNode || typeof inputText !== 'string' || !inputText.endsWith(textAfter)) {
++        return [];
++    }
++    const cursorPosition = inputText.length - textAfter.length;
++    if (inputText.slice(cursorPosition - query.length, cursorPosition) !== query) {
++        return [];
++    }
++    return plotSuggestions(xyNode, inputText, cursorPosition, query);
++}
++
+ function dropdownCreator(node) {
+ 	if (node.widgets) {
+ 		const widgets = node.widgets.filter(
+@@ -493,56 +626,28 @@ function dropdownCreator(node) {
+                                 break;
+                         }
+                         
+-                        let lastOpeningAxisBracket = -1;
+-                        let lastClosingAxisBracket = -1;
+-
+-                        let bracketCount = 0;
+-                        for (let i = 0; i < inputText.length; i++) {
+-                            if (inputText[i] === '[') {
+-                                bracketCount++;
+-                            } else if (inputText[i] === ']') {
+-                                bracketCount--;
+-                            } else if (inputText[i] === '<' && bracketCount === 0) {
+-                                lastOpeningAxisBracket = i;
+-                            } else if (inputText[i] === '>' && bracketCount === 0) {
+-                                lastClosingAxisBracket = i;
+-                            }
+-                        }                        
+-
+-                        const lastAxisBracket = inputText.substring(lastOpeningAxisBracket + 1, lastClosingAxisBracket).split(':')[0];
+-                        let nextAxisBracketNumber;
+-
+                         if (inputText.trim() === '') {
+                             w.inputEl.value = `<1:${label}>\n`;
+                             return
+                         }
+-        
+-                        if (lastAxisBracket) {
+-                            const lastAxisBracketNumber = Number(lastAxisBracket);
+-                            if (!isNaN(lastAxisBracketNumber)) {
+-                                nextAxisBracketNumber = lastAxisBracketNumber + 1;
+-                                output = `<${nextAxisBracketNumber}:${label}>\n`;
+-                                if (inputText[inputText.length - 1] === '\n') {
+-                                    w.inputEl.value = `${inputText}${output}`
+-                                } else {
+-                                    w.inputEl.value = `${inputText}\n${output}`
+-                                }
+-                                return
++
++                        const lastAxisNumber = getLastAxisNumber(inputText);
++                        if (lastAxisNumber !== undefined) {
++                            output = `<${lastAxisNumber + 1}:${label}>\n`;
++                            if (inputText[inputText.length - 1] === '\n') {
++                                w.inputEl.value = `${inputText}${output}`
++                            } else {
++                                w.inputEl.value = `${inputText}\n${output}`
+                             }
+                         }
+-                        return   
++                        return
+                     }
+                     if (parts[0] === 'Connect to advanced xyPlot for options') {
+                         return
+                     }
+ 
+                     if (selectedOption === 'Random Seed') {
+-                        const [max, min, step] = data[1].split('/');
+-
+-                        const randMax = Math.min(1125899906842624, Number(max));
+-                        const randMin = Math.max(0, Number(min));
+-                        const randomRange = (randMax - Math.max(0, randMin)) / (Number(step) / 10);
+-                        selectedOption = Math.floor(Math.random() * randomRange) * (Number(step) / 10) + randMin;
++                        selectedOption = getRandomSeed(data[1]);
+                     }
+                     const nodeID = data[0].split(' - ')[0].replace('[', '').replace(']', '');
+ 
+@@ -777,6 +882,15 @@ function getSetters(node, searchType) {
+ 
+ app.registerExtension({
+ 	name: "comfy.ttN.xyPlotAdv",
++    widgetAugmentations: [{
++        id: 'plot',
++        kind: 'text-completion',
++        target: ({ nodeType, widgetName }) => nodeType === xyPlotType && plotWidgets.includes(widgetName),
++        delimiters: '\n',
++        minQueryLength: 0,
++        openOnClick: true,
++        suggest: suggestPlotCompletions,
++    }],
+     beforeRegisterNodeDef(nodeType, nodeData, app) {
+ 
+         /*if (nodeData.name === "ttN advPlot range") {
