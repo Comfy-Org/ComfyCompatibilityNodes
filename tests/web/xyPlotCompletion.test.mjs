@@ -263,3 +263,41 @@ test('suggest answers for the focused plot box of a stand-in in the shown graph'
   globalThis.compatApp.canvas.graph = null
   assert.deepEqual(ask(classic), [])
 })
+
+test('typing reaches every node, widget and value within the eight suggestions shown', () => {
+  const values = [
+    ...Array.from({ length: 296 }, (_, i) => `model_v2_fp16_${String(i).padStart(3, '0')}.safetensors`),
+    'model_v2_fp16_pruned',
+    'model_v2_fp16',
+    'model_v2',
+    'model'
+  ]
+  const loaders = Array.from({ length: 12 }, (_, i) =>
+    node(100 + i, 'ttN pipeLoader', i === 0 ? 'Loader' : `Loader ${i}`, {
+      widgets: [
+        widget('ckpt_name', 'combo', values[0], { values }),
+        ...Array.from({ length: 10 }, (_, w) => widget(`strength_${w}`, 'number', w / 10))
+      ]
+    })
+  )
+  const plotTarget = node(50, 'ttN pipeKSampler', 'pipeKSampler', {
+    inputs: [{ link: 30 }, ...loaders.map((_, i) => ({ link: 40 + i }))],
+    widgets: [widget('steps', 'number', 20)]
+  })
+  const xy = node(60, STAND_IN, 'advanced xyPlot (compatible)', { outputs: [{ links: [30] }] })
+  graphOf([xy, plotTarget, ...loaders], {
+    30: { origin_id: 60, target_id: 50 },
+    ...Object.fromEntries(loaders.map((loader, i) => [40 + i, { origin_id: loader.id, target_id: 50 }]))
+  })
+  const shown = (text) => labels(suggest(text, text.length, xy)).slice(0, 8)
+
+  for (const target of [plotTarget, ...loaders]) {
+    const label = `[${target.id}] - ${target.constructor.title}`
+    assert.ok(shown(`[${target.id}`).includes(label), `typing its id reaches ${label}`)
+    assert.ok(shown(`[${target.constructor.title}`).includes(label), `typing its title reaches ${label}`)
+  }
+  for (const { name } of loaders[0].widgets)
+    assert.ok(shown(`[100:${name}`).includes(name), `typing ${name} reaches it`)
+  for (const value of values)
+    assert.ok(shown(`[100:ckpt_name='${value}`).includes(value), `typing ${value} reaches it`)
+})
