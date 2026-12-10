@@ -96,14 +96,14 @@ class _CoreWidgetInputTypes(_FromOriginal):
         return core_widget_input_types
 
 
-class _BoundFromOriginal:
-    """A V3 original's classmethod function, bound to the class that asks: the stand-in or its locked clone."""
+class _ReadOnUse:
+    """A V3 stand-in's method, made from the class that asks (the stand-in or its locked clone) on each read."""
 
-    def __init__(self, function_of: Callable[[type], Callable]):
-        self._function_of = function_of
+    def __init__(self, method_of: Callable[[type], Callable]):
+        self._method_of = method_of
 
     def __get__(self, instance, owner):
-        return types.MethodType(self._function_of(owner), owner)
+        return self._method_of(owner)
 
 
 V3_HOOKS = ("validate_inputs", "fingerprint_inputs", "check_lazy_status")
@@ -151,52 +151,52 @@ def make_delegate_class(
 
 
 def _make_v3_class(node: CompatNode, resolve_original: Callable[[], type], overrides_module: str | None) -> type:
-    """An io.ComfyNode whose schema is the original's under the stand-in's id, and whose execute is the original's."""
-    from comfy_api.internal import first_real_override
+    """An io.ComfyNode whose schema is the original's under the stand-in's id, and whose execute is the original's,
+    run on a locked clone of the original that holds the stand-in's hidden inputs."""
+    from comfy_api.internal import first_real_override, lock_class
     from comfy_api.latest import io
 
     def resolve_v3_original() -> type:
         original = resolve_original()
         hooks = [hook for hook in V3_HOOKS if first_real_override(original, hook) is not None]
+        hooks += ["IS_CHANGED"] if hasattr(original, "IS_CHANGED") else []
         if hooks:
             raise AttributeError(f"{node.original_type} defines {', '.join(hooks)}, which V3 stand-ins don't support")
         return original
 
-    def classmethod_function(name: str) -> Callable[[type], Callable]:
-        return lambda owner: inspect.getattr_static(resolve_v3_original(), name).__func__
-
     def define_schema(owner: type) -> Callable:
         original = resolve_v3_original()
+        return types.MethodType(
+            lambda cls: dataclasses.replace(
+                original.define_schema(), node_id=node.compat_type, display_name=node.display_name
+            ),
+            owner,
+        )
 
-        def renamed_schema(cls):
-            schema = original.define_schema()
-            return dataclasses.replace(schema, node_id=node.compat_type, display_name=node.display_name)
-
-        return renamed_schema
+    def input_types(owner: type) -> Callable:
+        return resolve_v3_original().INPUT_TYPES
 
     def execute(owner: type) -> Callable:
         original = resolve_v3_original()
+        clone = original.PREPARE_CLASS_CLONE(None)
+        clone.hidden = owner.hidden
         if node.execute is None:
-            return inspect.getattr_static(original, "execute").__func__
-        override = getattr(importlib.import_module(overrides_module), node.execute, None) if overrides_module else None
-        if not callable(override):
-            raise AttributeError(f"{node.compat_type}: no function {node.execute} in {overrides_module}")
-        return functools.partial(override, sys.modules[original.__module__])
+            run = inspect.getattr_static(original, "execute").__func__
+        else:
+            override = (
+                getattr(importlib.import_module(overrides_module), node.execute, None) if overrides_module else None
+            )
+            if not callable(override):
+                raise AttributeError(f"{node.compat_type}: no function {node.execute} in {overrides_module}")
+            run = functools.partial(override, sys.modules[original.__module__])
+        return types.MethodType(run, lock_class(clone))
 
-    class ReadsTheOriginal(type(io.ComfyNode)):
-        """Reads what io.ComfyNode lacks, such as a helper the original's execute calls, from the original."""
-
-        def __getattr__(cls, name):
-            if name in namespace:
-                return namespace[name].__get__(None, cls)
-            attribute = inspect.getattr_static(resolve_v3_original(), name)
-            if isinstance(attribute, classmethod):
-                return types.MethodType(attribute.__func__, cls)
-            return getattr(resolve_v3_original(), name)
-
-    namespace = {
-        "define_schema": _BoundFromOriginal(define_schema),
-        "execute": _BoundFromOriginal(execute),
-        "INPUT_TYPES": _BoundFromOriginal(classmethod_function("INPUT_TYPES")),
-    }
-    return ReadsTheOriginal(f"Compat_{node.compat_type}", (io.ComfyNode,), namespace)
+    return type(
+        f"Compat_{node.compat_type}",
+        (io.ComfyNode,),
+        {
+            "define_schema": _ReadOnUse(define_schema),
+            "execute": _ReadOnUse(execute),
+            "INPUT_TYPES": _ReadOnUse(input_types),
+        },
+    )
