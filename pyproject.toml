@@ -25,3 +25,6 @@ line-length = 120
 
 [tool.ruff.lint]
 select = ["F", "E", "B"]
+
+[tool.ruff.lint.per-file-ignores]
+"compat/comfyui-deno-custom-nodes/overrides.py" = ["E501"]

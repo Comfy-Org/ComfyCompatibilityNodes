@@ -1,6 +1,6 @@
-From 6a40440a13de1029e46e7657a805fed6bcbf763c Mon Sep 17 00:00:00 2001
+From c849956ea844f0e6902a20815d4ed5ad3f76d169 Mon Sep 17 00:00:00 2001
 From: Comfy Compatibility <compat@comfy.org>
-Date: Thu, 10 Dec 2026 07:41:23 -0800
+Date: Thu, 10 Dec 2026 08:00:47 -0800
 Subject: [PATCH] Give Resize Box's collapsed size widgets no row, fit LTX
  Sequencer to its rows on Nodes 2.0, keep the loaders, the H3 audio panel and
  Video Compare in sync without drawing, record loader edits as undo steps,
@@ -106,7 +106,7 @@ index 0c3a5cc..81cd17a 100644
 +        ["loader", 2], ["loader", 3],
 +    ]
 diff --git a/web/js/deno_extra_nodes.js b/web/js/deno_extra_nodes.js
-index 83fa39d..67b143a 100644
+index 83fa39d..8f121a1 100644
 --- a/web/js/deno_extra_nodes.js
 +++ b/web/js/deno_extra_nodes.js
 @@ -1030,6 +1030,7 @@ function setupMultiImageLoader(node, options = {}) {
@@ -295,11 +295,11 @@ index 83fa39d..67b143a 100644
 +function asUndoStep(getCanvas, change) {
 +    return function (...args) {
 +        const canvas = getCanvas();
-+        canvas?.emitBeforeChange?.();
++        canvas?.emitBeforeChange();
 +        try {
 +            return change.apply(this, args);
 +        } finally {
-+            canvas?.emitAfterChange?.();
++            canvas?.emitAfterChange();
 +        }
 +    };
 +}
