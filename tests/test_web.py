@@ -76,7 +76,7 @@ def test_web_code_reaching_past_its_own_stand_ins_is_reported(tmp_path):
     ]
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js 22 or later")
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js 22.15 or later")
 def test_a_scoped_extension_acts_only_on_its_own_stand_ins():
     tests = sorted(str(path) for path in (ROOT / "tests" / "web").glob("*.test.mjs"))
     result = subprocess.run(["node", "--test", *tests], capture_output=True, text=True, cwd=ROOT)
