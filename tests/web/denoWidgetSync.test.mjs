@@ -27,7 +27,10 @@ globalThis.__denoTestApp = {
 }
 globalThis.__denoTestApi = {
   apiURL: (path) => path,
-  fetchApi: () => new Promise(() => {})
+  fetchApi: (path, options) =>
+    path === '/upload/image'
+      ? Promise.resolve({ status: 200, json: async () => ({ name: options.body.get('image').name }) })
+      : new Promise(() => {})
 }
 
 const { patchMultiImageLoader } = await import(
@@ -158,3 +161,54 @@ test('a card toggle on core-style widgets is still one undo step', () => {
   assert.equal(widget('disabled_image_paths').value, 'a.png')
   assert.deepEqual(calls, ['before', 'after'])
 })
+
+const lines = (value) => value.split('\n').filter(Boolean)
+const nextTask = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+function watchRenders(node, widget) {
+  const grid = cards(node)[0].parentElement
+  const replace = grid.replaceChildren
+  const consistent = []
+  grid.replaceChildren = function () {
+    const paths = new Set(lines(widget('image_paths').value))
+    consistent.push(lines(widget('disabled_image_paths').value).every((path) => paths.has(path)))
+    return replace.apply(this, arguments)
+  }
+  return consistent
+}
+
+const EDITS = {
+  async add({ node }) {
+    const file = new File(['image'], 'd.png', { type: 'image/png' })
+    node.panel.dispatchEvent(Object.assign(new Event('drop', { cancelable: true }), { dataTransfer: { files: [file] } }))
+    await nextTask()
+    return ['a.png\nb.png\nc.png\nd.png', 'b.png']
+  },
+  async remove({ node }) {
+    const card = cards(node).find((entry) => entry.dataset.path === 'b.png')
+    descendants(card, (element) => element.title === 'Remove')[0].onclick(new Event('click'))
+    return ['a.png\nc.png', '']
+  },
+  async reorder({ node }) {
+    const [first, , third] = cards(node)
+    third.dispatchEvent(new Event('dragstart'))
+    await nextTask()
+    first.dispatchEvent(Object.assign(new Event('dragover', { cancelable: true }), { clientX: -1, clientY: 0 }))
+    third.dispatchEvent(new Event('dragend'))
+    return ['c.png\na.png\nb.png', 'b.png']
+  }
+}
+
+for (const [name, edit] of Object.entries(EDITS)) {
+  test(`a card ${name} renders once, never half-written, as one undo step`, async () => {
+    const loader = makeLoader()
+    loader.widget('image_paths').value = 'a.png\nb.png\nc.png'
+    loader.widget('disabled_image_paths').value = 'b.png'
+    loader.calls.length = 0
+    const renders = watchRenders(loader.node, loader.widget)
+    const expected = await edit(loader)
+    assert.deepEqual([loader.widget('image_paths').value, loader.widget('disabled_image_paths').value], expected)
+    assert.deepEqual(renders, [true])
+    assert.deepEqual(loader.calls, ['before', 'after'])
+  })
+}

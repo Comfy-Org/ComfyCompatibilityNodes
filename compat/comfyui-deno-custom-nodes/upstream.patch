@@ -1,4 +1,4 @@
-From 94af768d95eabfdef2ca091abbfd1b42505d0d35 Mon Sep 17 00:00:00 2001
+From a816f8c60b334cbc2c1369ff25d70b7ab3cc3e58 Mon Sep 17 00:00:00 2001
 From: Comfy Compatibility <compat@comfy.org>
 Date: Thu, 10 Dec 2026 02:45:05 -0800
 Subject: [PATCH] Give Resize Box's collapsed size widgets no row, fit LTX
@@ -8,13 +8,13 @@ Subject: [PATCH] Give Resize Box's collapsed size widgets no row, fit LTX
  reference loader by its interface
 
 ---
- deno_minimax_h3_reference.py    |  23 ++++-
- tests/test_minimax_h3_audio.py  |  40 +++++++++
- web/js/deno_extra_nodes.js      | 144 ++++++++++++++++++++++++++++++--
- web/js/deno_minimax_h3_audio.js |  35 +++++++-
+ deno_minimax_h3_reference.py    |  23 +++-
+ tests/test_minimax_h3_audio.py  |  40 +++++++
+ web/js/deno_extra_nodes.js      | 182 +++++++++++++++++++++++++++++---
+ web/js/deno_minimax_h3_audio.js |  35 +++++-
  web/js/deno_res_helper.js       |   6 +-
- web/js/deno_video_compare.js    |  28 +++++--
- 6 files changed, 253 insertions(+), 23 deletions(-)
+ web/js/deno_video_compare.js    |  28 +++--
+ 6 files changed, 282 insertions(+), 32 deletions(-)
 
 diff --git a/deno_minimax_h3_reference.py b/deno_minimax_h3_reference.py
 index 6881343..a78af4f 100644
@@ -106,10 +106,18 @@ index 0c3a5cc..81cd17a 100644
 +        ["loader", 2], ["loader", 3],
 +    ]
 diff --git a/web/js/deno_extra_nodes.js b/web/js/deno_extra_nodes.js
-index 83fa39d..c1f725c 100644
+index 83fa39d..e346e4f 100644
 --- a/web/js/deno_extra_nodes.js
 +++ b/web/js/deno_extra_nodes.js
-@@ -1089,7 +1089,10 @@ function setupMultiImageLoader(node, options = {}) {
+@@ -1030,6 +1030,7 @@ function setupMultiImageLoader(node, options = {}) {
+     let suppressToggleUntil = 0;
+     let renderedPathsValue = null;
+     let renderedDisabledValue = null;
++    let writingWidgets = false;
+ 
+     for (const currentWidget of node.widgets || []) {
+         if (currentWidget.__denoLoaderWrapped) {
+@@ -1089,29 +1090,51 @@ function setupMultiImageLoader(node, options = {}) {
          renderedDisabledValue = disabledWidget?.value;
      }
  
@@ -117,20 +125,62 @@ index 83fa39d..c1f725c 100644
 +    const setDisabledPaths = asUndoStep(() => node.graph, writeDisabledPaths);
 +    const setPaths = asUndoStep(() => node.graph, writePaths);
 +
++    function writeWidgets(write) {
++        writingWidgets = true;
++        try {
++            write();
++        } finally {
++            writingWidgets = false;
++        }
++    }
++
++    function syncUnlessWriting() {
++        if (!writingWidgets) {
++            syncLoaderStateFromWidget();
++        }
++    }
++
 +    function writeDisabledPaths(paths) {
          if (!disabledWidget) {
              showLoaderToast("Restart ComfyUI and refresh this page to enable image toggles.");
              return;
-@@ -1103,7 +1106,7 @@ function setupMultiImageLoader(node, options = {}) {
+         }
+         const currentPaths = new Set(getPaths());
+-        disabledWidget.value = [...new Set(paths)].filter((path) => currentPaths.has(path)).join("\n");
+-        disabledWidget.callback?.(disabledWidget.value);
++        writeWidgets(() => {
++            disabledWidget.value = [...new Set(paths)].filter((path) => currentPaths.has(path)).join("\n");
++            disabledWidget.callback?.(disabledWidget.value);
++        });
+         syncEnabledCardStates();
+         node.setDirtyCanvas?.(true, true);
+         app.graph?.setDirtyCanvas?.(true, true);
          refreshOutputSizeHint();
      }
  
 -    function setPaths(paths) {
 +    function writePaths(paths) {
          const deduped = paths.filter(Boolean);
-         pathsWidget.value = deduped.join("\n");
-         if (disabledWidget) {
-@@ -1924,7 +1927,7 @@ function setupMultiImageLoader(node, options = {}) {
+-        pathsWidget.value = deduped.join("\n");
+-        if (disabledWidget) {
+-            const currentPaths = new Set(deduped);
+-            disabledWidget.value = getDisabledPaths().filter((path) => currentPaths.has(path)).join("\n");
+-            disabledWidget.callback?.(disabledWidget.value);
+-        }
+-        pathsWidget.callback?.(pathsWidget.value);
++        writeWidgets(() => {
++            pathsWidget.value = deduped.join("\n");
++            if (disabledWidget) {
++                const currentPaths = new Set(deduped);
++                disabledWidget.value = getDisabledPaths().filter((path) => currentPaths.has(path)).join("\n");
++                disabledWidget.callback?.(disabledWidget.value);
++            }
++            pathsWidget.callback?.(pathsWidget.value);
++        });
+         node.setDirtyCanvas?.(true, true);
+         app.graph?.setDirtyCanvas?.(true, true);
+         render();
+@@ -1924,7 +1947,7 @@ function setupMultiImageLoader(node, options = {}) {
      });
  
      const pasteHandler = (event) => {
@@ -139,7 +189,7 @@ index 83fa39d..c1f725c 100644
              return;
          }
          const files = Array.from(event.clipboardData?.items || [])
-@@ -1939,13 +1942,32 @@ function setupMultiImageLoader(node, options = {}) {
+@@ -1939,13 +1962,32 @@ function setupMultiImageLoader(node, options = {}) {
          uploadFiles(files);
      };
  
@@ -174,7 +224,7 @@ index 83fa39d..c1f725c 100644
          originalRemoved?.apply(this, arguments);
      };
  
-@@ -1955,6 +1977,15 @@ function setupMultiImageLoader(node, options = {}) {
+@@ -1955,6 +1997,15 @@ function setupMultiImageLoader(node, options = {}) {
          syncLoaderStateFromWidget();
      };
  
@@ -184,13 +234,13 @@ index 83fa39d..c1f725c 100644
 +        syncLoaderStateFromWidget();
 +        return result;
 +    };
-+    syncLoaderStateWhenSet(pathsWidget, syncLoaderStateFromWidget);
-+    syncLoaderStateWhenSet(disabledWidget, syncLoaderStateFromWidget);
++    syncLoaderStateWhenSet(pathsWidget, syncUnlessWriting);
++    syncLoaderStateWhenSet(disabledWidget, syncUnlessWriting);
 +
      setTimeout(syncLoaderStateFromWidget, 50);
      setTimeout(syncLoaderStateFromWidget, 250);
      node._denoUpdateLoaderVisibility?.();
-@@ -1965,7 +1996,14 @@ function setupMultiImageLoader(node, options = {}) {
+@@ -1965,7 +2016,14 @@ function setupMultiImageLoader(node, options = {}) {
      if (options.referenceAudio && getWidget(node, "audio_sources")) {
          hideSerializedWidget(getWidget(node, "audio_sources"));
          grid.style.minHeight = "64px";
@@ -206,7 +256,7 @@ index 83fa39d..c1f725c 100644
      }
  }
  
-@@ -4023,6 +4061,20 @@ function fitSequencerVisibleSize(node, width = node?.size?.[0] ?? 360) {
+@@ -4023,6 +4081,20 @@ function fitSequencerVisibleSize(node, width = node?.size?.[0] ?? 360) {
          return;
      }
      if (isSequencerVueNodesMode()) {
@@ -227,7 +277,7 @@ index 83fa39d..c1f725c 100644
          node.__denoSequencerInitialAutoFitPending = false;
          clearSequencerHostRestoreSizingPending(node);
          return;
-@@ -4576,6 +4628,10 @@ function readUpstreamImageCount(node) {
+@@ -4576,6 +4648,10 @@ function readUpstreamImageCount(node) {
          if (!isLoaderNode(loaderNode)) {
              return null;
          }
@@ -238,7 +288,7 @@ index 83fa39d..c1f725c 100644
          if (typeof loaderNode._denoImageCount === "number") {
              return loaderNode._denoImageCount;
          }
-@@ -4784,6 +4840,82 @@ function hideWidget(widget) {
+@@ -4784,6 +4860,82 @@ function hideWidget(widget) {
      }
  }
  

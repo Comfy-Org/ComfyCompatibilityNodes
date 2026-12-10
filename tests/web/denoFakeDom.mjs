@@ -20,19 +20,30 @@ export class FakeElement extends EventTarget {
   append(...nodes) {
     for (const node of nodes) this.appendChild(node)
   }
+  get parentElement() {
+    return this.parentNode
+  }
+  get nextSibling() {
+    const siblings = this.parentNode?.children ?? []
+    return siblings[siblings.indexOf(this) + 1] ?? null
+  }
   appendChild(node) {
-    if (node && typeof node === 'object') {
-      node.parentNode = this
-      this.children.push(node)
-    }
-    return node
+    return this.insertBefore(node, null)
   }
   replaceChildren(...nodes) {
     this.children = []
     this.append(...nodes)
   }
-  insertBefore(node) {
-    return this.appendChild(node)
+  insertBefore(node, reference) {
+    if (node && typeof node === 'object') {
+      if (node.parentNode)
+        node.parentNode.children = node.parentNode.children.filter((child) => child !== node)
+      node.parentNode = this
+      const index = reference ? this.children.indexOf(reference) : -1
+      if (index < 0) this.children.push(node)
+      else this.children.splice(index, 0, node)
+    }
+    return node
   }
   remove() {
     if (this.parentNode)

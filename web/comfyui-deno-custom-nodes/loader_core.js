@@ -371,6 +371,7 @@ function setupMultiImageLoader(node, options = {}) {
     let suppressToggleUntil = 0;
     let renderedPathsValue = null;
     let renderedDisabledValue = null;
+    let writingWidgets = false;
 
     for (const currentWidget of node.widgets || []) {
         if (currentWidget.__denoLoaderWrapped) {
@@ -433,14 +434,31 @@ function setupMultiImageLoader(node, options = {}) {
     const setDisabledPaths = asUndoStep(() => node.graph, writeDisabledPaths);
     const setPaths = asUndoStep(() => node.graph, writePaths);
 
+    function writeWidgets(write) {
+        writingWidgets = true;
+        try {
+            write();
+        } finally {
+            writingWidgets = false;
+        }
+    }
+
+    function syncUnlessWriting() {
+        if (!writingWidgets) {
+            syncLoaderStateFromWidget();
+        }
+    }
+
     function writeDisabledPaths(paths) {
         if (!disabledWidget) {
             showLoaderToast("Restart ComfyUI and refresh this page to enable image toggles.");
             return;
         }
         const currentPaths = new Set(getPaths());
-        disabledWidget.value = [...new Set(paths)].filter((path) => currentPaths.has(path)).join("\n");
-        disabledWidget.callback?.(disabledWidget.value);
+        writeWidgets(() => {
+            disabledWidget.value = [...new Set(paths)].filter((path) => currentPaths.has(path)).join("\n");
+            disabledWidget.callback?.(disabledWidget.value);
+        });
         syncEnabledCardStates();
         node.setDirtyCanvas?.(true, true);
         app.graph?.setDirtyCanvas?.(true, true);
@@ -449,13 +467,15 @@ function setupMultiImageLoader(node, options = {}) {
 
     function writePaths(paths) {
         const deduped = paths.filter(Boolean);
-        pathsWidget.value = deduped.join("\n");
-        if (disabledWidget) {
-            const currentPaths = new Set(deduped);
-            disabledWidget.value = getDisabledPaths().filter((path) => currentPaths.has(path)).join("\n");
-            disabledWidget.callback?.(disabledWidget.value);
-        }
-        pathsWidget.callback?.(pathsWidget.value);
+        writeWidgets(() => {
+            pathsWidget.value = deduped.join("\n");
+            if (disabledWidget) {
+                const currentPaths = new Set(deduped);
+                disabledWidget.value = getDisabledPaths().filter((path) => currentPaths.has(path)).join("\n");
+                disabledWidget.callback?.(disabledWidget.value);
+            }
+            pathsWidget.callback?.(pathsWidget.value);
+        });
         node.setDirtyCanvas?.(true, true);
         app.graph?.setDirtyCanvas?.(true, true);
         render();
@@ -1295,8 +1315,8 @@ function setupMultiImageLoader(node, options = {}) {
         syncLoaderStateFromWidget();
         return result;
     };
-    syncLoaderStateWhenSet(pathsWidget, syncLoaderStateFromWidget);
-    syncLoaderStateWhenSet(disabledWidget, syncLoaderStateFromWidget);
+    syncLoaderStateWhenSet(pathsWidget, syncUnlessWriting);
+    syncLoaderStateWhenSet(disabledWidget, syncUnlessWriting);
 
     setTimeout(syncLoaderStateFromWidget, 50);
     setTimeout(syncLoaderStateFromWidget, 250);
