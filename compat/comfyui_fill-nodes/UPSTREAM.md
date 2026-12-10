@@ -32,6 +32,8 @@ FL_ImageAdjuster's fix is in Python: with the patch, core renders the preview. U
 - keeps the five sliders and Reset with `serialize: false`, so `widgets_values` keep the original's shape;
 - listens only while it is in a graph.
 
+`FL_BulletHellGame (Compat)` and `FL_TetrisGame (Compat)` run the games of the patched files, with the same `canvas_game.js` copied into `web/comfyui_fill-nodes/`. Both Python nodes are no-ops, so the stand-ins only change what the node shows and how it is played. Tetris's `keydown` listener on `document` lives only while the stand-in is in a graph.
+
 ## Evidence
 Frontend main d1983d5710 production build, Playwright project `nodes2-acceptance-packs`.
 
