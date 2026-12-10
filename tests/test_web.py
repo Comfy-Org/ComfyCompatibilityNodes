@@ -15,14 +15,46 @@ COMPAT_TYPE = re.compile(r"""['"`]([^'"`\n]*""" + re.escape(COMPAT_SUFFIX) + r""
 UNSCOPED = "registers an extension not written as registerExtension(scopedExtension({ pack: ..."
 NON_RELATIVE_IMPORT = re.compile(r"""(?<![^.]\.)\b(?:from|import\s*\(?)\s*['"`](?!\.\.?/)""")
 SCRIPTS = ("*.js", "*.mjs")
+GLOBAL = "global"
+GLOBAL_REGISTRATION = re.compile(r"""registerExtension\(\s*globalExtension\(\{\s*pack:\s*['"]([^'"]*)['"]""")
+UNGLOBAL = "registers an extension not written as registerExtension(globalExtension({ pack: ..."
+GLOBAL_SECTION = re.compile(r"^## Global modules\n(.*?)(?=^## |\Z)", re.M | re.S)
+APPROVED_GLOBAL = re.compile(r"^- `web/global/([^`/]+)\.js`", re.M)
 
 
-def web_problems(web, stand_ins):
+def approved_global_modules(readme):
+    """The pack ids README.md lists under "Global modules"."""
+    section = GLOBAL_SECTION.search(readme)
+    return set(APPROVED_GLOBAL.findall(section.group(1))) if section else set()
+
+
+def global_problems(folder, approved):
+    problems = []
+    for script in sorted(script for pattern in SCRIPTS for script in folder.rglob(pattern)):
+        name = script.relative_to(folder.parent).as_posix()
+        if script.parent != folder or script.stem not in approved:
+            problems.append(f"{name}: not a global module README.md lists")
+            continue
+        text = script.read_text(encoding="utf-8")
+        registered_for = GLOBAL_REGISTRATION.findall(text)
+        if NON_RELATIVE_IMPORT.search(text):
+            problems.append(f"{name}: imports by a non-relative path")
+        if text.count("registerExtension(") != len(registered_for):
+            problems.append(f"{name}: {UNGLOBAL}")
+        problems += [f"{name}: registered for {pack}" for pack in registered_for if pack != script.stem]
+        problems += [f"{name}: names the stand-in {compat_type}" for compat_type in COMPAT_TYPE.findall(text)]
+    return problems
+
+
+def web_problems(web, stand_ins, approved_globals=frozenset()):
     """What breaks the web/ contract; stand_ins maps each pack id to its compat types."""
     problems = [f"{script.name}: only {HELPER} may sit at the top of web/"
                 for script in sorted(script for pattern in SCRIPTS for script in web.glob(pattern))
                 if script.name != HELPER]
     for folder in sorted(path for path in web.iterdir() if path.is_dir()):
+        if folder.name == GLOBAL:
+            problems += global_problems(folder, approved_globals)
+            continue
         if folder.name not in stand_ins:
             problems.append(f"{folder.name}: no compat/{folder.name}/ folder")
             continue
@@ -43,7 +75,8 @@ def web_problems(web, stand_ins):
 def test_every_web_folder_is_scoped_to_its_own_stand_ins():
     packs = load_packs(PACKAGE, ROOT / "compat")
     stand_ins = {pack.cnr_id: {node.compat_type for node in pack.nodes} for pack in packs}
-    assert web_problems(ROOT / "web", stand_ins) == []
+    approved = approved_global_modules((ROOT / "README.md").read_text(encoding="utf-8"))
+    assert web_problems(ROOT / "web", stand_ins, approved) == []
 
 
 def test_web_code_reaching_past_its_own_stand_ins_is_reported(tmp_path):
@@ -100,6 +133,43 @@ def test_web_code_reaching_past_its_own_stand_ins_is_reported(tmp_path):
         f"pack-a/unscoped.js: {UNSCOPED}",
         "unknown-pack: no compat/unknown-pack/ folder",
     ]
+
+
+def test_a_global_module_must_be_listed_in_readme_and_registered_for_its_pack(tmp_path):
+    readme = (
+        "## Frontend code for a stand-in\n- `web/global/listed-elsewhere.js`\n"
+        "## Global modules\nApproved:\n- `web/global/pack-a.js`: why\n- `web/global/pack-b.js`: why\n"
+        "## Later\n- `web/global/after.js`\n"
+    )
+    approved = approved_global_modules(readme)
+    assert approved == {"pack-a", "pack-b"}
+    folder = tmp_path / GLOBAL
+    (folder / "nested").mkdir(parents=True)
+    (folder / "pack-a.js").write_text(
+        "import { app } from '../../../scripts/app.js'\n"
+        "app.registerExtension(\n  globalExtension({\n    pack: 'pack-a',\n    name: 'n'\n  })\n)\n",
+        encoding="utf-8",
+    )
+    (folder / "pack-b.js").write_text(
+        "import { app } from '/scripts/app.js'\n"
+        "app.registerExtension(globalExtension({ pack: 'pack-a', name: 'n' }))\n"
+        "app.registerExtension({ name: 'n' })\nconst type = 'A (Compat)'\n",
+        encoding="utf-8",
+    )
+    (folder / "after.js").write_text("", encoding="utf-8")
+    (folder / "listed-elsewhere.js").write_text("", encoding="utf-8")
+    (folder / "nested" / "pack-a.js").write_text("", encoding="utf-8")
+
+    assert web_problems(tmp_path, {}, approved) == [
+        "global/after.js: not a global module README.md lists",
+        "global/listed-elsewhere.js: not a global module README.md lists",
+        "global/nested/pack-a.js: not a global module README.md lists",
+        "global/pack-b.js: imports by a non-relative path",
+        f"global/pack-b.js: {UNGLOBAL}",
+        "global/pack-b.js: registered for pack-a",
+        "global/pack-b.js: names the stand-in A (Compat)",
+    ]
+    assert approved_global_modules("## Layout\n- `web/global/pack-a.js`\n") == set()
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")

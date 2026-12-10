@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { scopedExtension } from '../../web/compatExtension.js'
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+
+import { globalExtension, importPackScript, scopedExtension } from '../../web/compatExtension.js'
 
 const calls = []
 const extension = scopedExtension({
@@ -302,5 +307,96 @@ test('refuses widget augmentations the frontend would drop or that reach past it
       }
     }),
     /h targets KSampler, which is not in types/
+  )
+})
+
+test('a text completion keeps the options the frontend reads and refuses ones it would drop', () => {
+  const target = { nodeType: 'A (Compat)', widgetName: 'text' }
+  const completion = { id: 'c', kind: 'text-completion', suggest: () => [], target }
+  function scoped(options) {
+    return () =>
+      scopedExtension({
+        pack: 'p',
+        name: 'n',
+        types: ['A (Compat)'],
+        widgetAugmentations: [{ ...completion, ...options }]
+      })
+  }
+  const [copy] = scoped({ delimiters: ',(', minQueryLength: 0, openOnClick: true })().widgetAugmentations
+  assert.deepEqual([copy.delimiters, copy.minQueryLength, copy.openOnClick], [',(', 0, true])
+  const [hintCopy] = scopedExtension({
+    pack: 'p',
+    name: 'n',
+    types: ['A (Compat)'],
+    widgetAugmentations: [{ ...hint, id: 'h', target, delimiters: 3 }]
+  }).widgetAugmentations
+  assert.equal('delimiters' in hintCopy, false)
+  assert.throws(scoped({ delimiters: '' }), /c needs delimiters to be non-empty/)
+  assert.throws(scoped({ delimiters: [','] }), /c needs delimiters to be a string when given/)
+  assert.throws(scoped({ openOnClick: 'yes' }), /c needs openOnClick to be a boolean when given/)
+  assert.throws(scoped({ minQueryLength: '2' }), /c needs minQueryLength to be a number when given/)
+  assert.throws(scoped({ minQueryLength: 1.5 }), /c needs minQueryLength to be a positive integer/)
+  assert.throws(scoped({ minQueryLength: -1 }), /c needs minQueryLength to be a positive integer/)
+  assert.throws(scoped({ minQueryLength: 0 }), /c needs minQueryLength to be a positive integer, or 0 with openOnClick/)
+})
+
+test('a global module acts only while its pack is detected', async () => {
+  let detected = false
+  const calls = []
+  const extension = globalExtension({
+    pack: 'p',
+    name: 'n',
+    detect: () => detected,
+    setup: () => calls.push('setup'),
+    beforeRegisterNodeDef: (nodeType, nodeData) => calls.push(nodeData.name),
+    widgetAugmentations: [{ ...hint, id: 'h', target: (widget) => widget.widgetName === 'text' }]
+  })
+  const widget = { nodeType: 'KSampler', widgetName: 'text' }
+  assert.equal(extension.name, 'Comfy.Compat.global.p.n')
+  extension.setup()
+  await extension.beforeRegisterNodeDef({}, { name: 'KSampler' })
+  assert.deepEqual(hostWithWidgetAugmentations(extension, widget), [])
+  detected = true
+  extension.setup()
+  await extension.beforeRegisterNodeDef({}, { name: 'KSampler' })
+  assert.deepEqual(calls, ['setup', 'KSampler'])
+  assert.deepEqual(hostWithWidgetAugmentations(extension, widget), ['h'])
+  assert.deepEqual(hostWithWidgetAugmentations(extension, { ...widget, widgetName: 'seed' }), [])
+})
+
+test('refuses a global module without detection, with other hooks or with a fixed target', () => {
+  function global(options) {
+    return () => globalExtension({ pack: 'p', name: 'n', detect: () => true, ...options })
+  }
+  assert.throws(global({ name: '' }), /globalExtension: pack and name must be non-empty strings/)
+  assert.throws(global({ detect: true }), /Comfy\.Compat\.global\.p\.n: detect must be a function/)
+  assert.throws(global({ nodeCreated() {} }), /nodeCreated is not a hook a global module may use/)
+  assert.throws(
+    global({ widgetAugmentations: [{ ...hint, id: 'h', target: { nodeType: 'KSampler', widgetName: 'text' } }] }),
+    /h needs a target function/
+  )
+  assert.throws(global({ widgetAugmentations: [{ ...hint, target: () => true }] }), /needs a non-empty string id/)
+})
+
+test('imports a pack script only from the one folder that serves it', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'pack-script-'))
+  writeFileSync(join(root, 'words.mjs'), 'export const words = ["embedding:"]\n')
+  const api = (scripts) => ({
+    getExtensions: async () => scripts,
+    fileURL: (path) => `${pathToFileURL(join(root, 'words.mjs')).href}?${encodeURIComponent(path)}`
+  })
+  const pack = ['/extensions/Pack/js/entry.js', '/extensions/Pack/js/words.js']
+  const loaded = await importPackScript(api(pack), 'js/entry.js', 'js/words.js')
+  assert.deepEqual(loaded.words, ['embedding:'])
+  const fork = ['/extensions/Fork/js/entry.js', '/extensions/Fork/js/words.js']
+  assert.equal(await importPackScript(api([...pack, ...fork]), 'js/entry.js', 'js/words.js'), undefined)
+  assert.equal(await importPackScript(api(['/extensions/Pack/js/entry.js']), 'js/entry.js', 'js/words.js'), undefined)
+  assert.equal(
+    await importPackScript(
+      api(['/extensions/Pack/sub/js/entry.js', '/extensions/Pack/sub/js/words.js']),
+      'js/entry.js',
+      'js/words.js'
+    ),
+    undefined
   )
 })

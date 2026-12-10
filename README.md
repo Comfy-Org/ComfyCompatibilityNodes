@@ -28,9 +28,10 @@ compat/<pack id>/        one folder per original pack: its registry id (cnr_id),
   upstream.patch         the fix for the original pack, against Upstream.base_commit
   UPSTREAM.md            what the author should change, in plain words
   overrides.py           optional: execute overrides for V3 stand-ins, imported when ComfyUI first reads one's execute, not at load
-web/compatExtension.js   scopedExtension(): the only way a web/<pack id>/ file registers an extension
+web/compatExtension.js   scopedExtension() for web/<pack id>/ files, globalExtension() for web/global/ modules
 web/package.json         marks web/ as ES modules for Node.js, which runs the tests/web/ tests
 web/<pack id>/           frontend code for that pack's stand-ins, if they need any
+web/global/<pack id>.js  an approved global module, listed under Global modules below
 PATCHES.md               generated: every node's issue, patch, base commit and state
 scripts/                 generate.py, make_patch.py
 template/                copy this folder to start a new compat/<pack id>/
@@ -58,6 +59,26 @@ app.registerExtension(
 - Import everything relatively, as above. `compatExtension.js` sits under this pack's install folder, whose name varies, and ComfyUI may be served under a path prefix. A file in a nested folder needs one more `../`.
 - Nothing else global either: no patching of LiteGraph or app prototypes, and no listeners outside the node's own widgets.
 - `tests/test_web.py` checks every `.js` and `.mjs` file in `web/`: its folder must match a `compat/<pack id>/`, every extension it registers must be written as `registerExtension(scopedExtension({ pack: '<its folder>', ...`, every `(Compat)` type it names must be one of that folder's stand-ins, and every import must be relative. A module that only exports helpers for the folder's other files registers nothing and is allowed. These are text checks that catch mistakes, not a sandbox; review still decides.
+
+## Global modules
+A global module fixes an original pack's own widgets, not a stand-in, so it can't be scoped to `(Compat)` types. Each one is an approved exception to the rules above and is listed here; `tests/test_web.py` refuses any other file in `web/global/`.
+```js
+app.registerExtension(
+  globalExtension({
+    pack: 'comfyui-custom-scripts',     // the file's name; registered as Comfy.Compat.global.comfyui-custom-scripts.<name>
+    name: 'autocomplete',
+    detect: () => /* the original pack is installed and doesn't fix this itself */,
+    beforeRegisterNodeDef(nodeType, nodeData) {},   // read-only: record what the original pack would act on
+    widgetAugmentations: [{ id, kind, target: (widget) => /* exactly the widgets the original targets */, ... }]
+  })
+)
+```
+- `globalExtension` accepts only `setup` and `beforeRegisterNodeDef`, and runs them only while `detect()` is true. Each widget augmentation needs a `target` function, is checked and copied as `scopedExtension` does, and applies only while `detect()` is true.
+- `importPackScript(api, entry, path)` imports `path` from the one installed folder that also serves `entry`, at the URL the frontend loaded it from, so the module shares the original pack's state instead of loading its own copy. It resolves undefined when no folder, or more than one, serves both.
+- No patching of LiteGraph, app or pack prototypes, and no listeners of its own: a global module only contributes through a frontend API.
+
+Approved:
+- `web/global/comfyui-custom-scripts.js`: ComfyUI-Custom-Scripts' prompt autocomplete attaches to the classic textarea, which Nodes 2.0 doesn't show. This module offers the pack's own word lists (custom words, embeddings, LoRAs, per-input words) as a `text-completion` on the same multiline STRING inputs the pack completes, on Nodes 2.0 only, because on the classic canvas the pack's own popup still works. It stands down if the pack's extension brings its own widget augmentations. Not carried over: the per-word info dialogs, the hint, priority and value pills, the caret offset, and more than the frontend's 8 suggestions.
 
 ## The contract for a compat folder
 ```python
