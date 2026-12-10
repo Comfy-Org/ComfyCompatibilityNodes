@@ -122,7 +122,7 @@ test('a frontend with widget augmentations offers them on its own types only', (
         ...hint,
         id: 'chosen',
         target(widget) {
-          selected.push(widget.nodeType)
+          selected.push({ nodeType: widget.nodeType, self: this })
           return widget.widgetName === 'text'
         }
       }
@@ -137,7 +137,10 @@ test('a frontend with widget augmentations offers them on its own types only', (
   ])
   assert.deepEqual(hostWithWidgetAugmentations(extension, { nodeType: 'A', widgetName: 'text' }), [])
   assert.deepEqual(hostWithWidgetAugmentations(extension, { nodeType: 'C (Compat)', widgetName: 'text' }), [])
-  assert.deepEqual(selected, ['A (Compat)', 'B (Compat)'])
+  assert.deepEqual(selected, [
+    { nodeType: 'A (Compat)', self: undefined },
+    { nodeType: 'B (Compat)', self: undefined }
+  ])
   assert.equal(extension.widgetAugmentations[1].text('abc'), '3 characters')
 })
 
