@@ -1,26 +1,17 @@
-"""ComfyCompatibilityNodes: Nodes 2.0-safe stand-ins for pack nodes, offered to the user until each pack ships a fix."""
+"""ComfyCompatibilityNodes: Nodes 2.0-safe stand-ins for pack nodes, swapped in only with the user's consent."""
 from pathlib import Path
 
 import folder_paths
-from aiohttp import web
-from server import PromptServer
 
-from .comfy_compat import load_compat_folders, register_replacements
+from .comfy_compat.loader import load_registration
+from .comfy_compat.registration import register_replacements
 
-WEB_DIRECTORY = "./compat"
-
-_registration = load_compat_folders(
+_registration = load_registration(
     __name__, Path(__file__).parent / "compat", folder_paths.get_folder_paths("custom_nodes")
 )
-register_replacements(_registration.replacements)
-
-
-@PromptServer.instance.routes.get("/comfy_compat/status")
-async def compat_status(request):
-    return web.json_response(_registration.status)
-
+register_replacements(_registration.packs)
 
 NODE_CLASS_MAPPINGS = _registration.node_class_mappings
 NODE_DISPLAY_NAME_MAPPINGS = _registration.node_display_name_mappings
 
-__all__ = ["NODE_CLASS_MAPPINGS", "NODE_DISPLAY_NAME_MAPPINGS", "WEB_DIRECTORY"]
+__all__ = ["NODE_CLASS_MAPPINGS", "NODE_DISPLAY_NAME_MAPPINGS"]

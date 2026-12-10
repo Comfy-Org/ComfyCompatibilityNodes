@@ -1,109 +1,86 @@
 # Comfy Compatibility Nodes
 
-This pack provides Nodes 2.0-safe stand-ins for custom nodes that don't work on Nodes 2.0. Each stand-in runs the original node's own code and has the same inputs and outputs, so swapping is lossless in both directions.
+This pack provides Nodes 2.0-safe stand-ins for custom nodes that don't work on Nodes 2.0. Each stand-in runs the original node's own code, or, where a V3 stand-in sets `execute`, a reviewed replacement for it, and has the same inputs and outputs, so swapping keeps every link and widget value. A node that adds widgets or inputs when it loads, such as a LoRA stack's rows, keeps them only on a frontend that configures a swapped node from the saved one.
 
 Nothing is swapped silently. When a workflow with an affected node opens while Nodes 2.0 is on, ComfyUI asks:
 
 > Some nodes in this workflow are incompatible with the latest version of ComfyUI. Would you like to use Comfy compatible replacement nodes until the pack author provides an update?
 
-With Nodes 2.0 on, you can also swap a single node from its **Repair** menu. Undo restores the original. Classic-canvas users are never asked, because the originals work there. Stand-ins keep working on the classic canvas, so you can switch renderers after accepting.
+With Nodes 2.0 on, you can also swap a single node from its **Repair** menu. Undo restores the original. Classic-canvas users are never asked, because the originals work there. A stand-in still runs on the classic canvas, but without the original pack's canvas UI (a stand-in mxSlider shows its raw widgets). A frontend with **Use Original Node** offers the swap back from a stand-in's Repair menu, on either canvas.
 
-Every stand-in comes with a patch for the original pack (`compat/<cnr_id>/upstream.patch`, listed in [PATCHES.md](PATCHES.md)). Once the installed original is fixed, the stand-in is marked deprecated and ComfyUI offers to swap back to the original node.
+Each folder can carry a patch for the original pack (`compat/<pack id>/upstream.patch`). [PATCHES.md](PATCHES.md) lists every patch, including those not prepared yet.
 
-**We only collect patches.** Nobody opens PRs, issues or forks on, or comments on, any upstream pack repo. Patches are authored as `Comfy Compatibility <compat@comfy.org>`.
+**We only collect patches.** Nothing in this repo contacts an upstream pack repo. The `sent` state records that a person sent the patch to the author from an official Comfy account. Patches are authored as `Comfy Compatibility <compat@comfy.org>`.
+
+**Stand-ins are not retired automatically.** Nothing on a user's machine decides that an original is fixed. How a maintainer confirms a fix and retires a stand-in is still open.
 
 ## Requirements
 - ComfyUI with the `compatibility` node replacement kind (stacked on Comfy-Org/ComfyUI#17871).
-- A ComfyUI frontend that offers compatibility replacements (stacked on Comfy-Org/ComfyUI_frontend#24054 and #23917).
+- A ComfyUI frontend that offers compatibility replacements (stacked on Comfy-Org/ComfyUI_frontend#24054 and #23917), and that configures a swapped node from the saved one; without that, a swap drops any widget or input the node added when it loaded.
 - The original pack must be installed. A folder whose original pack is missing registers nothing.
 
 ## Layout
 ```
 __init__.py              loads compat/*/ and registers their nodes and replacements
-comfy_compat/            helpers: compat_node, signature, CompatPack, Upstream, the gate, the loader
-compat/<cnr_id>/         one folder per original pack (its registry id, lowercase)
+comfy_compat/            declarations, the delegate node class, the loader, registration, the patch index, patching
+compat/<pack id>/        one folder per original pack: its registry id (cnr_id), lowercase
   __init__.py            PACK = CompatPack(...)
-  web/                   the Nodes 2.0-safe frontend (DOM widgets, standard widgets, badges)
   upstream.patch         the fix for the original pack, against Upstream.base_commit
-  UPSTREAM.md            the issue, the patch, the base commit, the state, what the author should change
-node_replacements.json   generated: what the frontend offers when this pack is not installed
+  UPSTREAM.md            what the author should change, in plain words
+  overrides.py           optional: execute overrides for V3 stand-ins, imported when ComfyUI first reads one's execute, not at load
 PATCHES.md               generated: every node's issue, patch, base commit and state
-upstream_status.json     written by the nightly job: nodes whose broken code is gone upstream
-scripts/                 generate.py, make_patch.py, fetch_pinned.py, check_upstream.py
-template/                copy this folder to start a new compat/<cnr_id>/
+scripts/                 generate.py, make_patch.py
+template/                copy this folder to start a new compat/<pack id>/
 tests/
 ```
-`WEB_DIRECTORY` is `./compat`, so every `compat/<cnr_id>/web/*.js` is loaded as a frontend extension. Each file should act only on its own compatibility types.
+This pack has no frontend code yet, so it sets no `WEB_DIRECTORY`. A stand-in may later get `web/` code scoped to its own compat type; how only the installed folders' code gets loaded is still to be decided.
 
 ## The contract for a compat folder
 ```python
+from ...comfy_compat.declarations import CompatNode, CompatPack, Upstream
+
 PACK = CompatPack(
-    cnr_id="comfyui-mxtoolkit",                    # the original's [project].name, lowercase = folder name
+    cnr_id="comfyui-mxtoolkit",                    # the original's registry id, lowercase; also this folder's name
     upstream=Upstream(
         repo="https://github.com/Smirnov75/ComfyUI-mxToolkit",
-        base_commit="7f7a0e58...",                 # the pinned acceptance commit upstream.patch applies to
+        base_commit="7f7a0e58...",                 # the upstream commit upstream.patch applies to
         state=None,                                # None until upstream.patch exists, then one of
     ),                                             # "prepared" | "sent" | "merged upstream" | "fixed upstream"
-    fixed_in=None,                                 # the original's first release with the fix, once known
     nodes=[
-        compat_node(
-            "mxSlider", "mxSlider (Compat)",
+        CompatNode(
+            original_type="mxSlider",
+            compat_type="mxSlider (Compat)",
             display_name="Slider (mxToolkit, compatible)",
-            issue="NC-01 (FRONT-4441): ...",
-            broken_signature=signature(
-                # (path glob relative to the pack root, regex for the broken code, regex proving the node is defined)
-                ("js/Slider.js", r"\bonDrawForeground\s*=", r"""nodeData\.name\s*===\s*["']mxSlider["']"""),
-            ),
+            issue="The slider is painted in onDrawForeground, which Nodes 2.0 never calls, so no slider is shown.",
         ),
     ],
+    other_folders=[],                              # other custom_nodes folder names, lowercase (comfy-mtb lists "comfy_mtb")
 )
 ```
-- `compat_node` is for Python originals. The class looks the original up in `NODE_CLASS_MAPPINGS` when it is first used, so it takes its schema and execution from the original and doesn't depend on load order. Only V1 originals are supported.
-- `frontend_compat_node(original, compat, issue=..., broken_signature=...)` is for frontend-only originals. Your `web/` JS registers the compat type.
-- `CompatPack(..., extensions=[compat_extension("<name>", issue=..., broken_signature=...)])` is for a fix that is not a node, e.g. a guard or an autocomplete hook in `web/`. It is listed in PATCHES.md and gets the same signature tests and retirement rule; the marker lists it by name. Its JS loads whatever the server decides, so it must switch itself off unless `GET /comfy_compat/status` reports it active:
-  ```json
-  { "<cnr_id>": { "installed": true, "version": "1.2.0",
-                  "items": { "<node type or extension name>": { "fixed": false, "active": true } } } }
-  ```
-- The node id, links, widget values and `properties` are kept on swap. The frontend checks that the two schemas are identical before it offers the swap.
-
-## When a compat node retires
-The pack checks each node at load time, reading the installed original from disk (`custom_nodes/*/pyproject.toml`). A node counts as **fixed** when any one of these holds:
-1. **Its source no longer has the broken code (the main rule).** Every check in `broken_signature` must read fixed:
-   - its glob matches at least one file, and every matched file is readable;
-   - the "defined" regex matches in at least one of them;
-   - the "broken" regex matches in none.
-
-   Anything uncertain counts as not fixed: a missing or moved file, a read error, a bad regex, or the node not found. Built or minified bundles may use `broken_signature=None`; they retire by version or marker only.
-2. **Its version:** the installed version is at least `fixed_in`.
-3. **The optional marker:** the original's pyproject lists the node in `[tool.comfy] nodes2_compatible = ["mxSlider", ...]`. A patch may add this line.
+- The compat class delegates the attributes ComfyUI reads from a V1 node (`V1_NODE_ATTRIBUTES` in `comfy_compat/delegate.py`), except `FUNCTION`, which runs the original, and `RELATIVE_PYTHON_MODULE`, which stays the compat pack's. Each class read looks the original up in `NODE_CLASS_MAPPINGS`, never at import, so load order doesn't matter; an instance keeps the original instance it was created with. The original must be a V1 class loaded from one of the pack's installed folders (its `RELATIVE_PYTHON_MODULE`); otherwise the compat node is invalid. Execution is the original instance's own `FUNCTION` method, so an async original stays async.
+- A stand-in for a V3 original (`io.ComfyNode`) sets `v3=True`, because its class is built before the original loads. It is an `io.ComfyNode` whose schema is the original's `define_schema()` with the stand-in's `node_id` and `display_name`; its `INPUT_TYPES` is the original's, and its `execute` runs the original's on a locked clone of the original that holds the stand-in's hidden inputs, so `super()`, the original's helpers and `cls.hidden` work as they do in the original. Anything else ComfyUI reads is the stand-in's own: `OUTPUT_NODE`, `CATEGORY` and the like come from the schema, `FUNCTION` follows `execute`, and `RELATIVE_PYTHON_MODULE` is this pack's, so an original that sets one of these as a class attribute is not followed. An original that defines `validate_inputs`, `fingerprint_inputs`, `check_lazy_status` or `IS_CHANGED` is refused, as is a V1 original declared `v3=True` or a V3 original declared without it.
+- A V3 stand-in that must run differently sets `execute="<name>"`, a function in `compat/<pack id>/overrides.py` called as `fn(original_module, cls, **inputs)`, where `original_module` is the module that defines the original class and `cls` is that same locked clone of the original. `overrides.py` is imported the first time ComfyUI reads the stand-in's `execute` (its first `/object_info`, or its first prompt when no frontend asked), not while this pack loads; a missing module or function makes the stand-in invalid there.
+- A stand-in whose only difference is that it uses core's widgets sets `core_widgets=True`: its `INPUT_TYPES()` is a deep copy of the original's with every input's `widgetType` removed, in required and optional inputs at any depth. Use it only when core has a widget for each such input's type: a `widgetType` then only picks which widget is shown, so the input's type and stored value stay the original's and a swap keeps every value. An input whose type has no core widget gets a socket and no widget, and the frontend's interface check refuses that swap. Everything else is still delegated.
+- A folder with only an upstream patch and no stand-in nodes sets `issue="<what the patch fixes>"` instead of `nodes`. PATCHES.md still lists it.
+- `state` is set by hand. Nothing in this pack reads upstream repos.
+- The original is found by its custom_nodes folder name, lowercased: `cnr_id` (a registry install uses the registry id as the folder name) or one of `other_folders` (a git clone uses the repo name, which can differ, as `comfy_mtb` does from `comfy-mtb`). Each entry's `old_pack` is the folder actually found, which is what the frontend compares with the node's `python_module`. If the original is installed under more than one of the names, each gets its own entry. A folder named anything else is not matched.
+- Every compat folder's `__init__.py` is imported at load to read its folder names, so it imports only from `comfy_compat.declarations` and runs no code beyond building `PACK` (plain constants are fine).
 
 | Original pack | Nodes | `NodeReplace` entries |
 | --- | --- | --- |
-| not installed (or `.disabled`) | none | none |
-| installed, node not fixed | `<Type> (Compat)` | `<Type>` → `<Type> (Compat)`, `kind="compatibility"`, `old_pack=<cnr_id>` |
-| installed, node fixed | `<Type> (Compat)`, `DEPRECATED` | `<Type> (Compat)` → `<Type>`, `kind="deprecated"`, `old_pack="comfycompatibilitynodes"` |
+| not installed, or `.disabled` | none | none |
+| installed | `<Type> (Compat)` | `<Type>` → `<Type> (Compat)`, `kind="compatibility"`, `old_pack=<the folder found>` |
 
+- Entries are registered while this pack loads. If the running ComfyUI doesn't support the `compatibility` kind (or has no node replacement API), none are registered and one error is logged.
 - Compatibility entries are offered only for installed nodes, and are never applied to API prompts.
-- When a swap is accepted, the frontend records the original in `properties.compat_original`. If the workflow is later opened without this pack, it offers the swap back to the original, or names the original pack as missing.
-- Known limit: frontend-only nodes don't get the deprecated swap back yet, because a frontend-only type has no server definition to mark deprecated.
-
-**This pack not installed:** the frontend reads `node_replacements.json` (from a remote-config URL) to offer installing this pack. Nothing can be read from disk there, so that offer is gated by `fixed_in` only. After the install and restart, this pack's own gate re-checks every signal before the user is asked to swap.
+- A saved workflow that uses a stand-in depends on this pack and on the original pack: a stand-in is only registered when its original is installed. The swap back is the frontend's **Use Original Node**, which the frontend derives from the compatibility entry, so this pack registers nothing more for it.
+- Known limit: if the original pack is on disk but doesn't load (an import error, `--disable-all-custom-nodes` without it in the whitelist, a Manager policy, or any other reason ComfyUI skips it), its compat node is still registered and ComfyUI logs it as invalid on each `/object_info` request. The same happens if the pack loads but no longer registers the type from one of its folders as the kind its stand-in declares, V1 or V3 (the node was renamed, moved between V1 and V3, or taken over by another pack). This pack has no hook that runs after all packs have loaded.
+- Single-file packs (`custom_nodes/<name>.py`) are not supported.
 
 ## Adding a replacement
-1. Copy `template/` to `compat/<cnr_id>/` and fill in `PACK`.
-2. Put the Nodes 2.0 frontend in `web/`. Use only supported APIs: no canvas draw hooks and no `widget.last_y`.
-3. Write the fix in a clone of the original at `base_commit`, then run `python scripts/make_patch.py <cnr_id> <clone>`. That commits the fix as `Comfy Compatibility <compat@comfy.org>`, writes `upstream.patch` and resets the clone; nothing is pushed. Set `Upstream.state="prepared"`.
-4. Fill in `UPSTREAM.md`, then run `python scripts/generate.py` to update `node_replacements.json` and `PATCHES.md`.
-5. Run the tests against the pinned originals:
-   ```
-   python scripts/fetch_pinned.py /tmp/pinned
-   COMFY_COMPAT_PACKS_DIR=/tmp/pinned python -m pytest
-   ```
-   Every node's signature must read broken on the pinned original, and fixed with `upstream.patch` applied. Every compat node's schema must equal its original's. The generated files must be up to date.
+1. Copy `template/` to `compat/<pack id>/` and fill in `PACK`.
+2. Write the fix in a fresh clone of the original at `base_commit`, and mark any new file with `git add -N <file>`. Then run `python scripts/make_patch.py <pack id> <clone> "<commit subject>"`. The patch holds every change to a tracked file, authored as `Comfy Compatibility <compat@comfy.org>`; no commit hook runs and your git identity is not used. Pass the clone's top folder. Untracked files that git doesn't ignore are refused, so delete them (or mark them) first. On success, `upstream.patch` is written and the clone is back at `base_commit` with a clean work tree; on failure, its work tree, index and HEAD are left as they were. Nothing is pushed. Set `Upstream.state="prepared"`. The patch keeps carriage returns, so apply it with `git am --keep-cr` (or `git apply`); plain `git am` fails on CRLF files.
+3. Say in `UPSTREAM.md` what the author should change, then run `python scripts/generate.py` to update `PATCHES.md`.
+4. Run `python -m pytest` (pytest 8.4 or later). The generated files must be up to date, and a folder with a `state` must have its patch. Tests of V3 stand-ins need ComfyUI's `comfy_api`, so run them with ComfyUI's Python and `COMFYUI_PATH` set to that ComfyUI checkout; CI skips them.
 
-Each pack's work goes on its own branch, `compat/<cnr_id>`, and reaches `main` through a PR to this repo.
-
-## CI and the nightly job
-- `ci.yml` fetches the pinned originals and runs every test, so a bad regex or a stale generated file can't merge.
-- `upstream-signatures.yml` runs nightly. It clones each original's upstream default branch read-only, runs the signatures, and records "fixed upstream at `<sha>`" in `upstream_status.json` and `PATCHES.md`, in this repo only. When a node flips, set `fixed_in` and release.
+Each pack's work goes on its own branch, `compat/<pack id>`, and reaches `main` through a PR to this repo.

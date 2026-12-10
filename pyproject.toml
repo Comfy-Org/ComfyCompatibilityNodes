@@ -1,6 +1,6 @@
 [project]
 name = "comfycompatibilitynodes"
-description = "Nodes 2.0-safe replacements for custom nodes, offered to the user until each pack ships a fix."
+description = "Nodes 2.0-safe stand-ins for custom nodes, swapped in only with the user's consent."
 version = "0.1.0"
 license = { text = "GPL-3.0" }
 requires-python = ">=3.10"
@@ -9,7 +9,7 @@ requires-python = ">=3.10"
 Repository = "https://github.com/Comfy-Org/ComfyCompatibilityNodes"
 
 [project.optional-dependencies]
-test = ["pytest"]
+test = ["pytest>=8.4", "ruff"]
 
 [tool.comfy]
 PublisherId = "comfy"
@@ -17,4 +17,11 @@ DisplayName = "Comfy Compatibility Nodes"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "--import-mode=importlib"
+pythonpath = ["tests", "scripts"]
+addopts = "--import-mode=importlib -p pack_under_test"
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["F", "E", "B"]
