@@ -7,5 +7,7 @@ PACK = CompatPack(
         base_commit="6b8c97f59c30b0d04b49f40e1b666ae93c72a458",
         state="prepared",
     ),
-    issue="YuEMusicGenerator applies its run output in onDrawForeground, so it depends on the renderer drawing the node.",
+    issue=(
+        "YuEMusicGenerator applies its run output in onDrawForeground, so it depends on the renderer drawing the node."
+    ),
 )
