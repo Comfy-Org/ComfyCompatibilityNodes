@@ -1,7 +1,7 @@
 // Generated from the PACK declarations in compat/*/__init__.py by python scripts/generate.py.
 export const PACK_FOLDERS = {
   "cg-use-everywhere": ["cg-use-everywhere"],
-  "comfy-mtb": ["comfy-mtb"],
+  "comfy-mtb": ["comfy-mtb", "comfy_mtb"],
   "comfyui-custom-scripts": ["comfyui-custom-scripts"],
   "comfyui-deno-custom-nodes": ["comfyui-deno-custom-nodes"],
   "comfyui-mixlab-nodes": ["comfyui-mixlab-nodes"],
