@@ -182,6 +182,8 @@ def test_the_originals_own_input_types_are_served(io, original):
 
 @pytest.mark.parametrize(("original_type", "hook"), [
     ("Validates", "validate_inputs"),
+    ("Fingerprints", "fingerprint_inputs"),
+    ("ChecksLazyStatus", "check_lazy_status"),
     ("IsChanged", "IS_CHANGED"),
 ])
 def test_an_original_with_a_hook_is_refused(io, original, original_type, hook):

@@ -175,7 +175,7 @@ class ColourOriginal(Original):
             ]}),
             "value": ("INT", {"default": 1}),
         },
-        "optional": {"plain": ("STRING",)},
+        "optional": {"plain": ("STRING",), "shade": ("COLOR", {"widgetType": "MTB_COLOR"})},
     }
 
     @classmethod
@@ -189,7 +189,7 @@ CORE_WIDGETS_EXPECTED = {
         "mode": ("COMFY_DYNAMICCOMBO_V3", {"options": [{"key": "a", "inputs": {"required": {"tint": ("COLOR", {})}}}]}),
         "value": ("INT", {"default": 1}),
     },
-    "optional": {"plain": ("STRING",)},
+    "optional": {"plain": ("STRING",), "shade": ("COLOR", {})},
 }
 
 
