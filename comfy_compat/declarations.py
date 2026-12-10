@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from keyword import iskeyword
 
 PATCH_AUTHOR = "Comfy Compatibility <compat@comfy.org>"
 PATCH_STATES = ("prepared", "sent", "merged upstream", "fixed upstream")
@@ -15,7 +16,7 @@ class CompatNode:
     """A replacement for one node type of the original pack.
 
     core_widgets: serve the original's inputs without their widgetType, so each input gets core's widget for its
-    type. A widgetType only picks the frontend widget; the input's type and value are the same.
+    type. Only for inputs whose type core has a widget for: an input left without a widget keeps no value.
     v3: the original is a V3 node (io.ComfyNode). The class is built before the original loads, so this is declared.
     execute: for a V3 stand-in, the name of a function in compat/<pack id>/overrides.py to run instead of the
     original's execute, called as fn(original_module, cls, **inputs).
@@ -38,7 +39,7 @@ class CompatNode:
             raise ValueError(f"compat_type must end in {COMPAT_SUFFIX!r}: {self.compat_type!r}")
         if self.v3 and self.core_widgets:
             raise ValueError(f"{self.compat_type}: core_widgets is for V1 originals only")
-        if self.execute is not None and not (self.v3 and self.execute.isidentifier()):
+        if self.execute is not None and not (self.v3 and self.execute.isidentifier() and not iskeyword(self.execute)):
             raise ValueError(f"{self.compat_type}: execute must name a function in overrides.py, for a V3 stand-in")
 
 

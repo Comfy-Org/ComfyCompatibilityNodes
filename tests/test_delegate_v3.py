@@ -76,6 +76,12 @@ class IsChanged(Original):
     @classmethod
     def IS_CHANGED(cls, text):
         return text
+
+class WritesItsClass(Original):
+    @classmethod
+    def execute(cls, text):
+        cls.last = text
+        return io.NodeOutput(text)
 '''
 
 OVERRIDES_SOURCE = '''
@@ -104,7 +110,7 @@ def original(io, monkeypatch):
     overrides = types.ModuleType(OVERRIDES_MODULE)
     exec(compile(OVERRIDES_SOURCE, OVERRIDES_MODULE, "exec"), overrides.__dict__)
     for name in ("Original", "Async", "OwnInputTypes", "UsesSuper", "Validates", "Fingerprints", "ChecksLazyStatus",
-                 "IsChanged"):
+                 "IsChanged", "WritesItsClass"):
         getattr(module, name).__module__ = ORIGINAL_MODULE
     monkeypatch.setitem(sys.modules, ORIGINAL_MODULE, module)
     monkeypatch.setitem(sys.modules, OVERRIDES_MODULE, overrides)
@@ -182,6 +188,8 @@ def test_the_originals_own_input_types_are_served(io, original):
 
 @pytest.mark.parametrize(("original_type", "hook"), [
     ("Validates", "validate_inputs"),
+    ("Fingerprints", "fingerprint_inputs"),
+    ("ChecksLazyStatus", "check_lazy_status"),
     ("IsChanged", "IS_CHANGED"),
 ])
 def test_an_original_with_a_hook_is_refused(io, original, original_type, hook):
@@ -195,7 +203,7 @@ def test_a_v1_original_is_refused_for_a_v3_stand_in_and_the_other_way(io, origin
         stand_in({"Original": V1Original}).GET_NODE_INFO_V1()
     v1_stand_in = make_delegate_class(
         ("example-pack",), CompatNode(original_type="Original", compat_type="Original (Compat)", issue="broken"),
-        lambda: {"Original": original.Original},
+        lambda: {"Original": original.Original}, OVERRIDES_MODULE,
     )
     with pytest.raises(AttributeError, match="Original is a V3 node, but its stand-in is declared V1"):
         v1_stand_in.INPUT_TYPES()
@@ -210,9 +218,17 @@ def test_the_original_is_found_when_first_used_not_when_the_stand_in_is_built(io
     assert compat.GET_NODE_INFO_V1()["name"] == "Original (Compat)"
 
 
-def test_an_attribute_neither_class_has_is_missing(io, original):
-    compat = stand_in({"Original": original.Original})
-    assert not hasattr(compat, "absent")
+def test_the_original_execute_runs_on_a_locked_class_as_it_does_unswapped(io, original):
+    compat = stand_in({"WritesItsClass": original.WritesItsClass}, "WritesItsClass")
+    with pytest.raises(AttributeError, match="Cannot modify class attribute 'last'"):
+        run_locked(original.WritesItsClass, "7", text="a")
+    with pytest.raises(AttributeError, match="Cannot modify class attribute 'last'"):
+        run_locked(compat, "7", text="a")
+
+
+def test_the_originals_helpers_are_not_the_stand_ins(io, original):
+    assert hasattr(original.Original, "describe")
+    assert not hasattr(stand_in({"Original": original.Original}), "describe")
 
 
 def test_the_loader_points_a_v3_stand_in_at_its_folders_overrides(io, original, tmp_path, monkeypatch):
