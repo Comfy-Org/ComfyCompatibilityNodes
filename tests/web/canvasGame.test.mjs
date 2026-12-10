@@ -110,7 +110,7 @@ test('steps at 60 Hz and listens for keys only while the node is in a graph', ()
   runFrame(1060)
   assert.equal(steps(), 3)
   runFrame(5000)
-  assert.ok(steps() > 3 && steps() <= 3 + 4, 'a stalled loop catches up at most 4 steps')
+  assert.equal(steps(), 3 + 4, 'a stalled loop catches up 4 steps')
 
   pointer('pointerdown', [60, 80])
   node.onRemoved()

@@ -1,5 +1,5 @@
-const STEP_MS = 1000 / 60;
-const MAX_LAG_MS = STEP_MS * 4;
+const STEPS_PER_MS = 60 / 1000;
+const MAX_LAG_STEPS = 4;
 const EDITABLE = "input, textarea, select";
 
 let activeNode = null;
@@ -20,9 +20,9 @@ export function addCanvasGame(node, game) {
 
     function tick(time) {
         frame = requestAnimationFrame(tick);
-        lag = Math.min(lag + time - (lastTime ?? time), MAX_LAG_MS);
+        lag = Math.min(lag + (time - (lastTime ?? time)) * STEPS_PER_MS, MAX_LAG_STEPS);
         lastTime = time;
-        for (; field && lag >= STEP_MS; lag -= STEP_MS) game.step();
+        for (; field && lag >= 1; lag -= 1) game.step();
         node.setDirtyCanvas(true, false);
     }
 
