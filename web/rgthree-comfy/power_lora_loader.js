@@ -23,14 +23,13 @@ const PROP_VALUE_SHOW_STRENGTHS_SINGLE = 'Single Strength'
 const PROP_VALUE_SHOW_STRENGTHS_SEPARATE = 'Separate Model & Clip'
 const DEFAULT_LORA_WIDGET_DATA = { on: true, lora: null, strength: 1, strengthTwo: null }
 const OUT_OF_RANGE_COLOR = '#c66'
-const RGTHREE_FOLDERS = ['rgthree-comfy']
 
 let rgthree = {}
 let rgthreeFolderModules = null
 
 function loadRgthreeFolderModules() {
   rgthreeFolderModules ??= Promise.all(
-    ['rgthree.js', 'utils.js', 'dialog_info.js'].map((file) => originalModule(RGTHREE_FOLDERS, file))
+    ['rgthree.js', 'utils.js', 'dialog_info.js'].map((file) => originalModule(['rgthree-comfy'], file))
   ).then((modules) => Object.assign({}, ...modules))
   return rgthreeFolderModules
 }
