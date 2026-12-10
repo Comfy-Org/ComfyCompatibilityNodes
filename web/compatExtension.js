@@ -38,6 +38,16 @@ function scopedTarget(target, own) {
   return Object.freeze({ nodeType: target?.nodeType, widgetName: target?.widgetName })
 }
 
+function scopedAugmentation(augmentation, own) {
+  const { id, kind, target } = augmentation
+  const scoped = { id, kind, target: scopedTarget(target, own) }
+  for (const field of Object.keys(AUGMENTATION_FIELDS.get(kind) ?? {})) {
+    const value = augmentation[field]
+    scoped[field] = typeof value === 'function' ? value.bind(augmentation) : value
+  }
+  return Object.freeze(scoped)
+}
+
 function scopedAugmentations(extensionName, own, augmentations) {
   if (!Array.isArray(augmentations))
     throw new Error(`${extensionName}: widgetAugmentations must be a list`)
@@ -45,9 +55,7 @@ function scopedAugmentations(extensionName, own, augmentations) {
   return Array.from(augmentations, (augmentation) => {
     if (typeof augmentation !== 'object' || augmentation === null)
       throw new Error(`${extensionName}: each widget augmentation must be an object`)
-    const scoped = Object.create(augmentation, {
-      target: { value: scopedTarget(augmentation.target, own), enumerable: true }
-    })
+    const scoped = scopedAugmentation(augmentation, own)
     const problem = augmentationProblem(scoped, own, ids)
     if (problem) throw new Error(`${extensionName}: ${problem}`)
     ids.add(scoped.id)

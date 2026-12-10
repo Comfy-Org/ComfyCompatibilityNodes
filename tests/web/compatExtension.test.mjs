@@ -143,11 +143,14 @@ test('a frontend with widget augmentations offers them on its own types only', (
 
 test('a frontend with widget augmentations gets every field and only the targets checked at load', () => {
   class Action {
+    #label = 'Trim'
     id = 'action'
     kind = 'text-action'
-    label = 'Trim'
+    get label() {
+      return this.#label
+    }
     transform(value) {
-      return value.trim()
+      return `${this.#label}: ${value.trim()}`
     }
     target() {
       return true
@@ -163,18 +166,22 @@ test('a frontend with widget augmentations gets every field and only the targets
       this.target = () => true
     }
   }
+  const original = new Action()
   const extension = scopedExtension({
     pack: 'p',
     name: 'n',
     types: ['A (Compat)'],
-    widgetAugmentations: [new Action(), fixed, rewriting]
+    widgetAugmentations: [original, fixed, rewriting]
   })
   const [action, , rewritten] = extension.widgetAugmentations
+  original.id = 'renamed'
+  assert.equal(action.id, 'action')
   assert.equal(action.label, 'Trim')
-  assert.equal(action.transform(' x '), 'x')
+  assert.equal(action.transform(' x '), 'Trim: x')
   target.nodeType = 'KSampler'
   fixed.target = () => true
-  assert.throws(() => rewritten.text(''), TypeError)
+  rewritten.text('')
+  assert.throws(() => Object.assign(rewritten, { target: () => true }), TypeError)
   assert.deepEqual(
     hostWithWidgetAugmentations(extension, { nodeType: 'KSampler', widgetName: 'text' }),
     []
