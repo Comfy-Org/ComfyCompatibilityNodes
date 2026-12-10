@@ -270,3 +270,5 @@ def test_the_stand_in_has_the_originals_inputs_and_interface(h3):
     info, original_info = h3.stand_in.GET_NODE_INFO_V1(), original.GET_NODE_INFO_V1()
     assert [info["name"], info["display_name"]] == [STAND_IN, "(Deno) MiniMax H3 Reference to Video (compatible)"]
     assert {k: v for k, v in info.items() if k not in own} == {k: v for k, v in original_info.items() if k not in own}
+    for name in ("DESCRIPTION", "RETURN_TYPES", "RETURN_NAMES", "FUNCTION", "CATEGORY"):
+        assert getattr(h3.stand_in, name) == type(getattr(h3.stand_in, name))(getattr(original, name)), name
