@@ -16,6 +16,7 @@ function addTetrisGame(node) {
     const PADDING = 10;
     const BORDER_WIDTH = 2;
     const MIN_GRID = 8;
+    const ARROW_KEYS = [37, 38, 39, 40];
     let fieldWidth, fieldHeight, boardWidth, boardHeight, grid, tetrominoSequence, playfield, tetrominos, colors;
     let count, tetromino, gameOver;
 
@@ -194,7 +195,7 @@ function addTetrisGame(node) {
     }
 
     function handleKeyDown(e) {
-        if (gameOver) return;
+        if (gameOver || !ARROW_KEYS.includes(e.which)) return false;
 
         if (e.which === 37 || e.which === 39) {
             const col = e.which === 37 ? tetromino.col - 1 : tetromino.col + 1;
@@ -215,10 +216,11 @@ function addTetrisGame(node) {
             if (!isValidMove(tetromino.matrix, row, tetromino.col)) {
                 tetromino.row = row - 1;
                 placeTetromino();
-                return;
+                return true;
             }
             tetromino.row = row;
         }
+        return true;
     }
 
     addCanvasGame(node, {

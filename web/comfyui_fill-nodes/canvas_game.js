@@ -1,11 +1,21 @@
 const STEP_MS = 1000 / 60;
 const MAX_LAG_MS = STEP_MS * 4;
+const EDITABLE = "input, textarea, select";
+
+let activeNode = null;
+
+function isTypedIntoEditable(event) {
+    const target = event.target;
+    return Boolean(target?.isContentEditable || target?.closest?.(EDITABLE));
+}
 
 /**
  * Adds `game` to `node` as a canvas widget that fills the rest of the node, inset by `game.padding`.
- * While the node is in a graph, the game steps 60 times a second and gets `keydown` from the document.
- * A primary-button press inside the field calls `press` and starts a hold: `drag` follows the pointer
- * until the button is released, the pointer is cancelled or a move arrives with no button held.
+ * While the node is in a graph, the game steps 60 times a second. A primary-button press on the widget
+ * makes it the active game; only the active game gets `keydown` events that are not typed into an
+ * editable element, and an event its `keydown` returns true for is prevented.
+ * A primary-button press inside the field also calls `press` and starts a hold: `drag` follows the
+ * pointer until the button is released, the pointer is cancelled or a move arrives with no button held.
  */
 export function addCanvasGame(node, game) {
     let field = null;
@@ -29,7 +39,8 @@ export function addCanvasGame(node, game) {
     }
 
     function onKeyDown(event) {
-        if (field) game.keydown(event);
+        if (!field || activeNode !== node || isTypedIntoEditable(event)) return;
+        if (game.keydown(event)) event.preventDefault();
     }
 
     function start() {
@@ -45,6 +56,7 @@ export function addCanvasGame(node, game) {
         cancelAnimationFrame(frame);
         frame = null;
         document.removeEventListener("keydown", onKeyDown);
+        if (activeNode === node) activeNode = null;
         endHold();
     }
 
@@ -84,8 +96,10 @@ export function addCanvasGame(node, game) {
             const y = pos[1] - field.y;
             if (event.type === "pointerdown") {
                 endHold();
+                if (event.button !== 0) return false;
+                activeNode = node;
                 const inside = x >= 0 && x <= field.width && y >= 0 && y <= field.height;
-                if (event.button !== 0 || !game.press || !inside) return false;
+                if (!game.press || !inside) return false;
                 holding = true;
                 game.press(x, y);
                 return true;

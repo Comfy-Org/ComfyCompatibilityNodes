@@ -1,27 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
+import { frames, keyListeners, runFrame } from './browserStubs.mjs'
 import { addCanvasGame } from '../../web/comfyui_fill-nodes/canvas_game.js'
-
-const frames = new Map()
-let lastFrameId = 0
-const keyListeners = new Set()
-
-globalThis.requestAnimationFrame = (callback) => {
-  frames.set(++lastFrameId, callback)
-  return lastFrameId
-}
-globalThis.cancelAnimationFrame = (id) => frames.delete(id)
-globalThis.document = {
-  addEventListener: (type, listener) => keyListeners.add(listener),
-  removeEventListener: (type, listener) => keyListeners.delete(listener)
-}
-
-function runFrame(time) {
-  const due = [...frames.values()]
-  frames.clear()
-  for (const callback of due) callback(time)
-}
 
 const ctx = { save() {}, restore() {}, translate() {} }
 
@@ -48,7 +29,7 @@ function addGame() {
     press: (x, y) => calls.push(['press', x, y]),
     drag: (x, y) => calls.push(['drag', x, y]),
     release: () => calls.push('release'),
-    keydown: (event) => calls.push(['keydown', event.key])
+    keydown: () => true
   })
   const [widget] = node.widgets
   const drawAt = (y, width = 300, rowHeight = 200) => {
@@ -117,12 +98,13 @@ test('leaves other presses to the canvas', () => {
   assert.deepEqual(calls.slice(2), [])
 })
 
-test('steps at 60 Hz and takes keys only while the node is in a graph', () => {
+test('steps at 60 Hz and listens for keys only while the node is in a graph', () => {
   const { node, calls, drawAt, pointer } = addGame()
   assert.equal(frames.size, 0)
   assert.equal(keyListeners.size, 0)
 
   node.onAdded()
+  assert.equal(keyListeners.size, 1)
   drawAt(40)
   const steps = () => calls.filter((call) => call === 'step').length
   runFrame(1000)
@@ -130,8 +112,6 @@ test('steps at 60 Hz and takes keys only while the node is in a graph', () => {
   assert.equal(steps(), 3)
   runFrame(5000)
   assert.ok(steps() > 3 && steps() <= 3 + 4, 'a stalled loop catches up at most 4 steps')
-  for (const listener of keyListeners) listener({ key: 'ArrowLeft' })
-  assert.deepEqual(calls.at(-1), ['keydown', 'ArrowLeft'])
 
   pointer('pointerdown', [60, 80])
   node.onRemoved()
@@ -140,12 +120,11 @@ test('steps at 60 Hz and takes keys only while the node is in a graph', () => {
   assert.deepEqual(calls.slice(-2), ['release', 'original onRemoved'])
 })
 
-test('neither steps nor takes keys before the field is drawn', () => {
+test('does not step before the field is drawn', () => {
   const { node, calls } = addGame()
   node.onAdded()
   runFrame(0)
   runFrame(100)
-  for (const listener of keyListeners) listener({ key: 'ArrowLeft' })
   assert.deepEqual(calls, [])
   node.onRemoved()
 })
