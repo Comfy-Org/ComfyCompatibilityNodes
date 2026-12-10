@@ -24,7 +24,7 @@ PACK = CompatPack(
             issue=(
                 "LTX Sequencer skips its own fit on Nodes 2.0, so it keeps the height of all 200 dynamic widgets; "
                 "and the Multi Image Loader updates the count it reports only when it is drawn, which Nodes 2.0 "
-                "never does, so an undo or a programmatic change leaves the Sequencer's image count stale"
+                "never does, so a programmatic change to its paths leaves the Sequencer's image count stale"
             ),
         ),
     ],
