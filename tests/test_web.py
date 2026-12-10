@@ -1,6 +1,8 @@
+import os
 import re
 import shutil
 import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -15,6 +17,123 @@ COMPAT_TYPE = re.compile(r"""['"`]([^'"`\n]*""" + re.escape(COMPAT_SUFFIX) + r""
 UNSCOPED = "registers an extension not written as registerExtension(scopedExtension({ pack: ..."
 NON_RELATIVE_IMPORT = re.compile(r"""(?<![^.]\.)\b(?:from|import\s*\(?)\s*['"`](?!\.\.?/)""")
 SCRIPTS = ("*.js", "*.mjs")
+SHARED = "shared"
+IMPORT_SPECIFIER = re.compile(r"""(?:\bfrom|\bimport)\s*\(?\s*(['"`])([^'"`\n]+)\1""")
+TOP_LEVEL_CALL = re.compile(r"([\w$]+|\)|\])\s*\(\)")
+DECLARED_NAME = re.compile(r"\bfunction\s*\*?\s*$")
+NOT_A_CALL = {"function", "async"}
+DECLARATION_STARTS = {"import", "export", "function", "async", "class", "const", "let"}
+APP_OR_API = re.compile(r"(?<![\w$.])(?:app|api)(?![\w$])")
+APP_OR_API_MODULE = re.compile(r"/scripts/(?:app|api)\.js$")
+
+
+def without_comments(text, empty_strings=False):
+    """The text with comments removed and, if asked, every string or template literal emptied."""
+    out, i = [], 0
+    while i < len(text):
+        if text.startswith("//", i):
+            i = text.find("\n", i)
+            i = len(text) if i < 0 else i
+        elif text.startswith("/*", i):
+            end = text.find("*/", i + 2)
+            i = len(text) if end < 0 else end + 2
+        elif text[i] in "'\"`":
+            start, quote, i = i, text[i], i + 1
+            while i < len(text) and text[i] != quote:
+                i += 2 if text[i] == "\\" else 1
+            i += 1
+            out.append(quote * 2 if empty_strings else text[start:i])
+        else:
+            out.append(text[i])
+            i += 1
+    return "".join(out)
+
+
+def top_level_statements(text):
+    """Each statement at the top of a module, with bracketed parts emptied; a continuation line is indented."""
+    flat, depth = [], 0
+    for char in without_comments(text, empty_strings=True):
+        if char in "([{":
+            depth += 1
+            if depth == 1:
+                flat.append(char)
+        elif char in ")]}":
+            depth = max(depth - 1, 0)
+            if depth == 0:
+                flat.append(char)
+        elif depth == 0:
+            flat.append(char)
+    statements = []
+    for line in "".join(flat).splitlines():
+        if not line.strip():
+            continue
+        if line[0].isspace() and statements:
+            statements[-1] += " " + line.strip()
+        else:
+            statements.append(line.strip())
+    return statements
+
+
+def runs_at_import(text):
+    """Why a module would do anything but import, export and declare when it loads, if it would."""
+    for statement in top_level_statements(text):
+        first = re.match(r"[\w$]*", statement).group(0)
+        if first not in DECLARATION_STARTS:
+            return f"runs code at the top level: {statement[:40]}"
+        if re.search(r"\b(?:new|await)\b", statement):
+            return f"runs code at the top level: {statement[:40]}"
+        for call in TOP_LEVEL_CALL.finditer(statement):
+            if call.group(1) not in NOT_A_CALL and not DECLARED_NAME.search(statement[:call.start()]):
+                return f"calls at the top level: {statement[:40]}"
+        if first != "import" and APP_OR_API.search(statement):
+            return f"uses app or api at the top level: {statement[:40]}"
+    return None
+
+
+def import_targets(script, web):
+    """Each import of the script that resolves inside web/, as (specifier, path relative to web/)."""
+    for _, specifier in IMPORT_SPECIFIER.findall(without_comments(script.read_text(encoding="utf-8"))):
+        if not specifier.startswith("."):
+            continue
+        target = Path(os.path.normpath(script.parent / specifier))
+        if target.is_relative_to(web):
+            yield specifier, target.relative_to(web)
+
+
+def shared_problems(folder, web):
+    """What breaks the rules for web/shared/: plain helpers that register nothing and reach no pack."""
+    problems = []
+    for script in sorted(script for pattern in SCRIPTS for script in folder.rglob(pattern)):
+        name = script.relative_to(web).as_posix()
+        text = script.read_text(encoding="utf-8")
+        if NON_RELATIVE_IMPORT.search(text):
+            problems.append(f"{name}: imports by a non-relative path")
+        reason = runs_at_import(text)
+        if reason:
+            problems.append(f"{name}: {reason}")
+        if "registerExtension" in text:
+            problems.append(f"{name}: a shared file registers no extension")
+        problems += [f"{name}: names {compat_type}; a shared file names no stand-in"
+                     for compat_type in COMPAT_TYPE.findall(text)]
+        for _, specifier in IMPORT_SPECIFIER.findall(without_comments(text)):
+            if APP_OR_API_MODULE.search(specifier):
+                problems.append(f"{name}: imports {specifier}; pass app or api in instead")
+        problems += [f"{name}: imports {specifier} from outside web/{SHARED}/"
+                     for specifier, target in import_targets(script, web) if target.parts[0] != SHARED]
+    return problems
+
+
+def shared_import_problems(name, script, folder, web):
+    """A pack's imports inside web/ stay in its folder, or name one web/shared/ file as ../shared/<name>.js."""
+    problems = []
+    for specifier, target in import_targets(script, web):
+        if target.parts[0] in (folder.name, HELPER):
+            continue
+        if target.parts[0] != SHARED:
+            problems.append(f"{name}: imports {specifier} from another folder")
+        elif len(target.parts) != 2 or target.suffix != ".js" or not (web / target).is_file():
+            problems.append(f"{name}: imports {specifier}; a shared file is imported as ../{SHARED}/<name>.js")
+    return problems
 
 
 def web_problems(web, stand_ins):
@@ -22,7 +141,12 @@ def web_problems(web, stand_ins):
     problems = [f"{script.name}: only {HELPER} may sit at the top of web/"
                 for script in sorted(script for pattern in SCRIPTS for script in web.glob(pattern))
                 if script.name != HELPER]
+    if SHARED in stand_ins:
+        problems.append(f"compat/{SHARED}: {SHARED} is reserved for web/{SHARED}/ and is no pack id")
     for folder in sorted(path for path in web.iterdir() if path.is_dir()):
+        if folder.name == SHARED:
+            problems += shared_problems(folder, web)
+            continue
         if folder.name not in stand_ins:
             problems.append(f"{folder.name}: no compat/{folder.name}/ folder")
             continue
@@ -32,6 +156,7 @@ def web_problems(web, stand_ins):
             scoped_to = SCOPED_REGISTRATION.findall(text)
             if NON_RELATIVE_IMPORT.search(text):
                 problems.append(f"{name}: imports by a non-relative path")
+            problems += shared_import_problems(name, script, folder, web)
             if text.count("registerExtension(") != len(scoped_to):
                 problems.append(f"{name}: {UNSCOPED}")
             problems += [f"{name}: scoped to {pack}" for pack in scoped_to if pack != folder.name]
@@ -99,6 +224,59 @@ def test_web_code_reaching_past_its_own_stand_ins_is_reported(tmp_path):
         "pack-a/spread.js: imports by a non-relative path",
         f"pack-a/unscoped.js: {UNSCOPED}",
         "unknown-pack: no compat/unknown-pack/ folder",
+    ]
+
+
+def test_shared_files_that_run_code_or_reach_a_pack_are_reported(tmp_path):
+    (tmp_path / HELPER).write_text("", encoding="utf-8")
+    shared = tmp_path / SHARED
+    shared.mkdir()
+    (shared / "helpers.js").write_text(
+        "// a call() in a comment, or in a 'string()', is fine\n"
+        "const sub = (content, options) => ({ content, submenu: { options } })\n"
+        "export const LABEL = `rows`\n"
+        "export async function load(app) {\n  return await app.graph.toJSON()\n}\n"
+        "export function rows({ title }) {\n  return sub(title, [])\n}\n",
+        encoding="utf-8",
+    )
+    (shared / "calls.js").write_text("export const rows = makeRows()\n", encoding="utf-8")
+    (shared / "iife.js").write_text(";(() => {})()\n", encoding="utf-8")
+    (shared / "statement.js").write_text("window.rows = 1\n", encoding="utf-8")
+    (shared / "constructs.js").write_text("export const seen = new Set()\n", encoding="utf-8")
+    (shared / "uses_app.js").write_text("export const graph = app\n", encoding="utf-8")
+    (shared / "imports_app.js").write_text("import { app } from '../../../scripts/app.js'\n", encoding="utf-8")
+    (shared / "registers.js").write_text(
+        "export function register(app) {\n  app.registerExtension({ name: 'n' })\n}\n", encoding="utf-8")
+    (shared / "names.js").write_text("export const TYPE = 'A (Compat)'\n", encoding="utf-8")
+    (shared / "reaches.js").write_text("import { a } from '../pack-a/good.js'\n", encoding="utf-8")
+    pack = tmp_path / "pack-a"
+    (pack / "nested").mkdir(parents=True)
+    (pack / "good.js").write_text(
+        "import { scopedExtension } from '../compatExtension.js'\n"
+        "import { rows } from '../shared/helpers.js'\n",
+        encoding="utf-8",
+    )
+    (pack / "nested" / "deeper.js").write_text("import { rows } from '../../shared/helpers.js'\n", encoding="utf-8")
+    (pack / "otherpack.js").write_text("import { b } from '../pack-b/x.js'\n", encoding="utf-8")
+    (pack / "no_extension.js").write_text("import { rows } from '../shared/helpers'\n", encoding="utf-8")
+    (pack / "missing.js").write_text("import { rows } from '../shared/missing.js'\n", encoding="utf-8")
+    (tmp_path / "pack-b").mkdir()
+    (tmp_path / "pack-b" / "x.js").write_text("export const b = 1\n", encoding="utf-8")
+
+    assert web_problems(tmp_path, {"pack-a": {"A (Compat)"}, "pack-b": set(), SHARED: set()}) == [
+        f"compat/{SHARED}: {SHARED} is reserved for web/{SHARED}/ and is no pack id",
+        "pack-a/missing.js: imports ../shared/missing.js; a shared file is imported as ../shared/<name>.js",
+        "pack-a/no_extension.js: imports ../shared/helpers; a shared file is imported as ../shared/<name>.js",
+        "pack-a/otherpack.js: imports ../pack-b/x.js from another folder",
+        "shared/calls.js: calls at the top level: export const rows = makeRows()",
+        "shared/constructs.js: runs code at the top level: export const seen = new Set()",
+        "shared/iife.js: runs code at the top level: ;()()",
+        "shared/imports_app.js: imports ../../../scripts/app.js; pass app or api in instead",
+        "shared/names.js: names A (Compat); a shared file names no stand-in",
+        "shared/reaches.js: imports ../pack-a/good.js from outside web/shared/",
+        "shared/registers.js: a shared file registers no extension",
+        "shared/statement.js: runs code at the top level: window.rows = 1",
+        "shared/uses_app.js: uses app or api at the top level: export const graph = app",
     ]
 
 
