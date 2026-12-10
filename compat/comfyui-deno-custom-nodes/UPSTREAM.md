@@ -7,14 +7,26 @@ Base commit: e5b4fe12eddd114164b74e1898f6d7150ee34762 (version 0.7.129), the acc
 
 **LTX Sequencer** (`DenoLTXSequencer`): a new node is created at the height of all its widgets, including the 200 dynamic frame, second and strength widgets (3864 px). Its own fit, `fitSequencerVisibleSize`, returns early on Nodes 2.0, on the assumption that the app shrinks the node. The app keeps an explicit size on both renderers: a KSampler set to 3864 px keeps that height on the classic canvas and on Nodes 2.0 after its widgets are removed without `setSize`. So the node stays 3864 px tall on Nodes 2.0, against 375 px on the classic canvas.
 
+**Multi Image Loader → LTX Sequencer count** (`DenoMultiImageLoader`): the loader refreshes its state from its widgets (`syncLoaderStateFromWidget`: the cards, `_denoImageCount` and the push to connected Sequencers) only from `onDrawBackground` and two timers at creation. Nodes 2.0 never calls `onDrawBackground` for a node, so when `image_paths` or `disabled_image_paths` changes outside the card UI (a programmatic change, an extension, a store write), the cards and the Sequencer's `num_images` stay stale. A card click works, because it calls `setDisabledPaths` directly.
+
 ## What the author should change
 Resize Box: set `widget.hidden = true` whenever `toggleWidget` hides a widget, and restore the previous value when it shows it again. Before this change, only the crop widgets, which use the hard hide, set `hidden`. The type and `computeSize` changes stay as they were, so the classic canvas is unchanged.
 
 LTX Sequencer: on Nodes 2.0, `fitSequencerVisibleSize` shrinks the node to `computeSize()` height unless the user has resized it, using the existing auto-sizing flag so the shrink doesn't count as a manual resize. It still never grows the node.
 
-Both are in `upstream.patch` (`web/js/deno_res_helper.js` and `web/js/deno_extra_nodes.js`).
+Multi Image Loader: run `syncLoaderStateFromWidget` from a 200 ms watch on the node (cleared in `onRemoved` or once the node leaves its graph), not only from drawing. The function already returns early when neither widget value has changed, so the watch costs two comparisons per tick. The `onDrawBackground` hook stays, so the classic canvas is unchanged.
 
-There is no stand-in: the pinned pack's other rows pass on Nodes 2.0 with frontend #24558, so this folder carries only the patch. In Run A both rows are punted as patch-only; Run B proves them.
+All three are in `upstream.patch` (`web/js/deno_res_helper.js` and `web/js/deno_extra_nodes.js`). Red/green evidence for the loader sync: `probe.denoSync.spec.ts` (DIRK4), pending.
+
+## Stand-ins
+Until the author ships the patch, `DenoResolutionSetup (Compat)` and `DenoLTXSequencer (Compat)` carry the same fixes. Their frontend code is in `web/comfyui-deno-custom-nodes/`, copied from the pinned pack under its GPL-3.0 licence (`LICENSE` there; each file says what changed):
+- `resolution_setup.js`: all of `deno_res_helper.js` except three unused functions, two unused constants and the test hook. It is registered for the stand-in only and sets `widget.hidden` as the patch does. A crop or anchor drag no longer listens for `mouseup` and `blur` on `window`. It holds pointer capture on the canvas and ends on `lostpointercapture`, which fires on release, on blur and when the app takes the pointer back.
+- `ltx_sequencer.js`: only the Sequencer's code from `deno_extra_nodes.js`, about 2,200 of its 4,850 lines: no loader, H3 reference loader or LTX preset loader code, no imports of the pack's other modules, and no test hook. It has the patch's Nodes 2.0 fit. Its peer scan, which clones state and syncs strengths and counts between Sequencers, treats both `DenoLTXSequencer` and `DenoLTXSequencer (Compat)` as peers but only sets up its own type. It keeps its own registry instead of the pack's `window.__denoLtxSequencerNodes`.
+- The loader count reaches a stand-in Sequencer without drawing. The stand-in counts the loader's enabled images from its widgets (`image_paths` minus `disabled_image_paths`, one path per line, as the loader parses them) before it falls back to `_denoImageCount`. The pack's 800 ms poll and its 0/50/140/320 ms schedule after a connection change stay. So an undo, a paste or a programmatic change reaches the stand-in within one poll, even with the unpatched loader.
+
+One-way limit: the original Multi Image Loader pushes its count only to nodes whose class is `DenoLTXSequencer` (`notifyConnectedSequencers`), so it never pushes to a stand-in. A stand-in learns the count only through its own poll (at most 800 ms late). The patch's loader watch doesn't change that, because the push still names the original class.
+
+The Python side is the usual delegate: schema and execution come from the original classes, so a swap keeps every link and widget value.
 
 ## Evidence
 Integration frontend build 4 (`7720e37aed`), pack at the pin with `upstream.patch` applied:
