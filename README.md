@@ -6,7 +6,7 @@ Nothing is swapped silently. When a workflow with an affected node opens while N
 
 > Some nodes in this workflow are incompatible with the latest version of ComfyUI. Would you like to use Comfy compatible replacement nodes until the pack author provides an update?
 
-With Nodes 2.0 on, you can also swap a single node from its **Repair** menu. Undo restores the original. Classic-canvas users are never asked, because the originals work there. A stand-in still runs on the classic canvas, but without the original pack's canvas UI (a stand-in mxSlider shows its raw widgets), and there is no swap back yet.
+With Nodes 2.0 on, you can also swap a single node from its **Repair** menu. Undo restores the original. Classic-canvas users are never asked, because the originals work there. A stand-in still runs on the classic canvas, but without the original pack's canvas UI (a stand-in mxSlider shows its raw widgets). A frontend with **Use Original Node** offers the swap back from a stand-in's Repair menu, on either canvas.
 
 Each folder can carry a patch for the original pack (`compat/<pack id>/upstream.patch`). [PATCHES.md](PATCHES.md) lists every patch, including those not prepared yet.
 
@@ -67,7 +67,7 @@ PACK = CompatPack(
 
 - Entries are registered while this pack loads. If the running ComfyUI doesn't support the `compatibility` kind (or has no node replacement API), none are registered and one error is logged.
 - Compatibility entries are offered only for installed nodes, and are never applied to API prompts.
-- A saved workflow that uses a stand-in depends on this pack and on the original pack: a stand-in is only registered when its original is installed. An explicit swap back to the original is designed but not built yet.
+- A saved workflow that uses a stand-in depends on this pack and on the original pack: a stand-in is only registered when its original is installed. The swap back is the frontend's **Use Original Node**, which the frontend derives from the compatibility entry, so this pack registers nothing more for it.
 - Known limit: if the original pack is on disk but doesn't load (an import error, `--disable-all-custom-nodes` without it in the whitelist, a Manager policy, or any other reason ComfyUI skips it), its compat node is still registered and ComfyUI logs it as invalid on each `/object_info` request. The same happens if the pack loads but no longer registers the type as a V1 node from its own folder (the node was renamed, moved to V3, or taken over by another pack). A V1 pack has no hook that runs after all packs have loaded.
 - Single-file packs (`custom_nodes/<name>.py`) are not supported.
 
