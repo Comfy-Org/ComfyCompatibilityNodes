@@ -67,6 +67,25 @@ class _OriginalFunction(_FromOriginal):
         return source.FUNCTION
 
 
+class _OverrideFunction:
+    """node.execute from overrides_module, imported when read; read on an instance, it is given the original's module
+    and instance."""
+
+    def __init__(self, node: CompatNode, overrides_module: str):
+        self._node = node
+        self._overrides_module = overrides_module
+
+    def __get__(self, instance, owner):
+        override = getattr(importlib.import_module(self._overrides_module), self._node.execute, None)
+        if not callable(override):
+            raise AttributeError(
+                f"{self._node.compat_type}: no function {self._node.execute} in {self._overrides_module}"
+            )
+        if instance is None:
+            return override
+        return functools.partial(override, sys.modules[type(instance.original).__module__], instance.original)
+
+
 def _drop_widget_types(value) -> None:
     """Remove widgetType from every input's options, in required and optional inputs at any depth."""
     if isinstance(value, (list, tuple)):
@@ -132,9 +151,10 @@ def make_delegate_class(
     """The stand-in's class, which finds the original in mappings whenever it needs it.
 
     A V1 stand-in reads the node attributes ComfyUI uses from the original (INPUT_TYPES without widgetType when
-    node.core_widgets) and runs the original's FUNCTION on an instance of it. A V3 stand-in (node.v3) reads its
-    schema and INPUT_TYPES from the original and runs the original's execute, or node.execute from overrides_module
-    if set, on a locked clone of the original; the other names io.ComfyNode defines are its own.
+    node.core_widgets) and runs the original's FUNCTION, or node.execute from overrides_module if set, on an
+    instance of it. A V3 stand-in (node.v3) reads its schema and INPUT_TYPES from the original and runs the
+    original's execute, or node.execute from overrides_module if set, on a locked clone of the original; the other
+    names io.ComfyNode defines are its own.
 
     The original must be loaded from one of folders, the lowercased custom_nodes folders its pack is installed in.
     """
@@ -164,7 +184,9 @@ def make_delegate_class(
         **{name: _FromOriginal(resolve_original) for name in V1_NODE_ATTRIBUTES},
         "__init__": __init__,
         "FUNCTION": "run_original",
-        "run_original": _OriginalFunction(resolve_original),
+        "run_original": _OriginalFunction(resolve_original) if node.execute is None else _OverrideFunction(
+            node, overrides_module
+        ),
     }
     if node.core_widgets:
         namespace["INPUT_TYPES"] = _CoreWidgetInputTypes(resolve_original)

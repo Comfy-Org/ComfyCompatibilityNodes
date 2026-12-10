@@ -91,16 +91,16 @@ def test_a_compat_node_must_say_what_is_broken():
 
 @pytest.mark.parametrize(("kwargs", "message"), [
     ({"v3": True, "core_widgets": True}, "core_widgets is for V1 originals only"),
-    ({"execute": "run"}, "execute must name a function in overrides.py, for a V3 stand-in"),
-    ({"v3": True, "execute": "not a name"}, "execute must name a function in overrides.py, for a V3 stand-in"),
-    ({"v3": True, "execute": ""}, "execute must name a function in overrides.py, for a V3 stand-in"),
-    ({"v3": True, "execute": "class"}, "execute must name a function in overrides.py, for a V3 stand-in"),
+    ({"execute": "not a name"}, "execute must name a function in overrides.py"),
+    ({"v3": True, "execute": ""}, "execute must name a function in overrides.py"),
+    ({"execute": "class"}, "execute must name a function in overrides.py"),
 ])
-def test_v3_options_are_refused_where_they_cannot_apply(kwargs, message):
+def test_options_are_refused_where_they_cannot_apply(kwargs, message):
     with pytest.raises(ValueError, match=message):
         CompatNode(original_type="Original", compat_type="Original (Compat)", issue="broken", **kwargs)
 
 
-def test_a_v3_stand_in_may_name_an_execute_override():
-    assert CompatNode(original_type="Original", compat_type="Original (Compat)", issue="broken", v3=True,
+@pytest.mark.parametrize("v3", [False, True])
+def test_a_v1_or_v3_stand_in_may_name_an_execute_override(v3):
+    assert CompatNode(original_type="Original", compat_type="Original (Compat)", issue="broken", v3=v3,
                       execute="run").execute == "run"
