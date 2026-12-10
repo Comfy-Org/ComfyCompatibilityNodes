@@ -1,46 +1,30 @@
 import assert from 'node:assert/strict'
-import { registerHooks } from 'node:module'
 import { test } from 'node:test'
 
+import { registered } from './appStub.mjs'
 import { keyListeners, pressKey, runFrame } from './browserStubs.mjs'
 
-const APP_STUB = 'stub:app'
-const registered = []
-globalThis.registerExtension = (extension) => registered.push(extension)
-registerHooks({
-  resolve: (specifier, context, nextResolve) =>
-    specifier.endsWith('/scripts/app.js')
-      ? { url: APP_STUB, shortCircuit: true }
-      : nextResolve(specifier, context),
-  load: (url, context, nextLoad) =>
-    url === APP_STUB
-      ? {
-          format: 'module',
-          source: 'export const app = { registerExtension: globalThis.registerExtension }',
-          shortCircuit: true
-        }
-      : nextLoad(url, context)
-})
 await import('../../web/comfyui_fill-nodes/tetris_game.js')
 const [tetris] = registered
 
 const LEFT = 37
 const GRID = 20
+const FIRST_PIECE_AT_ROW_0 = [[62, 2], [82, 2], [82, 22], [102, 22]]
 let time = 0
 
-function piecesLeftEdge(board, node) {
-  const xs = []
+function pieceCells(board, node) {
+  const cells = []
   const ctx = {
     save() {},
     restore() {},
     translate() {},
     fillText() {},
-    fillRect(x) {
-      if (!['white', 'black'].includes(this.fillStyle)) xs.push(x)
+    fillRect(x, y) {
+      if (!['white', 'black'].includes(this.fillStyle)) cells.push([x, y])
     }
   }
   board.draw(ctx, node, 290, 26, 20)
-  return Math.min(...xs)
+  return cells
 }
 
 function addTetris(t) {
@@ -57,7 +41,6 @@ function addTetris(t) {
       this.widgets.push(widget)
       return widget
     },
-    setSize() {},
     setDirtyCanvas() {}
   }
   tetris.nodeCreated(node)
@@ -65,13 +48,20 @@ function addTetris(t) {
   board.computedHeight = 424
   node.onAdded()
   t.after(() => node.onRemoved())
-  const column = () => piecesLeftEdge(board, node)
-  column()
+  function cells() {
+    return pieceCells(board, node)
+  }
+  function column() {
+    return Math.min(...cells().map(([x]) => x))
+  }
+  cells()
   return {
     node,
+    cells,
     column,
-    press: () =>
+    press() {
       board.mouse({ type: 'pointerdown', button: 0, buttons: 1 }, [100, 100], node)
+    }
   }
 }
 
@@ -79,7 +69,15 @@ function fallIntoView() {
   for (let i = 0; i < 100; i++) runFrame((time += 17))
 }
 
-test('an arrow key with no running game does nothing and is not prevented', (t) => {
+function editableElement(tag) {
+  return {
+    closest(selector) {
+      return selector.split(', ').includes(tag) ? this : null
+    }
+  }
+}
+
+test('before any board is pressed an arrow key does nothing and is not prevented', (t) => {
   const board = addTetris(t)
   fallIntoView()
   const before = board.column()
@@ -88,28 +86,58 @@ test('an arrow key with no running game does nothing and is not prevented', (t) 
   assert.equal(board.column(), before)
 })
 
-test('a key typed into an editable element is ignored and not prevented', (t) => {
-  const board = addTetris(t)
-  fallIntoView()
-  board.press()
-  const before = board.column()
-  const textarea = {
-    closest(selector) {
-      return selector.split(', ').includes('textarea') ? this : null
+const EDITABLE_TARGETS = [
+  ['an input', editableElement('input')],
+  ['a textarea', editableElement('textarea')],
+  ['a select', editableElement('select')],
+  [
+    'a contenteditable element',
+    {
+      isContentEditable: true,
+      closest() {
+        return null
+      }
     }
-  }
-  assert.equal(pressKey(LEFT, { target: textarea }).defaultPrevented, false)
-  assert.equal(board.column(), before)
-})
+  ]
+]
 
-test('after a press on the board an arrow key moves the piece and is prevented', (t) => {
+EDITABLE_TARGETS.forEach(([name, target]) =>
+  test(`a key typed into ${name} is ignored and not prevented`, (t) => {
+    const board = addTetris(t)
+    fallIntoView()
+    board.press()
+    const before = board.column()
+    assert.equal(pressKey(LEFT, { target }).defaultPrevented, false)
+    assert.equal(board.column(), before)
+  })
+)
+
+const ARROWS = [
+  ['Left', 37, 'moves the piece left', [[42, 2], [62, 2], [62, 22], [82, 22]]],
+  ['Right', 39, 'moves the piece right', [[82, 2], [102, 2], [102, 22], [122, 22]]],
+  ['Down', 40, 'moves the piece down', [[62, 22], [82, 22], [82, 42], [102, 42]]],
+  ['Up', 38, 'rotates the piece', [[102, 2], [82, 22], [102, 22], [82, 42]]]
+]
+
+ARROWS.forEach(([name, which, effect, after]) =>
+  test(`after a press on the board the ${name} arrow ${effect} and is prevented`, (t) => {
+    t.mock.method(Math, 'random', () => 0)
+    const board = addTetris(t)
+    fallIntoView()
+    board.press()
+    assert.deepEqual(board.cells(), FIRST_PIECE_AT_ROW_0)
+    assert.equal(pressKey(which).defaultPrevented, true)
+    assert.deepEqual(board.cells(), after)
+  })
+)
+
+test('after a press on the board a key that is not an arrow is left alone', (t) => {
   const board = addTetris(t)
   fallIntoView()
   board.press()
-  const before = board.column()
-  assert.equal(pressKey(LEFT).defaultPrevented, true)
-  assert.equal(board.column(), before - GRID)
-  assert.equal(pressKey(32).defaultPrevented, false, 'a key that is not an arrow is left alone')
+  const before = board.cells()
+  assert.equal(pressKey(32).defaultPrevented, false)
+  assert.deepEqual(board.cells(), before)
 })
 
 test('with two boards only the last one pressed moves', (t) => {
@@ -150,10 +178,11 @@ test('a pressed board whose graph is no longer on the canvas leaves the key alon
   const board = addTetris(t)
   fallIntoView()
   board.press()
-  board.node.graph.list_of_graphcanvas = []
   const before = board.column()
+  assert.equal(pressKey(LEFT).defaultPrevented, true)
+  board.node.graph.list_of_graphcanvas = []
   assert.equal(pressKey(LEFT).defaultPrevented, false)
-  assert.equal(board.column(), before)
+  assert.equal(board.column(), before - GRID)
 })
 
 test('a key another handler already prevented is left alone', (t) => {

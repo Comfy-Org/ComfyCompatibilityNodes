@@ -9,6 +9,10 @@ function listenersOf(type) {
 
 export const keyListeners = listenersOf('keydown')
 
+export function documentListenerCount() {
+  return [...listeners.values()].reduce((count, typed) => count + typed.size, 0)
+}
+
 function requestAnimationFrame(callback) {
   frames.set(++lastFrameId, callback)
   return lastFrameId
