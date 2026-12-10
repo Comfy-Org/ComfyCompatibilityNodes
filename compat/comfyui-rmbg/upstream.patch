@@ -1,15 +1,15 @@
-From c01e3d0d39b6043def76bd39fa88d990cf24f58e Mon Sep 17 00:00:00 2001
+From ae513eeb27a4069f46ce1d1ad80c589a737b0bdf Mon Sep 17 00:00:00 2001
 From: Comfy Compatibility <compat@comfy.org>
-Date: Thu, 10 Dec 2026 05:18:32 -0800
+Date: Thu, 10 Dec 2026 05:24:45 -0800
 Subject: [PATCH] Size the Canvas node from computeSize instead of the drawn
- panel position
+ panel position, and listen for upstream execution per node
 
 ---
- web/js/Canvas.js | 64 +++++++++++++++++++++---------------------------
- 1 file changed, 28 insertions(+), 36 deletions(-)
+ web/js/Canvas.js | 111 +++++++++++++++++++++++++----------------------
+ 1 file changed, 58 insertions(+), 53 deletions(-)
 
 diff --git a/web/js/Canvas.js b/web/js/Canvas.js
-index 6938986..790979e 100644
+index 6938986..e5f6ab8 100644
 --- a/web/js/Canvas.js
 +++ b/web/js/Canvas.js
 @@ -13,7 +13,6 @@ const STYLE_ID = "ailab-canvas-styles";
@@ -118,7 +118,44 @@ index 6938986..790979e 100644
                      node.setCanvasDimensions(targetW, targetH);
                  }
                  newSize[0] = node.size[0];
-@@ -1462,7 +1446,13 @@ app.registerExtension({
+@@ -1377,6 +1361,36 @@ app.registerExtension({
+             });
+         };
+ 
++        // Reload an input's image when the node feeding it executes: one listener per Canvas, while it is in a graph
++        const origOnAdded = nodeType.prototype.onAdded;
++        nodeType.prototype.onAdded = function () {
++            const res = origOnAdded?.apply(this, arguments);
++            if (!this.upstreamExecutedListener) {
++                this.upstreamExecutedListener = (e) => {
++                    const executedId = e?.detail?.node;
++                    if (executedId == null || !this.inputs) return;
++                    for (const inp of this.inputs) {
++                        if (inp.link == null) continue;
++                        const link = this.graph?.getLink?.(inp.link) ?? this.graph?.links?.[inp.link];
++                        if (link && String(link.origin_id) === String(executedId)) {
++                            this.tryLoadUpstreamImage(inp.name);
++                        }
++                    }
++                };
++                api.addEventListener("executed", this.upstreamExecutedListener);
++            }
++            return res;
++        };
++
++        const origOnRemoved = nodeType.prototype.onRemoved;
++        nodeType.prototype.onRemoved = function () {
++            if (this.upstreamExecutedListener) {
++                api.removeEventListener("executed", this.upstreamExecutedListener);
++                this.upstreamExecutedListener = null;
++            }
++            return origOnRemoved?.apply(this, arguments);
++        };
++
+         nodeType.prototype.tryLoadUpstreamImage = function (slotName) {
+             const node = this;
+             if (!node.inputs || !app.graph) return;
+@@ -1462,7 +1476,13 @@ app.registerExtension({
              for (let i = 2; i <= desiredSlots; i++) {
                  const name = `layer_${i}`;
                  if (!this.inputs.find(inp => inp.name === name)) {
@@ -133,7 +170,7 @@ index 6938986..790979e 100644
                  }
              }
  
-@@ -1475,6 +1465,8 @@ app.registerExtension({
+@@ -1475,6 +1495,8 @@ app.registerExtension({
                          const hasLink = input.link != null && (!app.graph || !app.graph.links || app.graph.links[input.link] != null);
                          if (num > desiredSlots && !hasLink) {
                              this.removeInput(i);
@@ -142,3 +179,24 @@ index 6938986..790979e 100644
                          }
                      }
                  }
+@@ -1483,20 +1505,3 @@ app.registerExtension({
+     }
+ });
+ 
+-api.addEventListener("executed", (e) => {
+-    const detail = e?.detail;
+-    if (!detail || !app.graph) return;
+-    const canvasNodes = app.graph.findNodesByType("AILab_Canvas");
+-    if (!canvasNodes) return;
+-    for (const cNode of canvasNodes) {
+-        if (!cNode.inputs) continue;
+-        for (const inp of cNode.inputs) {
+-            if (inp.link != null) {
+-                const link = app.graph.links[inp.link];
+-                if (link && link.origin_id === detail.node) {
+-                    cNode.tryLoadUpstreamImage(inp.name);
+-                }
+-            }
+-        }
+-    }
+-});
