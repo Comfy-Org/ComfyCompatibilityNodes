@@ -253,3 +253,12 @@ test('a card clear is one undo step', () => {
   assert.deepEqual(loader.steps(), ['before', 'after'])
   assert.ok(loader.changed(), 'the edit lands between the two events')
 })
+
+const LATE_SIZE_HINT = { todo: 'the size hint is written after the step closes' }
+
+test('nothing changes after a card clear closes its step', LATE_SIZE_HINT, async () => {
+  const loader = makeLoader()
+  loader.widget('image_paths').value = 'a.png\nb.png'
+  descendants(loader.node.panel, (element) => element.textContent === 'Clear')[0].onclick()
+  assert.ok(await loader.settled())
+})
