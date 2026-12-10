@@ -62,7 +62,8 @@ app.registerExtension(
 `web/shared/` holds helpers that stand-ins of more than one pack use, such as `rowMenu.js`, which puts the menu of each canvas-drawn row on the node menu for Nodes 2.0. ComfyUI loads these files at boot like every other `.js` file in `web/`, so a shared file must do nothing when it loads:
 - at the top level, only imports, exports and declarations: no calls, no `new`, no `await`, and no use of `app` or `api`. Interpolating templates, tagged templates, optional calls, regex literals, and static fields or blocks also count as running code at load; put them inside a function. Pass `app` or `api` into a function that needs them; a shared file never imports them. Computed class keys and decorators are left to review.
 - it registers no extension and names no `(Compat)` type;
-- it imports nothing from a pack's folder.
+- it imports nothing from a pack's folder, though it may import another shared file as `./<name>.js`;
+- it sits directly in `web/shared/`, not in a subfolder, since packs import shared files only as `../shared/<name>.js`.
 
 `shared` is never a pack id, so `compat/shared/` must not exist. `tests/test_web.py` checks all of this as text.
 
