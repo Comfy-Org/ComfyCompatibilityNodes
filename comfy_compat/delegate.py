@@ -139,11 +139,14 @@ def make_delegate_class(
     def __init__(self):
         self.original = resolve_original()()
 
+    def run_declared(self, **inputs):
+        return node.run(self.original, **inputs)
+
     namespace = {
         **{name: _FromOriginal(resolve_original) for name in V1_NODE_ATTRIBUTES},
         "__init__": __init__,
         "FUNCTION": "run_original",
-        "run_original": _OriginalFunction(resolve_original),
+        "run_original": _OriginalFunction(resolve_original) if node.run is None else run_declared,
     }
     if node.core_widgets:
         namespace["INPUT_TYPES"] = _CoreWidgetInputTypes(resolve_original)

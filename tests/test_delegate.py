@@ -44,6 +44,20 @@ def test_execution_runs_the_method_the_original_names():
     assert getattr(compat(), compat.FUNCTION)(value=4) == (8,)
 
 
+def test_a_declared_run_replaces_the_call_to_the_original():
+    calls = []
+
+    def run(original, **inputs):
+        calls.append((type(original), inputs))
+        return ("ran",)
+
+    node = CompatNode(original_type="Original", compat_type="Original (Compat)", issue="broken", run=run)
+    compat = make_delegate_class("example-pack", node, lambda: {"Original": Original})
+    assert getattr(compat(), compat.FUNCTION)(value=4) == ("ran",)
+    assert calls == [(Original, {"value": 4})]
+    assert compat.INPUT_TYPES() == Original.INPUT_TYPES()
+
+
 def test_an_async_original_stays_async():
     class AsyncOriginal(Original):
         async def main(self, value):

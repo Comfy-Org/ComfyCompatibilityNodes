@@ -9,6 +9,7 @@ export const PACK_FOLDERS = {
   "comfyui-mxtoolkit": ["comfyui-mxtoolkit"],
   "comfyui-rmbg": ["comfyui-rmbg"],
   "comfyui_fill-nodes": ["comfyui_fill-nodes"],
+  "comfyui_tinyterranodes": ["comfyui_tinyterranodes"],
   "comfyui_ttp_toolset": ["comfyui_ttp_toolset"],
   "crt-nodes": ["crt-nodes"],
   "efficiency-nodes-comfyui": ["efficiency-nodes-comfyui"],

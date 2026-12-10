@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from typing import Any, Callable
 
 PATCH_AUTHOR = "Comfy Compatibility <compat@comfy.org>"
 PATCH_STATES = ("prepared", "sent", "merged upstream", "fixed upstream")
@@ -28,6 +29,8 @@ class CompatNode:
     core_widgets: bool = False
     v3: bool = False
     execute: str | None = None
+    run: Callable[..., Any] | None = None
+    """Called as run(original_instance, **inputs) in place of the original's FUNCTION."""
 
     def __post_init__(self):
         if not self.issue:
