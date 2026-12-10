@@ -1,7 +1,8 @@
-/* Derived from Deno2026/comfyui-deno-custom-nodes web/js/deno_extra_nodes.js at e5b4fe12, GNU General Public License v3.0 (see LICENSE). Modified by Comfy Compatibility: the loader shared by the Multi Image Loader and H3 Reference Image Loader stand-ins (the pack's setupMultiImageLoader). It registers nothing; each stand-in module registers its own type and passes the pack's options. It carries the upstream patch's widget sync (onConfigure and the image_paths/disabled_image_paths value accessors) so cards and count follow undo, paste and programmatic changes without drawing; it pushes its count to both the original and the stand-in LTX Sequencer; middle-button pan uses pointer capture on the panel and the folder browser re-lays out on a ResizeObserver; image paste follows image_paste.js; the H3 audio panel is passed in as options.setupReferenceAudio. */
+/* Derived from Deno2026/comfyui-deno-custom-nodes web/js/deno_extra_nodes.js at e5b4fe12, GNU General Public License v3.0 (see LICENSE). Modified by Comfy Compatibility: the loader shared by the Multi Image Loader and H3 Reference Image Loader stand-ins (the pack's setupMultiImageLoader). It registers nothing; each stand-in module registers its own type and passes the pack's options. It carries the upstream patch's widget sync (onConfigure and the image_paths/disabled_image_paths value accessors) so cards and count follow undo, paste and programmatic changes without drawing; it pushes its count to both the original and the stand-in LTX Sequencer; middle-button pan uses pointer capture on the panel and the folder browser re-lays out on a ResizeObserver; image paste follows image_paste.js; every user edit of the paths (toggle, reorder, remove, clear, upload, paste, drop, input-folder pick) is one undo step (undo_step.js); the H3 audio panel is passed in as options.setupReferenceAudio. */
 import { app } from "../../../scripts/app.js";
 import { api } from "../../../scripts/api.js";
 import { installNodeImagePaste } from "./image_paste.js";
+import { asUndoStep } from "./undo_step.js";
 
 const SEQUENCER_NODES = ["DenoLTXSequencer", "DenoLTXSequencer (Compat)"];
 
@@ -429,7 +430,10 @@ function setupMultiImageLoader(node, options = {}) {
         renderedDisabledValue = disabledWidget?.value;
     }
 
-    function setDisabledPaths(paths) {
+    const setDisabledPaths = asUndoStep(() => node.graph, writeDisabledPaths);
+    const setPaths = asUndoStep(() => node.graph, writePaths);
+
+    function writeDisabledPaths(paths) {
         if (!disabledWidget) {
             showLoaderToast("Restart ComfyUI and refresh this page to enable image toggles.");
             return;
@@ -443,7 +447,7 @@ function setupMultiImageLoader(node, options = {}) {
         refreshOutputSizeHint();
     }
 
-    function setPaths(paths) {
+    function writePaths(paths) {
         const deduped = paths.filter(Boolean);
         pathsWidget.value = deduped.join("\n");
         if (disabledWidget) {
@@ -1305,6 +1309,7 @@ function setupMultiImageLoader(node, options = {}) {
         grid.style.minHeight = "64px";
         options.setupReferenceAudio(node, container, {
             app,
+            asUndoStep,
             api,
             createActionButton,
             gallery: grid,
