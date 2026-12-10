@@ -1,20 +1,180 @@
-From c9b62718c9ee38109b2114bfaea485aa5de76647 Mon Sep 17 00:00:00 2001
+From 13b46ad171a7f2447dd7e1d64153107a6fd48cb4 Mon Sep 17 00:00:00 2001
 From: Comfy Compatibility <compat@comfy.org>
 Date: Thu, 10 Dec 2026 02:45:05 -0800
 Subject: [PATCH] Give Resize Box's collapsed size widgets no row, fit LTX
- Sequencer to its rows on Nodes 2.0, and keep the Multi Image Loader count and
- cards in sync without drawing
+ Sequencer to its rows on Nodes 2.0, keep the loaders, the H3 audio panel and
+ Video Compare in sync without drawing, record loader edits as undo steps,
+ take an image paste only for the one selected loader, and recognise the H3
+ reference loader by its interface
 
 ---
- web/js/deno_extra_nodes.js | 70 ++++++++++++++++++++++++++++++++++++++
- web/js/deno_res_helper.js  |  6 ++--
- 2 files changed, 73 insertions(+), 3 deletions(-)
+ deno_minimax_h3_reference.py    |  23 +++++-
+ tests/test_minimax_h3_audio.py  |  40 ++++++++++
+ web/js/deno_extra_nodes.js      | 131 ++++++++++++++++++++++++++++++--
+ web/js/deno_minimax_h3_audio.js |  33 +++++++-
+ web/js/deno_res_helper.js       |   6 +-
+ web/js/deno_video_compare.js    |  28 ++++---
+ 6 files changed, 239 insertions(+), 22 deletions(-)
 
+diff --git a/deno_minimax_h3_reference.py b/deno_minimax_h3_reference.py
+index 6881343..a78af4f 100644
+--- a/deno_minimax_h3_reference.py
++++ b/deno_minimax_h3_reference.py
+@@ -249,6 +249,27 @@ def _is_audio_link(value):
+             and type(value[1]) is int)
+ 
+ 
++def _is_deno_reference_loader(origin):
++    """Recognise the DENO reference loader by its interface, not only its class name.
++
++    Its first output is the reference-image bundle type that only this loader emits,
++    and its saved audio_sources number the audio outputs. A renamed or compatible
++    replacement with the same interface is treated like the loader itself.
++    """
++    class_type = origin.get("class_type")
++    if class_type == "DenoMiniMaxH3ReferenceImageLoader":
++        return True
++    if "audio_sources" not in (origin.get("inputs") or {}):
++        return False
++    try:
++        import nodes
++    except ImportError:
++        return False
++    node_class = getattr(nodes, "NODE_CLASS_MAPPINGS", {}).get(class_type)
++    return_types = tuple(getattr(node_class, "RETURN_TYPES", None) or ())
++    return return_types[:1] == (MINIMAX_H3_REFERENCE_IMAGES_TYPE,)
++
++
+ def _ordered_audio_links(ref_audios, dynprompt, ref_video_audios):
+     """Resolve DENO card state before the executor reads any blocked outputs."""
+     values = list((ref_audios or {}).values())
+@@ -263,7 +284,7 @@ def _ordered_audio_links(ref_audios, dynprompt, ref_video_audios):
+         if dynprompt is None:
+             raise ValueError("[DenoMiniMaxH3ReferenceToVideo] Audio links require ComfyUI graph execution.")
+         origin = dynprompt.get_node(value[0])
+-        if origin.get("class_type") != "DenoMiniMaxH3ReferenceImageLoader":
++        if not _is_deno_reference_loader(origin):
+             others.append(value)
+             continue
+         if value[1] not in (2, 3, 4):
+diff --git a/tests/test_minimax_h3_audio.py b/tests/test_minimax_h3_audio.py
+index 0c3a5cc..81cd17a 100644
+--- a/tests/test_minimax_h3_audio.py
++++ b/tests/test_minimax_h3_audio.py
+@@ -231,3 +231,43 @@ def test_preview_has_real_duration_peaks_and_browser_pcm_only(h3, monkeypatch):
+         pcm = np.frombuffer(wav.readframes(4), dtype="<i2").reshape(4, 2)
+         np.testing.assert_allclose(pcm / 32767, source[0].T, atol=1 / 32767)
+     np.testing.assert_array_equal(source[0, 0], [0.0, 0.25, -0.5, 0.75])
++
++
++class ReplacementPrompt(DynamicPrompt):
++    def __init__(self, *enabled, class_type="Replacement Loader"):
++        super().__init__(*enabled)
++        self.graph["loader"]["class_type"] = class_type
++
++
++@pytest.fixture
++def replacement_loader(h3, monkeypatch):
++    module, _audio = h3
++    loader = module.DenoMiniMaxH3ReferenceImageLoader
++
++    class ReplacementLoader:
++        RETURN_TYPES = loader.RETURN_TYPES
++
++    class OtherAudioNode:
++        RETURN_TYPES = ("AUDIO",)
++
++    monkeypatch.setitem(sys.modules["nodes"].NODE_CLASS_MAPPINGS, "Replacement Loader", ReplacementLoader)
++    monkeypatch.setitem(sys.modules["nodes"].NODE_CLASS_MAPPINGS, "Other Audio", OtherAudioNode)
++    return module
++
++
++def test_a_loader_with_the_same_interface_is_numbered_like_the_original(replacement_loader):
++    module = replacement_loader
++    links = {"ref_audio_0": ["loader", 4], "ref_audio_1": ["loader", 2], "ref_audio_2": ["loader", 3]}
++    assert module._ordered_audio_links(links, ReplacementPrompt(True, False, True), None) == [
++        ["loader", 2], ["loader", 4],
++    ]
++    with pytest.raises(ValueError, match="every enabled"):
++        module._ordered_audio_links({"a": ["loader", 4]}, ReplacementPrompt(True, False, True), None)
++
++
++def test_a_node_without_the_bundle_output_stays_standalone_audio(replacement_loader):
++    module = replacement_loader
++    links = {"a": ["loader", 2], "b": ["loader", 3]}
++    assert module._ordered_audio_links(links, ReplacementPrompt(True, False, class_type="Other Audio"), None) == [
++        ["loader", 2], ["loader", 3],
++    ]
 diff --git a/web/js/deno_extra_nodes.js b/web/js/deno_extra_nodes.js
-index 83fa39d..e8ae9e0 100644
+index 83fa39d..1e5fdf6 100644
 --- a/web/js/deno_extra_nodes.js
 +++ b/web/js/deno_extra_nodes.js
-@@ -1955,6 +1955,15 @@ function setupMultiImageLoader(node, options = {}) {
+@@ -1089,7 +1089,10 @@ function setupMultiImageLoader(node, options = {}) {
+         renderedDisabledValue = disabledWidget?.value;
+     }
+ 
+-    function setDisabledPaths(paths) {
++    const setDisabledPaths = asUndoStep(() => node.graph, writeDisabledPaths);
++    const setPaths = asUndoStep(() => node.graph, writePaths);
++
++    function writeDisabledPaths(paths) {
+         if (!disabledWidget) {
+             showLoaderToast("Restart ComfyUI and refresh this page to enable image toggles.");
+             return;
+@@ -1103,7 +1106,7 @@ function setupMultiImageLoader(node, options = {}) {
+         refreshOutputSizeHint();
+     }
+ 
+-    function setPaths(paths) {
++    function writePaths(paths) {
+         const deduped = paths.filter(Boolean);
+         pathsWidget.value = deduped.join("\n");
+         if (disabledWidget) {
+@@ -1924,7 +1927,7 @@ function setupMultiImageLoader(node, options = {}) {
+     });
+ 
+     const pasteHandler = (event) => {
+-        if (!app.canvas.selected_nodes?.[node.id]) {
++        if (!isOnlySelectedNode(node)) {
+             return;
+         }
+         const files = Array.from(event.clipboardData?.items || [])
+@@ -1939,13 +1942,32 @@ function setupMultiImageLoader(node, options = {}) {
+         uploadFiles(files);
+     };
+ 
+-    document.addEventListener("paste", pasteHandler, { capture: true });
++    let pasteListening = false;
++    const listenForPaste = (listen) => {
++        if (listen === pasteListening) {
++            return;
++        }
++        pasteListening = listen;
++        if (listen) {
++            document.addEventListener("paste", pasteHandler, { capture: true });
++        } else {
++            document.removeEventListener("paste", pasteHandler, { capture: true });
++        }
++    };
++    const originalAdded = node.onAdded;
++    node.onAdded = function () {
++        listenForPaste(true);
++        return originalAdded?.apply(this, arguments);
++    };
++    if (node.graph) {
++        listenForPaste(true);
++    }
+     const originalRemoved = node.onRemoved;
+     node.onRemoved = function () {
+         cleanupLoaderCanvasNavigation();
+         this.__denoCloseInputFolderBrowser?.();
+         this.__denoCloseInputFolderBrowser = null;
+-        document.removeEventListener("paste", pasteHandler, { capture: true });
++        listenForPaste(false);
+         originalRemoved?.apply(this, arguments);
+     };
+ 
+@@ -1955,6 +1977,15 @@ function setupMultiImageLoader(node, options = {}) {
          syncLoaderStateFromWidget();
      };
  
@@ -30,7 +190,23 @@ index 83fa39d..e8ae9e0 100644
      setTimeout(syncLoaderStateFromWidget, 50);
      setTimeout(syncLoaderStateFromWidget, 250);
      node._denoUpdateLoaderVisibility?.();
-@@ -4023,6 +4032,20 @@ function fitSequencerVisibleSize(node, width = node?.size?.[0] ?? 360) {
+@@ -1965,7 +1996,14 @@ function setupMultiImageLoader(node, options = {}) {
+     if (options.referenceAudio && getWidget(node, "audio_sources")) {
+         hideSerializedWidget(getWidget(node, "audio_sources"));
+         grid.style.minHeight = "64px";
+-        setupH3AudioPanel(node, container, { app, api, createActionButton, gallery: grid });
++        setupH3AudioPanel(node, container, {
++            app,
++            asUndoStep,
++            api,
++            createActionButton,
++            gallery: grid,
++            syncWhenSet: syncLoaderStateWhenSet,
++        });
+     }
+ }
+ 
+@@ -4023,6 +4061,20 @@ function fitSequencerVisibleSize(node, width = node?.size?.[0] ?? 360) {
          return;
      }
      if (isSequencerVueNodesMode()) {
@@ -51,7 +227,7 @@ index 83fa39d..e8ae9e0 100644
          node.__denoSequencerInitialAutoFitPending = false;
          clearSequencerHostRestoreSizingPending(node);
          return;
-@@ -4576,6 +4599,10 @@ function readUpstreamImageCount(node) {
+@@ -4576,6 +4628,10 @@ function readUpstreamImageCount(node) {
          if (!isLoaderNode(loaderNode)) {
              return null;
          }
@@ -62,10 +238,22 @@ index 83fa39d..e8ae9e0 100644
          if (typeof loaderNode._denoImageCount === "number") {
              return loaderNode._denoImageCount;
          }
-@@ -4784,6 +4811,49 @@ function hideWidget(widget) {
+@@ -4784,6 +4840,69 @@ function hideWidget(widget) {
      }
  }
  
++function asUndoStep(getGraph, change) {
++    return function (...args) {
++        const graph = getGraph();
++        graph?.beforeChange?.();
++        try {
++            return change.apply(this, args);
++        } finally {
++            graph?.afterChange?.();
++        }
++    };
++}
++
 +function syncLoaderStateWhenSet(widget, sync) {
 +    if (!widget || Object.prototype.hasOwnProperty.call(widget, "value")) {
 +        return;
@@ -90,6 +278,14 @@ index 83fa39d..e8ae9e0 100644
 +    });
 +}
 +
++function isOnlySelectedNode(node) {
++    const selected = app.canvas?.selected_nodes;
++    if (!selected || node?.id == null) {
++        return false;
++    }
++    return Object.keys(selected).length === 1 && selected[node.id] === node;
++}
++
 +function splitLoaderPathList(value) {
 +    if (Array.isArray(value)) {
 +        return value.map((entry) => String(entry || "").trim()).filter(Boolean);
@@ -112,6 +308,83 @@ index 83fa39d..e8ae9e0 100644
  function hideSerializedWidget(widget) {
      if (!widget) {
          return;
+diff --git a/web/js/deno_minimax_h3_audio.js b/web/js/deno_minimax_h3_audio.js
+index 2d59c9d..441fe99 100644
+--- a/web/js/deno_minimax_h3_audio.js
++++ b/web/js/deno_minimax_h3_audio.js
+@@ -144,7 +144,7 @@ function validAudioFile(file) {
+     return AUDIO_EXTENSION.test(file?.name || "") && !String(file?.type || "").startsWith("video/");
+ }
+ 
+-export function setupH3AudioPanel(node, container, { app, api, createActionButton, gallery }) {
++export function setupH3AudioPanel(node, container, { app, api, createActionButton, gallery, syncWhenSet, asUndoStep }) {
+     const widget = node.widgets?.find((entry) => entry.name === "audio_sources");
+     if (!widget || node.__denoH3Audio) return;
+     const locale = app.extensionManager?.setting?.get?.("Comfy.Locale")
+@@ -183,6 +183,7 @@ export function setupH3AudioPanel(node, container, { app, api, createActionButto
+     let uploading = false;
+     let drag = null;
+     let modalCleanup = null;
++    let committing = false;
+ 
+     const section = document.createElement("section");
+     section.dataset.denoH3AudioPanel = "true";
+@@ -297,13 +298,18 @@ export function setupH3AudioPanel(node, container, { app, api, createActionButto
+         app.graph?.setDirtyCanvas?.(true, true);
+         node.graph?.change?.();
+     };
+-    const commit = (next) => {
++    const writeCommit = (next) => {
+         try {
+             // Validate before changing either the widget or any connection.
+             parseH3AudioSources(JSON.stringify(next));
+             node.__denoBeginLoaderContentChange?.();
+             reconcileH3AudioOutputs(node, next, tr("Audio · off", "Audio · 꺼짐"));
+-            widget.value = JSON.stringify(next);
++            committing = true;
++            try {
++                widget.value = JSON.stringify(next);
++            } finally {
++                committing = false;
++            }
+             widget.callback?.(widget.value);
+             rows = next;
+             renderedValue = unrendered;
+@@ -315,6 +321,7 @@ export function setupH3AudioPanel(node, container, { app, api, createActionButto
+             return false;
+         }
+     };
++    const commit = asUndoStep ? asUndoStep(() => node.graph, writeCommit) : writeCommit;
+ 
+     function cancelDrag() {
+         if (!drag) return;
+@@ -764,6 +771,26 @@ export function setupH3AudioPanel(node, container, { app, api, createActionButto
+         updateConnectionNote();
+         return result;
+     };
++    let configuring = false;
++    const configureNode = node.configure;
++    node.configure = function () {
++        configuring = true;
++        try {
++            return configureNode.apply(this, arguments);
++        } finally {
++            configuring = false;
++        }
++    };
++    syncWhenSet?.(widget, () => {
++        if (!committing && !configuring) sync();
++    });
++    const originalConnectionsChange = node.onConnectionsChange;
++    node.onConnectionsChange = function () {
++        const result = originalConnectionsChange?.apply(this, arguments);
++        if (!disposed) updateConnectionNote();
++        return result;
++    };
++    section.addEventListener("pointerenter", () => updateConnectionNote(), listeners);
+     const originalConfigure = node.onConfigure;
+     node.onConfigure = function () {
+         const result = originalConfigure?.apply(this, arguments);
 diff --git a/web/js/deno_res_helper.js b/web/js/deno_res_helper.js
 index dff623c..60706db 100644
 --- a/web/js/deno_res_helper.js
@@ -140,6 +413,59 @@ index dff623c..60706db 100644
              widget.type = "hidden";
              widget.draw = () => {};
              if (widget.element) {
+diff --git a/web/js/deno_video_compare.js b/web/js/deno_video_compare.js
+index cfacdfd..048057d 100644
+--- a/web/js/deno_video_compare.js
++++ b/web/js/deno_video_compare.js
+@@ -320,6 +320,8 @@ function disposeVideoCompareNode(node) {
+   if (!state || state.destroyed) return;
+   state.destroyed = true;
+   state.playing = false;
++  if (state.dom?.root) state.attachObserver?.unobserve(state.dom.root);
++  state.attachObserver = null;
+   cancelPendingPlaybackBegin(state);
+   clearTransientInteractions(state);
+   if (state.raf) {
+@@ -383,22 +385,30 @@ function setupNode(node) {
+     const originalDraw = node.onDrawBackground;
+     node.onDrawBackground = function () {
+       const result = originalDraw?.apply(this, arguments);
+-      const state = this.__dvp;
+-      if (state && !state.destroyed && state.dom?.root?.isConnected) {
+-        const shouldResume = state.detached && state.resumeOnAttach;
+-        ensureAnimationLoop(this);
+-        if (shouldResume) {
+-          state.resumeOnAttach = false;
+-          startPlayback(this);
+-        }
+-      }
++      resumeWhenAttached(this);
+       return result;
+     };
+   }
++  if (!st.attachObserver && st.dom?.root && typeof ResizeObserver === "function") {
++    st.attachObserver = new ResizeObserver(() => resumeWhenAttached(node));
++    st.attachObserver.observe(st.dom.root);
++  }
+   queueMicrotask(() => { st.resizeTrackingArmed = true; });
+   ensureAnimationLoop(node);
+ }
+ 
++function resumeWhenAttached(node) {
++  const state = node.__dvp;
++  if (state && !state.destroyed && state.dom?.root?.isConnected) {
++    const shouldResume = state.detached && state.resumeOnAttach;
++    ensureAnimationLoop(node);
++    if (shouldResume) {
++      state.resumeOnAttach = false;
++      startPlayback(node);
++    }
++  }
++}
++
+ function hydrateFromWidgets(node, state) {
+   const st = state || getState(node);
+   if (!st) return;
 -- 
 2.50.1 (Apple Git-155)
 

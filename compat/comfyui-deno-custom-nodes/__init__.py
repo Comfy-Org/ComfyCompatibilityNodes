@@ -37,5 +37,25 @@ PACK = CompatPack(
                 "cards stay empty and connected Sequencers keep a stale count"
             ),
         ),
+        CompatNode(
+            original_type="DenoMiniMaxH3ReferenceImageLoader",
+            compat_type="DenoMiniMaxH3ReferenceImageLoader (Compat)",
+            display_name="(Deno) H3 Reference Image Loader (compatible)",
+            issue=(
+                "The H3 Reference Image Loader renders its image cards and its audio panel from its widgets only in "
+                "onDrawBackground, which Nodes 2.0 never calls, so after a programmatic change to its images or "
+                "audio sources the cards and audio rows stay stale, and its connection note does not follow link changes"
+            ),
+        ),
+        CompatNode(
+            original_type="DenoVideoCompare",
+            compat_type="DenoVideoCompare (Compat)",
+            display_name="(Deno) Video Compare (compatible)",
+            issue=(
+                "Video Compare stops its playback loop when its panel leaves the page and restarts it only from "
+                "onDrawBackground, which Nodes 2.0 never calls, so after the panel is re-attached the comparison "
+                "stays frozen and playback does not resume"
+            ),
+        ),
     ],
 )
