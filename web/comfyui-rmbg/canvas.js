@@ -10,7 +10,8 @@
  * Modified by Comfy Compatibility: registered for the AILab_Canvas (Compat) stand-in only, with the upstream
  * patch's sizing (the node height comes from computeSize, not from the panel's drawn position), with the
  * patch's per-node "executed" listener (upstreamExecuted.js) instead of the module-level one, and reading an
- * input's upstream image from the node's own graph, so it works inside a subgraph. */
+ * input's upstream image from the node's own graph, so it works inside a subgraph, and a load restoring the saved
+ * canvas_height, not the 360 default, so the canvas and its layers keep the size they were saved with. */
 import { app } from "../../../scripts/app.js";
 import { api } from "../../../scripts/api.js";
 import { scopedExtension } from "../compatExtension.js";
@@ -1294,6 +1295,8 @@ app.registerExtension(scopedExtension({
             const savedW = (wCanvasWidth && wCanvasWidth.value > 0)
                 ? wCanvasWidth.value
                 : ((this.size && this.size[0] > 0) ? this.size[0] - SIDE_SPACING * 2 : 640);
+            const savedH = this.widgets?.find(x => x.name === "canvas_height")?.value;
+            if (savedH > 0) this.currentH = savedH;
             this.syncGeometry(savedW);
 
             const wCanvasState = this.widgets?.find(x => x.name === "canvas_state");
