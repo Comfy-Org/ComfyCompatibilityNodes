@@ -1,37 +1,36 @@
-From 7345ce9aed4b96f98ad23251f43da237472bac5c Mon Sep 17 00:00:00 2001
+From c9b62718c9ee38109b2114bfaea485aa5de76647 Mon Sep 17 00:00:00 2001
 From: Comfy Compatibility <compat@comfy.org>
 Date: Thu, 10 Dec 2026 02:45:05 -0800
 Subject: [PATCH] Give Resize Box's collapsed size widgets no row, fit LTX
- Sequencer to its rows on Nodes 2.0, and sync Multi Image Loader state without
- drawing
+ Sequencer to its rows on Nodes 2.0, and keep the Multi Image Loader count and
+ cards in sync without drawing
 
 ---
- web/js/deno_extra_nodes.js | 22 ++++++++++++++++++++++
- web/js/deno_res_helper.js  |  6 +++---
- 2 files changed, 25 insertions(+), 3 deletions(-)
+ web/js/deno_extra_nodes.js | 70 ++++++++++++++++++++++++++++++++++++++
+ web/js/deno_res_helper.js  |  6 ++--
+ 2 files changed, 73 insertions(+), 3 deletions(-)
 
 diff --git a/web/js/deno_extra_nodes.js b/web/js/deno_extra_nodes.js
-index 83fa39d..ac06f03 100644
+index 83fa39d..e8ae9e0 100644
 --- a/web/js/deno_extra_nodes.js
 +++ b/web/js/deno_extra_nodes.js
-@@ -1940,8 +1940,16 @@ function setupMultiImageLoader(node, options = {}) {
+@@ -1955,6 +1955,15 @@ function setupMultiImageLoader(node, options = {}) {
+         syncLoaderStateFromWidget();
      };
  
-     document.addEventListener("paste", pasteHandler, { capture: true });
-+    const widgetStateWatch = setInterval(() => {
-+        if (!node.graph) {
-+            clearInterval(widgetStateWatch);
-+            return;
-+        }
++    const originalConfigure = node.onConfigure;
++    node.onConfigure = function () {
++        const result = originalConfigure?.apply(this, arguments);
 +        syncLoaderStateFromWidget();
-+    }, 200);
-     const originalRemoved = node.onRemoved;
-     node.onRemoved = function () {
-+        clearInterval(widgetStateWatch);
-         cleanupLoaderCanvasNavigation();
-         this.__denoCloseInputFolderBrowser?.();
-         this.__denoCloseInputFolderBrowser = null;
-@@ -4023,6 +4031,20 @@ function fitSequencerVisibleSize(node, width = node?.size?.[0] ?? 360) {
++        return result;
++    };
++    syncLoaderStateWhenSet(pathsWidget, syncLoaderStateFromWidget);
++    syncLoaderStateWhenSet(disabledWidget, syncLoaderStateFromWidget);
++
+     setTimeout(syncLoaderStateFromWidget, 50);
+     setTimeout(syncLoaderStateFromWidget, 250);
+     node._denoUpdateLoaderVisibility?.();
+@@ -4023,6 +4032,20 @@ function fitSequencerVisibleSize(node, width = node?.size?.[0] ?? 360) {
          return;
      }
      if (isSequencerVueNodesMode()) {
@@ -51,6 +50,67 @@ index 83fa39d..ac06f03 100644
 +        }
          node.__denoSequencerInitialAutoFitPending = false;
          clearSequencerHostRestoreSizingPending(node);
+         return;
+@@ -4576,6 +4599,10 @@ function readUpstreamImageCount(node) {
+         if (!isLoaderNode(loaderNode)) {
+             return null;
+         }
++        const enabledCount = countEnabledLoaderPaths(loaderNode);
++        if (typeof enabledCount === "number") {
++            return enabledCount;
++        }
+         if (typeof loaderNode._denoImageCount === "number") {
+             return loaderNode._denoImageCount;
+         }
+@@ -4784,6 +4811,49 @@ function hideWidget(widget) {
+     }
+ }
+ 
++function syncLoaderStateWhenSet(widget, sync) {
++    if (!widget || Object.prototype.hasOwnProperty.call(widget, "value")) {
++        return;
++    }
++    let inherited = null;
++    for (let owner = Object.getPrototypeOf(widget); owner && !inherited; owner = Object.getPrototypeOf(owner)) {
++        inherited = Object.getOwnPropertyDescriptor(owner, "value");
++    }
++    if (!inherited?.get || !inherited?.set) {
++        return;
++    }
++    Object.defineProperty(widget, "value", {
++        configurable: true,
++        enumerable: inherited.enumerable,
++        get() {
++            return inherited.get.call(this);
++        },
++        set(value) {
++            inherited.set.call(this, value);
++            sync();
++        },
++    });
++}
++
++function splitLoaderPathList(value) {
++    if (Array.isArray(value)) {
++        return value.map((entry) => String(entry || "").trim()).filter(Boolean);
++    }
++    if (typeof value === "string") {
++        return value.split("\n").map((entry) => entry.trim()).filter(Boolean);
++    }
++    return null;
++}
++
++function countEnabledLoaderPaths(loaderNode) {
++    const paths = splitLoaderPathList(getWidget(loaderNode, "image_paths")?.value);
++    if (!paths) {
++        return null;
++    }
++    const disabled = new Set(splitLoaderPathList(getWidget(loaderNode, "disabled_image_paths")?.value) || []);
++    return paths.filter((path) => !disabled.has(path)).length;
++}
++
+ function hideSerializedWidget(widget) {
+     if (!widget) {
          return;
 diff --git a/web/js/deno_res_helper.js b/web/js/deno_res_helper.js
 index dff623c..60706db 100644
