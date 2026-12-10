@@ -3,6 +3,7 @@ export const PACK_FOLDERS = {
   "cg-use-everywhere": ["cg-use-everywhere"],
   "comfy-mtb": ["comfy-mtb"],
   "comfyui-custom-scripts": ["comfyui-custom-scripts"],
+  "comfyui-deno-custom-nodes": ["comfyui-deno-custom-nodes"],
   "comfyui-mixlab-nodes": ["comfyui-mixlab-nodes"],
   "comfyui-mxtoolkit": ["comfyui-mxtoolkit"],
   "comfyui-rmbg": ["comfyui-rmbg"],
