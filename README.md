@@ -82,6 +82,7 @@ Approved:
   - Not covered: widgets made at runtime rather than from a node definition (the Note node, a Primitive node's value, other packs' `ComfyWidgets.STRING` widgets); prompts promoted to a subgraph node, whose target names the subgraph rather than the inner node; App mode and the properties panel while Nodes 2.0 is off, because a target can't tell them from the classic textarea.
   - Not carried over: the per-word info dialogs, the hint, priority and value pills, the caret offset, the pack's Tab and Enter insertion settings (the frontend inserts on Enter and closes on Tab), and more than the frontend's 8 suggestions.
   - The filter repeats the pack's private `#getFilteredWords`, and finding the pack reads the deprecated `app.extensions`, so a change to either in the pack or the frontend needs this module changed too.
+- `web/global/comfyui_custom_nodes_alekpet.js`: AlekPet's speak and recognize buttons are a canvas widget that positions a page overlay from classic canvas coordinates, so on Nodes 2.0 they don't sit on the prompt. When the pack's speech setting is on, this module offers Speak text as a `text-action` on the same text areas the pack picks, with the voice settings chosen in the pack, on Nodes 2.0 only, because on the classic canvas the pack's own buttons still work. It stands down while the pack's extension is turned off or brings its own widget augmentations.
 
 ## The contract for a compat folder
 ```python

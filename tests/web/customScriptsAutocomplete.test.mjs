@@ -1,44 +1,21 @@
 import assert from 'node:assert/strict'
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { after, beforeEach, test } from 'node:test'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { beforeEach, test } from 'node:test'
 
-const web = fileURLToPath(new URL('../../web/', import.meta.url))
-const root = mkdtempSync(join(tmpdir(), 'custom-scripts-autocomplete-'))
-after(() => rmSync(root, { recursive: true, force: true }))
+import { globalModuleHost } from './globalModuleHost.mjs'
+
+const host = globalModuleHost('comfyui-custom-scripts.js')
 const PACK_SCRIPTS = [
   '/extensions/ComfyUI-Custom-Scripts/js/autocompleter.js',
   '/extensions/ComfyUI-Custom-Scripts/js/common/autocomplete.js'
 ]
-
-function served(path) {
-  return join(root, ...path.split('/'))
-}
-
-function serve(path, text) {
-  mkdirSync(join(served(path), '..'), { recursive: true })
-  writeFileSync(served(path), text)
-}
-
-serve('/package.json', '{ "type": "module" }\n')
-serve('/scripts/app.js', 'export const app = new Proxy({}, { get: (_, key) => globalThis.fakeApp[key] })\n')
-serve('/scripts/api.js', 'export const api = new Proxy({}, { get: (_, key) => globalThis.fakeApi[key] })\n')
-serve(
+host.serve(
   PACK_SCRIPTS[1],
   'export class TextAreaAutoComplete {\n' +
     "  static enabled = true\n  static globalSeparator = ', '\n  static suggestionCount = 20\n" +
     '  static replacer = undefined\n  static groups = {}\n  static globalWords = {}\n}\n'
 )
-mkdirSync(served('/extensions/ccn/global'), { recursive: true })
-copyFileSync(join(web, 'compatExtension.js'), served('/extensions/ccn/compatExtension.js'))
-copyFileSync(
-  join(web, 'global', 'comfyui-custom-scripts.js'),
-  served('/extensions/ccn/global/comfyui-custom-scripts.js')
-)
 
-const { TextAreaAutoComplete } = await import(pathToFileURL(served(PACK_SCRIPTS[1])).href)
+const { TextAreaAutoComplete } = await import(host.url(PACK_SCRIPTS[1]))
 
 function words(...texts) {
   return Object.fromEntries(texts.map((text) => [text, { text }]))
@@ -59,31 +36,22 @@ const CLIP = {
   input: { required: { text: ['STRING', { multiline: true }], clip: ['CLIP'] } }
 }
 
-let loads = 0
 async function load({
   packExtension = { name: 'pysssss.AutoCompleter' },
   disabledExtensions = [],
   vueNodes = true,
   defs = [CLIP]
 } = {}) {
-  const registered = []
   const settings = new Map([
     ['Comfy.VueNodes.Enabled', vueNodes],
     ['Comfy.Extension.Disabled', disabledExtensions]
   ])
-  globalThis.fakeApp = {
+  const extension = await host.load({
     extensions: packExtension ? [packExtension] : [],
-    extensionManager: { setting: { get: (id) => settings.get(id) } },
-    registerExtension: (extension) => registered.push(extension)
-  }
-  globalThis.fakeApi = {
-    getExtensions: async () => [...PACK_SCRIPTS, '/extensions/ccn/global/comfyui-custom-scripts.js'],
-    fileURL: (path) => pathToFileURL(served(path)).href
-  }
-  loads += 1
-  await import(`${pathToFileURL(served('/extensions/ccn/global/comfyui-custom-scripts.js')).href}?load=${loads}`)
-  const [extension] = registered
-  for (const def of defs) await extension.beforeRegisterNodeDef?.({}, def)
+    settings,
+    scripts: PACK_SCRIPTS,
+    defs
+  })
   const [completion] = extension.widgetAugmentations
   return {
     extension,
