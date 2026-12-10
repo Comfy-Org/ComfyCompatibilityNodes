@@ -1,4 +1,5 @@
-/* Derived from Deno2026/comfyui-deno-custom-nodes web/js/deno_minimax_h3_audio.js at e5b4fe12, GNU General Public License v3.0 (see LICENSE). Modified by Comfy Compatibility: the H3 Reference Image Loader stand-in's audio panel. It registers nothing and exports only setupH3AudioPanel. It no longer depends on drawing: audio_sources gets a value accessor that re-renders the panel after a programmatic set (the panel's own commits and configure skip it; configure keeps the pack's re-render after onConfigure), and the connection note refreshes on the node's connection changes and when the pointer enters the panel, besides on every draw as before. Its user edits (commit) are recorded as one undo step each. */
+/* Derived from Deno2026/comfyui-deno-custom-nodes web/js/deno_minimax_h3_audio.js at e5b4fe12, GNU General Public License v3.0 (see LICENSE). Modified by Comfy Compatibility: the H3 Reference Image Loader stand-in's audio panel. It registers nothing and exports only setupH3AudioPanel. It no longer depends on drawing: audio_sources gets a value accessor that re-renders the panel after a programmatic set (the panel's own commits and configure skip it; configure keeps the pack's re-render after onConfigure), and the connection note refreshes on the node's connection changes and when the pointer enters the panel, besides on every draw as before. Its user edits (commit) are recorded as one undo step each. It adds no listeners on window: a row drag holds pointer capture on the row's handle, Escape is heard on the panel, and the input-folder dialog hears Escape on its own focused overlay. */
+import { capturePointerDrag } from "./pointer_drag.js";
 // The serialized order chooses backend slots; stable IDs keep every cable on
 // its original file when the user moves or removes a row. Displayed Audio N is
 // the enabled reference order and is intentionally independent of slot names.
@@ -326,20 +327,29 @@ export function setupH3AudioPanel(node, container, { app, api, createActionButto
 
     function cancelDrag() {
         if (!drag) return;
+        const { release } = drag;
         for (const item of list.children) {
             item.style.opacity = "1";
             item.style.borderColor = "#2c5e3d";
         }
         drag = null;
+        release?.();
     }
 
-    function startDrag(event, row) {
+    function startDrag(event, row, handle) {
         if (event.button !== 0 || uploading) return;
         event.preventDefault();
         event.stopPropagation();
         cancelDrag();
-        drag = { id: row.id, startY: event.clientY, targetId: row.id, after: false, moved: false };
+        const gesture = { id: row.id, startY: event.clientY, targetId: row.id, after: false, moved: false, release: null };
+        drag = gesture;
         list.querySelector(`[data-deno-audio-id="${CSS.escape(row.id)}"]`).style.opacity = "0.65";
+        gesture.release = capturePointerDrag(handle, event, {
+            move: moveDrag,
+            end: (ending) => (ending.type === "pointerup" ? endDrag() : cancelDrag()),
+            done: () => { if (drag === gesture) cancelDrag(); },
+        });
+        handle.focus?.({ preventScroll: true });
     }
     function moveDrag(event) {
         if (!drag) return;
@@ -369,11 +379,7 @@ export function setupH3AudioPanel(node, container, { app, api, createActionButto
         remainder.splice(target + (gesture.after ? 1 : 0), 0, moving);
         commit(remainder);
     }
-    window.addEventListener("pointermove", moveDrag, { ...listeners, capture: true });
-    window.addEventListener("pointerup", endDrag, { ...listeners, capture: true });
-    window.addEventListener("pointercancel", cancelDrag, listeners);
-    window.addEventListener("blur", cancelDrag, listeners);
-    window.addEventListener("keydown", (event) => { if (event.key === "Escape") cancelDrag(); }, listeners);
+    section.addEventListener("keydown", (event) => { if (event.key === "Escape") cancelDrag(); }, listeners);
 
     async function loadInfo(row, item, retry = false) {
         if (retry) infoCache.delete(row.path);
@@ -499,7 +505,7 @@ export function setupH3AudioPanel(node, container, { app, api, createActionButto
         handle.title = tr("Drag to reorder; use arrow keys to move", "드래그하거나 위·아래 방향키로 순서 변경");
         handle.setAttribute("aria-label", tr("Reorder audio", "오디오 순서 변경"));
         handle.style.cssText = "height:32px;border:0;background:transparent;color:#8aba98;cursor:grab;touch-action:none;";
-        handle.onpointerdown = (event) => startDrag(event, row);
+        handle.onpointerdown = (event) => startDrag(event, row, handle);
         handle.onkeydown = (event) => {
             const change = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
             if (!change) return;
@@ -705,6 +711,7 @@ export function setupH3AudioPanel(node, container, { app, api, createActionButto
         heading.append(title, close);
         modal.append(heading, pathLabel, message, entries, controls);
         overlay.appendChild(modal);
+        overlay.tabIndex = -1;
         document.body.appendChild(overlay);
         const cleanup = () => {
             controller.abort();
@@ -715,7 +722,8 @@ export function setupH3AudioPanel(node, container, { app, api, createActionButto
         modalCleanup = cleanup;
         close.onclick = cleanup;
         overlay.onclick = (event) => { if (event.target === overlay) cleanup(); };
-        window.addEventListener("keydown", (event) => { if (event.key === "Escape") cleanup(); }, { signal: controller.signal });
+        overlay.addEventListener("keydown", (event) => { if (event.key === "Escape") cleanup(); }, { signal: controller.signal });
+        overlay.focus({ preventScroll: true });
         add.onclick = () => {
             try { appendAudio([...selected]); cleanup(); } catch (error) { message.textContent = localError(error); }
         };

@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
 import { test } from 'node:test'
 
+import { FakeElement, installFakeDocument } from './denoFakeDom.mjs'
+
 const stubs = {
   '/scripts/app.js': 'export const app = globalThis.__denoTestApp',
   '/scripts/api.js': 'export const api = globalThis.__denoTestApi'
@@ -18,97 +20,7 @@ registerHooks({
   }
 })
 
-class FakeElement extends EventTarget {
-  constructor(tagName) {
-    super()
-    this.tagName = String(tagName).toUpperCase()
-    this.children = []
-    this.style = {}
-    this.dataset = {}
-    this.classList = { add() {}, remove() {}, toggle() {}, contains: () => false }
-    this.textContent = ''
-    this.parentNode = null
-  }
-  get isConnected() {
-    return false
-  }
-  get firstChild() {
-    return this.children[0] ?? null
-  }
-  append(...nodes) {
-    for (const node of nodes) this.appendChild(node)
-  }
-  appendChild(node) {
-    if (node && typeof node === 'object') {
-      node.parentNode = this
-      this.children.push(node)
-    }
-    return node
-  }
-  replaceChildren(...nodes) {
-    this.children = []
-    this.append(...nodes)
-  }
-  insertBefore(node) {
-    return this.appendChild(node)
-  }
-  remove() {
-    if (this.parentNode)
-      this.parentNode.children = this.parentNode.children.filter((child) => child !== this)
-  }
-  removeChild(node) {
-    node.remove()
-    return node
-  }
-  setAttribute(name, value) {
-    this[`attr:${name}`] = String(value)
-  }
-  getAttribute(name) {
-    return this[`attr:${name}`] ?? null
-  }
-  removeAttribute(name) {
-    delete this[`attr:${name}`]
-  }
-  matches(selector) {
-    const data = /^\[data-([a-z-]+)\]$/.exec(selector)
-    if (!data) return this.tagName === selector.toUpperCase()
-    const key = data[1].replace(/-([a-z])/g, (_, letter) => letter.toUpperCase())
-    return key in this.dataset
-  }
-  querySelectorAll(selector) {
-    return this.children.flatMap((child) => [
-      ...(child.matches(selector) ? [child] : []),
-      ...child.querySelectorAll(selector)
-    ])
-  }
-  querySelector(selector) {
-    return this.querySelectorAll(selector)[0] ?? null
-  }
-  closest() {
-    return null
-  }
-  contains() {
-    return false
-  }
-  focus() {}
-  getBoundingClientRect() {
-    return { left: 0, top: 0, width: 0, height: 0, right: 0, bottom: 0 }
-  }
-  setPointerCapture() {}
-  releasePointerCapture() {}
-  hasPointerCapture() {
-    return false
-  }
-}
-
-globalThis.document = {
-  createElement: (tag) => new FakeElement(tag),
-  body: new FakeElement('body'),
-  head: new FakeElement('head'),
-  getElementById: () => null,
-  addEventListener() {},
-  removeEventListener() {}
-}
+installFakeDocument()
 globalThis.Image = class extends FakeElement {
   constructor() {
     super('img')
