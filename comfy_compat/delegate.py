@@ -110,7 +110,7 @@ V3_HOOKS = ("validate_inputs", "fingerprint_inputs", "check_lazy_status")
 
 
 def make_delegate_class(
-    folders: tuple[str, ...], node: CompatNode, mappings: NodeMappings, overrides_module: str | None = None
+    folders: tuple[str, ...], node: CompatNode, mappings: NodeMappings, overrides_module: str
 ) -> type:
     """A class that reads every attribute ComfyUI uses from the original; each class read resolves it from mappings.
 
@@ -150,7 +150,7 @@ def make_delegate_class(
     return type(f"Compat_{node.compat_type}", (), namespace)
 
 
-def _make_v3_class(node: CompatNode, resolve_original: Callable[[], type], overrides_module: str | None) -> type:
+def _make_v3_class(node: CompatNode, resolve_original: Callable[[], type], overrides_module: str) -> type:
     """An io.ComfyNode whose schema is the original's under the stand-in's id, and whose execute is the original's,
     run on a locked clone of the original that holds the stand-in's hidden inputs."""
     from comfy_api.internal import first_real_override, lock_class
@@ -183,9 +183,7 @@ def _make_v3_class(node: CompatNode, resolve_original: Callable[[], type], overr
         if node.execute is None:
             run = inspect.getattr_static(original, "execute").__func__
         else:
-            override = (
-                getattr(importlib.import_module(overrides_module), node.execute, None) if overrides_module else None
-            )
+            override = getattr(importlib.import_module(overrides_module), node.execute, None)
             if not callable(override):
                 raise AttributeError(f"{node.compat_type}: no function {node.execute} in {overrides_module}")
             run = functools.partial(override, sys.modules[original.__module__])

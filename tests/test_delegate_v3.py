@@ -197,7 +197,7 @@ def test_a_v1_original_is_refused_for_a_v3_stand_in_and_the_other_way(io, origin
         stand_in({"Original": V1Original}).GET_NODE_INFO_V1()
     v1_stand_in = make_delegate_class(
         ("example-pack",), CompatNode(original_type="Original", compat_type="Original (Compat)", issue="broken"),
-        lambda: {"Original": original.Original},
+        lambda: {"Original": original.Original}, OVERRIDES_MODULE,
     )
     with pytest.raises(AttributeError, match="Original is a V3 node, but its stand-in is declared V1"):
         v1_stand_in.INPUT_TYPES()

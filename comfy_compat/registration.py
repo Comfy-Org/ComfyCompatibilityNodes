@@ -16,7 +16,7 @@ class InstalledPack:
 
     pack: CompatPack
     folders: tuple[str, ...]
-    overrides_module: str | None = None
+    overrides_module: str
 
 
 @dataclass
