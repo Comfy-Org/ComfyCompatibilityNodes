@@ -39,7 +39,15 @@ FL_ImageAdjuster's fix is in Python: with the patch, core renders the preview. U
 ## Evidence
 Frontend main d1983d5710 production build, Playwright project `nodes2-acceptance-packs`.
 
-Evidence: pending browser run for FL_BulletHellGame and FL_TetrisGame, as patched and as stand-ins. The rows below predate the games' patch.
+Evidence for FL_BulletHellGame and FL_TetrisGame (10 Dec): integration build 10 `c149bb3be1`, production build, Playwright project `nodes2-acceptance-packs`, one worker, no retries. The games rows of `compat.fillNodes.spec.ts` run on both renderers, and the `packs.fillNodes.spec.ts` rows `Bullet Hell draws` and `Tetris draws` run on the originals. The rows below this list predate the games' patch.
+
+| Setup | Rows | Result |
+|---|---|---|
+| Stand-ins: pinned pack `a32f9b6` + this folder at `40a715c` | 18 games rows, 3 repeats | 54/54 pass |
+| Patched original: pinned pack + `upstream.patch` (the same tree as upstream clone `48422fe`) | 22 rows, 3 repeats | 66/66 pass |
+| Red control: pinned pack `a32f9b6`, unpatched | 22 rows, 1 repeat | 16 fail, 6 pass: all 9 Nodes 2.0 games rows and both Nodes 2.0 draw rows fail; on classic, Bullet Hell steering and the four Tetris key rows fail |
+
+In Run A #9 (build 10) the Fill spec row and the Tetris layout row pass. The Bullet Hell layout row gives no result: its game field fills the node body, so the survey skips all six body probes. The node draws, and there are no errors.
 
 - `compat.fillNodes.spec.ts` (local, 27 checks) measures the editor and the folder tree at the widget's position after one redraw. It runs on the compat types, or on the original types with `FILL_ORIGINAL_TYPES=1`. The slider and drag checks use the real mouse. Pointer moves without a press never reach `widget.mouse` on either renderer, so the release, cancel and button checks call the editor's `mouse` directly with the event's type, `button` and `buttons`, after drawing it at a known origin on a scratch canvas. Its checks:
   - the gradient draws its stops;
