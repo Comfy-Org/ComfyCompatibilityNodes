@@ -69,6 +69,10 @@ function fallIntoView() {
   for (let i = 0; i < 100; i++) runFrame((time += 17))
 }
 
+function dropUntilGameOver() {
+  for (let i = 0; i < 1000; i++) pressKey(40)
+}
+
 function editableElement(tag) {
   return {
     closest(selector) {
@@ -130,6 +134,22 @@ ARROWS.forEach(([name, which, effect, after]) =>
     assert.deepEqual(board.cells(), after)
   })
 )
+
+test('a piece still above the board is not drawn', (t) => {
+  t.mock.method(Math, 'random', () => 0)
+  const board = addTetris(t)
+  assert.deepEqual(board.cells(), [])
+})
+
+test('after Game Over an arrow key is left alone', (t) => {
+  t.mock.method(Math, 'random', () => 0)
+  const board = addTetris(t)
+  board.press()
+  dropUntilGameOver()
+  const before = board.cells()
+  assert.equal(pressKey(LEFT).defaultPrevented, false)
+  assert.deepEqual(board.cells(), before)
+})
 
 test('after a press on the board a key that is not an arrow is left alone', (t) => {
   const board = addTetris(t)
