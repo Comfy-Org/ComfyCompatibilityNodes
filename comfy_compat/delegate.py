@@ -132,11 +132,11 @@ def make_delegate_class(
     """The stand-in's class, which finds the original in mappings whenever it needs it.
 
     A V1 stand-in reads the node attributes ComfyUI uses from the original (INPUT_TYPES without widgetType when
-    node.core_widgets) and runs the original's FUNCTION on an instance of it. A V3 stand-in reads its schema,
-    INPUT_TYPES and execute from the original; the other names io.ComfyNode defines are its own.
+    node.core_widgets) and runs the original's FUNCTION on an instance of it. A V3 stand-in (node.v3) reads its
+    schema, INPUT_TYPES and execute from the original, or runs node.execute from overrides_module if set; the other
+    names io.ComfyNode defines are its own.
 
     The original must be loaded from one of folders, the lowercased custom_nodes folders its pack is installed in.
-    A V3 stand-in (node.v3) runs node.execute from overrides_module instead of the original's execute, if set.
     """
     modules = {f"custom_nodes.{folder}" for folder in folders}
     expected = " or ".join(sorted(modules))
