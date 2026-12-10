@@ -305,6 +305,8 @@ def test_shared_files_that_run_code_or_reach_a_pack_are_reported(tmp_path):
         "export function rows({ title }) {\n  return sub(title, [])\n}\n",
         encoding="utf-8",
     )
+    (shared / "uses_sibling.js").write_text(
+        "import { rows } from './helpers.js'\nexport { rows as siblingRows }\n", encoding="utf-8")
     (shared / "calls.js").write_text("export const rows = makeRows()\n", encoding="utf-8")
     (shared / "iife.js").write_text(";(() => {})()\n", encoding="utf-8")
     (shared / "statement.js").write_text("window.rows = 1\n", encoding="utf-8")
