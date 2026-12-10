@@ -1,3 +1,5 @@
+import { PACK_FOLDERS } from './packFolders.js'
+
 function comfyClassOf(node) {
   return node.comfyClass
 }
@@ -67,12 +69,16 @@ function isEntryFor(extension, folder, file) {
   return path === file && decodeURIComponent(quotedFolder).toLowerCase() === folder.toLowerCase()
 }
 
-/** The instance of the original's module `file` (a plain path) that the extension loader
- *  imported from one of `folders`, else null. Rejects on bad arguments; a failure to list or
- *  import warns and gives null. */
-export async function originalModule(folders, file) {
-  if (!Array.isArray(folders) || !folders.length || folders.some((folder) => typeof folder !== 'string' || !folder))
-    throw new Error("originalModule: folders must list the original's folder names")
+function foldersOf(helper, pack) {
+  if (typeof pack !== 'string' || !Object.hasOwn(PACK_FOLDERS, pack))
+    throw new Error(`${helper}: ${String(pack)} is not a compat pack id`)
+  return PACK_FOLDERS[pack]
+}
+
+/** The original's module `file` (a plain path), the instance the extension loader imported from one of `pack`'s
+ *  custom_nodes folders, else null. Rejects on bad arguments; a failed list or import warns and gives null. */
+export async function originalModule(pack, file) {
+  const folders = foldersOf('originalModule', pack)
   if (!isPlainPath(file))
     throw new Error(`originalModule: ${String(file)} is not a plain path inside the original's folder`)
   try {
@@ -84,7 +90,22 @@ export async function originalModule(folders, file) {
     }
     return null
   } catch (error) {
-    console.warn(`originalModule: could not load ${file} from ${folders.join(', ')}`, error)
+    console.warn(`originalModule: could not load ${file} from ${pack}`, error)
+    return null
+  }
+}
+
+/** The module the original serves at `path` (a plain path below ComfyUI's root), by the URL its own imports
+ *  use, so the same instance, else null. Rejects on bad arguments; a failed import warns and gives null. */
+export async function originalRoute(pack, path) {
+  foldersOf('originalRoute', pack)
+  if (!isPlainPath(path))
+    throw new Error(`originalRoute: ${String(path)} is not a plain path below ComfyUI's root`)
+  try {
+    const { api } = await import('../../scripts/api.js')
+    return await import(api.fileURL('/' + path))
+  } catch (error) {
+    console.warn(`originalRoute: could not load ${path} for ${pack}`, error)
     return null
   }
 }

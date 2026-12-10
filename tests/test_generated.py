@@ -2,6 +2,7 @@ import re
 
 import pytest
 
+from ComfyCompatibilityNodes.comfy_compat.pack_folders import PACK_FOLDERS, render_pack_folders
 from ComfyCompatibilityNodes.comfy_compat.patch_index import PATCHES, load_packs, render_patches
 from ComfyCompatibilityNodes.comfy_compat.declarations import PATCH_AUTHOR, PATCH_FILE, CompatNode, CompatPack, Upstream
 
@@ -12,6 +13,21 @@ PACKS = load_packs(PACKAGE, ROOT / "compat")
 
 def test_patches_index_is_up_to_date():
     assert (ROOT / PATCHES).read_text(encoding="utf-8") == render_patches(PACKS), "run python scripts/generate.py"
+
+
+def test_pack_folders_map_is_up_to_date():
+    assert (ROOT / PACK_FOLDERS).read_text(encoding="utf-8") == render_pack_folders(PACKS), (
+        "run python scripts/generate.py")
+
+
+def test_pack_folders_map_lists_each_packs_folders_cnr_id_first():
+    pack = CompatPack(
+        cnr_id="comfy-mtb",
+        other_folders=["comfy_mtb"],
+        upstream=Upstream(repo="https://example.invalid/pack", base_commit="a" * 40),
+        nodes=[CompatNode(original_type="A", compat_type="A (Compat)", issue="i")],
+    )
+    assert '  "comfy-mtb": ["comfy-mtb", "comfy_mtb"],' in render_pack_folders([pack]).splitlines()
 
 
 def example(state):
