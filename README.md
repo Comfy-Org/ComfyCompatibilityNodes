@@ -52,7 +52,7 @@ app.registerExtension(
   })
 )
 ```
-- `scopedExtension` accepts only `beforeRegisterNodeDef` (matched on `nodeData.name`), `nodeCreated` and `loadedGraphNode` (matched on `node.comfyClass`), and only types ending in ` (Compat)`. Anything app-wide, such as `setup`, throws when the file loads, as does a `types` value that isn't a non-empty list or a `pack` or `name` that isn't a non-empty string: the browser console shows the error, and neither that extension nor any after it in the same file is registered.
+- `scopedExtension` accepts only `beforeRegisterNodeDef` (matched on `nodeData.name`), `nodeCreated` and `loadedGraphNode` (matched on `node.comfyClass`), and `widgetAugmentations` (each `target` matches only widgets whose `nodeType` is one of `types`), and only types ending in ` (Compat)`. Anything app-wide, such as `setup`, throws when the file loads, as does a `types` value that isn't a non-empty list or a `pack` or `name` that isn't a non-empty string: the browser console shows the error, and neither that extension nor any after it in the same file is registered.
 - A stand-in is registered only when its original pack is installed, so code for a folder whose original is missing matches nothing and does nothing.
 - Import everything relatively, as above. `compatExtension.js` sits under this pack's install folder, whose name varies, and ComfyUI may be served under a path prefix. A file in a nested folder needs one more `../`.
 - Nothing else global either: no patching of LiteGraph or app prototypes, and no listeners outside the node's own widgets.
