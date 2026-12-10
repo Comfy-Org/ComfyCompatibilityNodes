@@ -10,10 +10,13 @@ from .delegate import NodeMappings, make_delegate_class
 
 @dataclass(frozen=True)
 class InstalledPack:
-    """A compat folder's PACK and the lowercased custom_nodes folders its original is installed in."""
+    """A compat folder's PACK, the lowercased custom_nodes folders its original is installed in, and the module
+    that holds the folder's overrides (compat/<pack id>/overrides.py), imported when ComfyUI first reads a
+    stand-in's execute, not at load."""
 
     pack: CompatPack
     folders: tuple[str, ...]
+    overrides_module: str
 
 
 @dataclass
@@ -30,7 +33,9 @@ def add_pack(registration: Registration, installed: InstalledPack, mappings: Nod
     if clashes:
         raise ValueError(f"{pack.cnr_id}: {clashes} are already declared by another compat folder")
     for node in pack.nodes:
-        registration.node_class_mappings[node.compat_type] = make_delegate_class(installed.folders, node, mappings)
+        registration.node_class_mappings[node.compat_type] = make_delegate_class(
+            installed.folders, node, mappings, installed.overrides_module
+        )
         if node.display_name:
             registration.node_display_name_mappings[node.compat_type] = node.display_name
     registration.packs.append(installed)

@@ -45,7 +45,11 @@ def load_registration(package: str, compat_dir: Path, custom_nodes_dirs: Iterabl
             pack = load_pack(package, folder)
             found = tuple(name for name in pack.folders if name in installed)
             if found:
-                add_pack(registration, InstalledPack(pack, found), comfyui_node_mappings)
+                add_pack(
+                    registration,
+                    InstalledPack(pack, found, f"{package}.compat.{folder.name}.overrides"),
+                    comfyui_node_mappings,
+                )
         except Exception:
             logging.exception("[ComfyCompatibilityNodes] Skipping compat/%s", folder.name)
     return registration
