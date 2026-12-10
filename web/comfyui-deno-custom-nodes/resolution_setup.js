@@ -1,4 +1,4 @@
-/* Derived from Deno2026/comfyui-deno-custom-nodes web/js/deno_res_helper.js at e5b4fe12, GNU General Public License v3.0 (see LICENSE). Modified by Comfy Compatibility: registered for the Resize Box stand-in; a hidden size widget sets widget.hidden so Nodes 2.0 gives it no row, and a crop drag ends through pointer capture instead of window listeners. */
+/* Derived from Deno2026/comfyui-deno-custom-nodes web/js/deno_res_helper.js at e5b4fe12, GNU General Public License v3.0 (see LICENSE). Modified by Comfy Compatibility: registered for the Resize Box stand-in; a hidden size widget sets widget.hidden so Nodes 2.0 gives it no row, and a crop drag ends through pointer capture, on the element that got the pointerdown, instead of window listeners. */
 import { app } from "../../../scripts/app.js";
 import { scopedExtension } from "../compatExtension.js";
 
@@ -734,7 +734,7 @@ function bindGlobalDragGuards(node, event) {
     if (node.__denoDragCapture) {
         return;
     }
-    const element = app.canvas?.canvas;
+    const element = event?.currentTarget instanceof EventTarget ? event.currentTarget : app.canvas?.canvas;
     const pointerId = event?.pointerId;
     if (!element || typeof pointerId !== "number") {
         return;
