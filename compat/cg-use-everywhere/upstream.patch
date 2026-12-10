@@ -1,7 +1,8 @@
-From e0d16f3e9d2ecad44f593f89a50c6325fc49fc12 Mon Sep 17 00:00:00 2001
+From d2161981182368d518b1cdf5d5589a8f8f0784ea Mon Sep 17 00:00:00 2001
 From: Comfy Compatibility <compat@comfy.org>
 Date: Tue, 8 Dec 2026 04:18:29 -0800
-Subject: [PATCH] Open the restrictions editor from node.onDblClick on Nodes 2.0
+Subject: [PATCH 1/2] Open the restrictions editor from node.onDblClick on
+ Nodes 2.0
 
 ---
  js/ue_nodes2.js      | 18 ------------------
@@ -65,6 +66,53 @@ index 5cb2a9a..f8217e1 100644
          } else {
              const original_onMouseEnter = node.onMouseEnter;
              node.onMouseEnter = function(e) {
+-- 
+2.50.1 (Apple Git-155)
+
+
+From 768c7515fd287c9d947fe72d33b03025e1480cfc Mon Sep 17 00:00:00 2001
+From: Comfy Compatibility <compat@comfy.org>
+Date: Wed, 9 Dec 2026 17:38:59 -0800
+Subject: [PATCH 2/2] Pass on errors raised while the graph is modified for a
+ prompt
+
+call_function_with_modified_graph logged and dropped any error from the
+wrapped graphToPrompt, so a node's queue-time error (for example
+Custom-Scripts Preset Text's missing preset) never reached the frontend,
+and the queue then failed on an undefined prompt. Restore the graphs as
+before, then rethrow.
+---
+ js/use_everywhere_graph_analysis.js | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/js/use_everywhere_graph_analysis.js b/js/use_everywhere_graph_analysis.js
+index 6f0f0de..3be2346 100644
+--- a/js/use_everywhere_graph_analysis.js
++++ b/js/use_everywhere_graph_analysis.js
+@@ -36,6 +36,7 @@ class GraphAnalyser extends Pausable {
+ 
+     async call_function_with_modified_graph( func, args ) {
+         var result
++        var failure
+         this.mods = []
+         try {
+             this.pause('call_function_with_modified_graph')
+@@ -45,6 +46,7 @@ class GraphAnalyser extends Pausable {
+             result = await (args ? func(...args) : func())
+         } catch (e) {
+             Logger.log_error(e)
++            failure = { error: e }
+         }
+ 
+         Logger.log_info("Unmodifying graphs")
+@@ -56,6 +58,7 @@ class GraphAnalyser extends Pausable {
+         shared.graph_currently_modified -= 1
+         this.unpause()
+ 
++        if (failure) throw failure.error
+         return result
+     }
+ 
 -- 
 2.50.1 (Apple Git-155)
 
