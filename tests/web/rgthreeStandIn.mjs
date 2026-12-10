@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 
 import { stubModules } from './stubModules.mjs'
@@ -15,7 +16,9 @@ export const ROWS = [
  * utils_canvas.js, utils_widgets.js, utils_menu.js and shared_utils.js; without it, on the stubs below.
  */
 export const RGTHREE_PACK_PATH = process.env.RGTHREE_PACK_PATH
-const BASE_COMMIT = 'bc48c6a'
+const BASE_COMMIT = /base_commit="([0-9a-f]{40})"/.exec(
+  readFileSync(new URL('../../compat/rgthree-comfy/__init__.py', import.meta.url), 'utf8')
+)[1]
 
 const BASE = 'http://comfy.test'
 const FOLDER = '/extensions/rgthree-comfy/'

@@ -201,6 +201,17 @@ test('a name rgthree no longer exports, or a module that failed to load, is name
   ])
 })
 
+test('every export of the stubbed rgthree modules, all of which the stand-in uses, is checked', { skip: !!RGTHREE_PACK_PATH }, async () => {
+  const modules = await standIn.loadRgthree()
+  for (const [key, module] of Object.entries(modules)) {
+    assert.notDeepEqual(standIn.missingFromRgthree({ ...modules, [key]: null }), [], key)
+    for (const name of Object.keys(module)) {
+      const { [name]: dropped, ...rest } = module
+      assert.notDeepEqual(standIn.missingFromRgthree({ ...modules, [key]: rest }), [], `${key}.${name}`)
+    }
+  }
+})
+
 test("a slot that isn't a lora row gets rgthree's own slot menu", () => {
   const node = loadedNode()
   assert.deepEqual(contents(node.getSlotMenuOptions({ output: { links: [1] } })), ['Disconnect Links', 'Rename Slot'])

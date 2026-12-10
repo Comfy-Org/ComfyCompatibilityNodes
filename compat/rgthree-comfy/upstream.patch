@@ -1,29 +1,20 @@
-From bd5ff01b75ed318f298e55cb402b90e1f914cccb Mon Sep 17 00:00:00 2001
+From e77796b9fa2e2498038d7a1e1b8fd3bdee291369 Mon Sep 17 00:00:00 2001
 From: Comfy Compatibility <compat@comfy.org>
 Date: Thu, 10 Dec 2026 07:32:37 -0800
 Subject: [PATCH] List each Power Lora Loader row in the node menu
 
 Nodes 2.0 draws each row in its own element and never runs the canvas hit test behind a row's right-click menu, so a row couldn't be moved or removed there. The row's menu items move into getLoraRowMenuItems, which the right-click still uses, and the node menu gets a "LoRA rows" entry with one submenu per row holding the same items.
 
-Each Toggle, Move and Remove is now one canvas change (emitBeforeChange / emitAfterChange), so it is one undo step on either menu; each item finds its row when clicked and does nothing once the row is gone; Toggle sets the state its label shows; and Remove goes through removeWidget, so the frontend drops the row's state with it.
+The Nodes 2.0 menu doesn't capture state when it closes, as a LiteGraph context menu does, so Toggle, Move and Remove are each one canvas change (emitBeforeChange / emitAfterChange) and one undo step on either menu. Each item finds its row when clicked and does nothing once the row is gone, so a menu left open while the rows change can't remove another widget.
 ---
- src_web/comfyui/power_lora_loader.ts | 132 ++++++++++++++++++---------
- web/comfyui/power_lora_loader.js     | 117 +++++++++++++++---------
- 2 files changed, 166 insertions(+), 83 deletions(-)
+ src_web/comfyui/power_lora_loader.ts | 127 +++++++++++++++++++--------
+ web/comfyui/power_lora_loader.js     | 113 +++++++++++++++---------
+ 2 files changed, 161 insertions(+), 79 deletions(-)
 
 diff --git a/src_web/comfyui/power_lora_loader.ts b/src_web/comfyui/power_lora_loader.ts
-index 3e51592..b81a1f3 100644
+index 3e51592..a8084bc 100644
 --- a/src_web/comfyui/power_lora_loader.ts
 +++ b/src_web/comfyui/power_lora_loader.ts
-@@ -35,7 +35,7 @@ import {
- import {rgthreeApi} from "rgthree/common/rgthree_api.js";
- import {SERVICE as CONFIG_SERVICE} from "./services/config_service.js";
- import {showLoraChooser} from "./utils_menu.js";
--import {moveArrayItem, removeArrayItem} from "rgthree/common/shared_utils.js";
-+import {moveArrayItem} from "rgthree/common/shared_utils.js";
- import {RgthreeLoraInfoDialog} from "./dialog_info.js";
- import {LORA_INFO_SERVICE} from "rgthree/common/model_info_service.js";
- // import { RgthreePowerLoraChooserDialog } from "./dialog_power_lora_chooser.js";
 @@ -47,6 +47,10 @@ const PROP_LABEL_LORA_MATCH_STATIC = `@${PROP_LABEL_LORA_MATCH}`;
  const PROP_VALUE_SHOW_STRENGTHS_SINGLE = "Single Strength";
  const PROP_VALUE_SHOW_STRENGTHS_SEPARATE = "Separate Model & Clip";
@@ -35,11 +26,10 @@ index 3e51592..b81a1f3 100644
  /**
   * The Power Lora Loader is a super-simply Lora Loader node that can load multiple Loras at once
   * in an ultra-condensed node allowing fast toggling, and advanced strength setting.
-@@ -297,46 +301,8 @@ class RgthreePowerLoraLoader extends RgthreeBaseServerNode {
-     // Oddly, LiteGraph doesn't call back into our node with a custom menu (even though it let's us
+@@ -298,45 +302,7 @@ class RgthreePowerLoraLoader extends RgthreeBaseServerNode {
      // define a custom menu to begin with... wtf?). So, we'll return null so the default is not
      // triggered and then we'll just show one ourselves because.. yea.
--    if (slot?.widget?.name?.startsWith("lora_")) {
+     if (slot?.widget?.name?.startsWith("lora_")) {
 -      const widget = slot.widget as PowerLoraLoaderWidget;
 -      const index = this.widgets.indexOf(widget);
 -      const canMoveUp = !!this.widgets[index - 1]?.name?.startsWith("lora_");
@@ -79,12 +69,11 @@ index 3e51592..b81a1f3 100644
 -          },
 -        },
 -      ];
-+    if (isLoraWidget(slot?.widget)) {
 +      const menuItems = this.getLoraRowMenuItems(slot.widget as PowerLoraLoaderWidget);
        new LiteGraph.ContextMenu(menuItems, {
          title: "LORA WIDGET",
          event: rgthree.lastCanvasMouseEvent!,
-@@ -349,6 +315,90 @@ class RgthreePowerLoraLoader extends RgthreeBaseServerNode {
+@@ -349,6 +315,89 @@ class RgthreePowerLoraLoader extends RgthreeBaseServerNode {
      return this.defaultGetSlotMenuOptions(slot);
    }
  
@@ -109,7 +98,6 @@ index 3e51592..b81a1f3 100644
 +      this.setDirtyCanvas(true, true);
 +      canvas.emitAfterChange?.();
 +    };
-+    const on = widget.value.on;
 +    return [
 +      {
 +        content: `ℹ️ Show Info`,
@@ -119,9 +107,9 @@ index 3e51592..b81a1f3 100644
 +      },
 +      null, // Divider
 +      {
-+        content: `${on ? "⚫" : "🟢"} Toggle ${on ? "Off" : "On"}`,
++        content: `${widget.value.on ? "⚫" : "🟢"} Toggle ${widget.value.on ? "Off" : "On"}`,
 +        callback: change(() => {
-+          widget.value.on = !on;
++          widget.value.on = !widget.value.on;
 +        }),
 +      },
 +      {
@@ -137,7 +125,7 @@ index 3e51592..b81a1f3 100644
 +      {
 +        content: `🗑️ Remove`,
 +        callback: change(() => {
-+          this.removeWidget(widget);
++          removeArrayItem(this.widgets, widget);
 +        }),
 +      },
 +    ];
@@ -176,18 +164,9 @@ index 3e51592..b81a1f3 100644
     * When `refreshComboInNode` is called from ComfyUI, then we'll kick off a fresh loras fetch.
     */
 diff --git a/web/comfyui/power_lora_loader.js b/web/comfyui/power_lora_loader.js
-index b2e7d5e..57c12c3 100644
+index b2e7d5e..8e20f4e 100644
 --- a/web/comfyui/power_lora_loader.js
 +++ b/web/comfyui/power_lora_loader.js
-@@ -9,7 +9,7 @@ import { RgthreeBaseWidget, RgthreeBetterButtonWidget, RgthreeDividerWidget, } f
- import { rgthreeApi } from "../../rgthree/common/rgthree_api.js";
- import { SERVICE as CONFIG_SERVICE } from "./services/config_service.js";
- import { showLoraChooser } from "./utils_menu.js";
--import { moveArrayItem, removeArrayItem } from "../../rgthree/common/shared_utils.js";
-+import { moveArrayItem } from "../../rgthree/common/shared_utils.js";
- import { RgthreeLoraInfoDialog } from "./dialog_info.js";
- import { LORA_INFO_SERVICE } from "../../rgthree/common/model_info_service.js";
- const PROP_LABEL_SHOW_STRENGTHS = "Show Strengths";
 @@ -18,6 +18,10 @@ const PROP_LABEL_LORA_MATCH = "Match";
  const PROP_LABEL_LORA_MATCH_STATIC = `@${PROP_LABEL_LORA_MATCH}`;
  const PROP_VALUE_SHOW_STRENGTHS_SINGLE = "Single Strength";
@@ -199,12 +178,13 @@ index b2e7d5e..57c12c3 100644
  class RgthreePowerLoraLoader extends RgthreeBaseServerNode {
      constructor(title = NODE_CLASS.title) {
          super(title);
-@@ -164,47 +168,8 @@ class RgthreePowerLoraLoader extends RgthreeBaseServerNode {
+@@ -164,47 +168,9 @@ class RgthreePowerLoraLoader extends RgthreeBaseServerNode {
          return slot;
      }
      getSlotMenuOptions(slot) {
 -        var _c, _d, _e, _f, _g, _h;
--        if ((_d = (_c = slot === null || slot === void 0 ? void 0 : slot.widget) === null || _c === void 0 ? void 0 : _c.name) === null || _d === void 0 ? void 0 : _d.startsWith("lora_")) {
++        var _c, _d;
+         if ((_d = (_c = slot === null || slot === void 0 ? void 0 : slot.widget) === null || _c === void 0 ? void 0 : _c.name) === null || _d === void 0 ? void 0 : _d.startsWith("lora_")) {
 -            const widget = slot.widget;
 -            const index = this.widgets.indexOf(widget);
 -            const canMoveUp = !!((_f = (_e = this.widgets[index - 1]) === null || _e === void 0 ? void 0 : _e.name) === null || _f === void 0 ? void 0 : _f.startsWith("lora_"));
@@ -244,12 +224,11 @@ index b2e7d5e..57c12c3 100644
 -                    },
 -                },
 -            ];
-+        if (isLoraWidget(slot === null || slot === void 0 ? void 0 : slot.widget)) {
 +            const menuItems = this.getLoraRowMenuItems(slot.widget);
              new LiteGraph.ContextMenu(menuItems, {
                  title: "LORA WIDGET",
                  event: rgthree.lastCanvasMouseEvent,
-@@ -213,6 +178,74 @@ class RgthreePowerLoraLoader extends RgthreeBaseServerNode {
+@@ -213,6 +179,73 @@ class RgthreePowerLoraLoader extends RgthreeBaseServerNode {
          }
          return this.defaultGetSlotMenuOptions(slot);
      }
@@ -270,7 +249,6 @@ index b2e7d5e..57c12c3 100644
 +            this.setDirtyCanvas(true, true);
 +            (_d = canvas.emitAfterChange) === null || _d === void 0 ? void 0 : _d.call(canvas);
 +        };
-+        const on = widget.value.on;
 +        return [
 +            {
 +                content: `ℹ️ Show Info`,
@@ -280,9 +258,9 @@ index b2e7d5e..57c12c3 100644
 +            },
 +            null,
 +            {
-+                content: `${on ? "⚫" : "🟢"} Toggle ${on ? "Off" : "On"}`,
++                content: `${widget.value.on ? "⚫" : "🟢"} Toggle ${widget.value.on ? "Off" : "On"}`,
 +                callback: change(() => {
-+                    widget.value.on = !on;
++                    widget.value.on = !widget.value.on;
 +                }),
 +            },
 +            {
@@ -298,7 +276,7 @@ index b2e7d5e..57c12c3 100644
 +            {
 +                content: `🗑️ Remove`,
 +                callback: change(() => {
-+                    this.removeWidget(widget);
++                    removeArrayItem(this.widgets, widget);
 +                }),
 +            },
 +        ];
@@ -325,43 +303,27 @@ index b2e7d5e..57c12c3 100644
          rgthreeApi.getLoras(true);
      }
 
-From 33cb0a680788b36ba9ea113c0019d155d4b0a21b Mon Sep 17 00:00:00 2001
+From fbaa7af64dfbbecada0b037486881162e80a173a Mon Sep 17 00:00:00 2001
 From: Comfy Compatibility <compat@comfy.org>
-Date: Thu, 10 Dec 2026 07:32:37 -0800
-Subject: [PATCH] Let Power Puter read loras from a node whose class is '<name>
- (Compat)'
+Date: Thu, 10 Dec 2026 07:55:55 -0800
+Subject: [PATCH] Let Power Puter read loras from the Power Lora Loader's
+ compatibility stand-in
 
-Comfy's compatibility pack registers a 'Power Lora Loader (rgthree) (Compat)' stand-in that runs this loader's Python. Power Puter's loras and triggers look nodes up by class name, so they treated the stand-in as an unknown node; a '<name> (Compat)' class now gets the special functions of '<name>'.
+Comfy's compatibility pack registers a 'Power Lora Loader (rgthree) (Compat)' stand-in that runs this loader's Python. Power Puter's loras and triggers look nodes up by class name, so that class gets the loader's special functions too.
 ---
- py/power_puter.py | 11 +++++++++--
- 1 file changed, 9 insertions(+), 2 deletions(-)
+ py/power_puter.py | 2 ++
+ 1 file changed, 2 insertions(+)
 
 diff --git a/py/power_puter.py b/py/power_puter.py
-index 440c8c4..2fa4de0 100644
+index 440c8c4..8220eea 100644
 --- a/py/power_puter.py
 +++ b/py/power_puter.py
-@@ -195,6 +195,12 @@ _SPECIAL_FUNCTIONS = {
+@@ -194,6 +194,8 @@ _SPECIAL_FUNCTIONS = {
+     "triggers": RgthreePowerLoraLoader.get_enabled_triggers_from_prompt_node,
    }
  }
++# Comfy's compatibility pack runs this loader's Python under its own class name.
++_SPECIAL_FUNCTIONS[f"{RgthreePowerLoraLoader.NAME} (Compat)"] = _SPECIAL_FUNCTIONS[RgthreePowerLoraLoader.NAME]
  
-+
-+def _special_functions_for(class_type):
-+  """The special functions of a class type, or of the original that a "<type> (Compat)" stand-in runs."""
-+  return _SPECIAL_FUNCTIONS.get(class_type) or _SPECIAL_FUNCTIONS.get(
-+    str(class_type).removesuffix(" (Compat)"), {})
-+
  # Series of regex checks for usage of a non-deterministic function. Using these is fine, but means
  # the output can't be cached because it's either random, or is associated with another node that is
- # not connected to ours (like looking up a node in the prompt). Using these means downstream nodes
-@@ -582,8 +588,9 @@ class _Puter:
-           if isinstance(item, dict):
-             # Any special cases in the _SPECIAL_FUNCTIONS
-             class_type = get_dict_value(item, "class_type")
--            if class_type in _SPECIAL_FUNCTIONS and attr in _SPECIAL_FUNCTIONS[class_type]:
--              val = _SPECIAL_FUNCTIONS[class_type][attr]
-+            special_functions = _special_functions_for(class_type)
-+            if attr in special_functions:
-+              val = special_functions[attr]
-               # If our previous statment was a Call, then send back a tuple of the callable and
-               # the evaluated item, and it will make the call; perhaps also adding other arguments
-               # only it knows about.

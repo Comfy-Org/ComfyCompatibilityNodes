@@ -1,12 +1,15 @@
 // The "Power Lora Loader (rgthree) (Compat)" stand-in. It runs on rgthree-comfy's own modules, loaded when its type
 // registers, and copies from rgthree-comfy at bc48c6a (MIT, see LICENSE) only what rgthree doesn't export: the node's
-// methods and its two row widgets, from web/comfyui/power_lora_loader.js, and the help text. If any module or name
-// it needs is missing, it leaves the node as ComfyUI builds it and says so in the console.
+// methods and its two row widgets, from web/comfyui/power_lora_loader.js, and the help text, edited to name the node
+// menu's "LoRA rows". If any module or name it needs is missing, the node keeps each saved row unedited, with no
+// controls, shows that rgthree-comfy didn't load, and the console names what is missing.
 // Limits: a swap to or from the original keeps the rows only on a frontend that configures the swapped node from the
 // saved one (FRONT-5193), so this folder ships with or after that. Until rgthree takes upstream.patch, Power Puter
 // doesn't see the stand-in, and dropping a workflow onto it finds the node only if the row counts match. Left out:
 // rgthree's nodeCreated extension hook, key events other than '?', onModeChange, the configuring flag, the
-// structured clone of properties in clone(), and the initial 1.5x width.
+// structured clone of properties in clone(), the initial 1.5x width, and the RgthreeBaseNode fields these methods
+// don't read. Changed: onAdded configures from the API JSON at once, where rgthree waits 16 ms, and Remove calls the
+// frontend's removeWidget (powerLoraRows.js).
 import { app } from '../../../scripts/app.js'
 import { originalModule, originalRoute, scopedExtension } from '../compatExtension.js'
 import { isLoraRow, loraRowItems, loraRowsEntry } from './powerLoraRows.js'
@@ -58,6 +61,8 @@ export function missingFromRgthree(m) {
     ['utils_canvas.js fitString', m.canvas?.fitString],
     ['utils_canvas.js isLowQuality', m.canvas?.isLowQuality],
     ['utils_widgets.js RgthreeBaseWidget', m.widgets?.RgthreeBaseWidget],
+    ['utils_widgets.js RgthreeBaseWidget.prototype.cancelMouseDown', m.widgets?.RgthreeBaseWidget?.prototype?.cancelMouseDown],
+    ['utils_widgets.js RgthreeBaseWidget.prototype.onMouseUp', m.widgets?.RgthreeBaseWidget?.prototype?.onMouseUp],
     ['utils_widgets.js RgthreeBetterButtonWidget', m.widgets?.RgthreeBetterButtonWidget],
     ['utils_widgets.js RgthreeDividerWidget', m.widgets?.RgthreeDividerWidget],
     ['utils_menu.js showLoraChooser', m.menu?.showLoraChooser],
@@ -540,6 +545,32 @@ function patchPowerLoraLoader(nodeType, m) {
   }
 }
 
+function keepRowsWithoutRgthree(nodeType) {
+  const proto = nodeType.prototype
+  const { onNodeCreated, configure } = proto
+  proto.onNodeCreated = function () {
+    const result = onNodeCreated?.apply(this, arguments)
+    this.serialize_widgets = true
+    this.addCustomWidget({
+      type: 'button',
+      name: "rgthree-comfy didn't load: rows kept, not editable",
+      value: null,
+      options: { serialize: false },
+      callback() {}
+    })
+    return result
+  }
+  proto.configure = function (info) {
+    for (const widget of this.widgets?.filter((widget) => widget.name.startsWith('lora_')) ?? [])
+      this.removeWidget(widget)
+    configure.call(this, { ...info, widgets_values: [] })
+    const rows = (info.widgets_values ?? []).filter((value) => value?.lora !== undefined)
+    rows.forEach((value, index) =>
+      this.addCustomWidget({ type: 'rgthree-lora-row', name: `lora_${index + 1}`, value: { ...value }, options: {} })
+    )
+  }
+}
+
 app.registerExtension(
   scopedExtension({
     pack: 'rgthree-comfy',
@@ -549,7 +580,8 @@ app.registerExtension(
       const modules = await loadRgthree()
       const missing = missingFromRgthree(modules)
       if (missing.length) {
-        console.error(`${TYPE}: left as ComfyUI builds it; the loaded rgthree-comfy lacks ${missing.join(', ')}`)
+        console.error(`${TYPE}: keeps its rows unedited; the loaded rgthree-comfy lacks ${missing.join(', ')}`)
+        keepRowsWithoutRgthree(nodeType)
         return
       }
       patchPowerLoraLoader(nodeType, modules)
