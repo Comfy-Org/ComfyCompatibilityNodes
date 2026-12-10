@@ -209,10 +209,33 @@ test('refuses widget augmentations the frontend would drop or that reach past it
     () => scopedExtension({ pack: 'p', name: 'n', types: ['A (Compat)'], widgetAugmentations: { ...hint } }),
     /Comfy\.Compat\.p\.n: widgetAugmentations must be a list/
   )
+  assert.throws(
+    () => scopedExtension({ pack: 'p', name: 'n', types: ['A (Compat)'], widgetAugmentations: null }),
+    /widgetAugmentations must be a list/
+  )
   assert.throws(scoped(null), /must be an object/)
   assert.throws(scoped('h'), /must be an object/)
+  assert.throws(
+    () =>
+      scopedExtension({
+        pack: 'p',
+        name: 'n',
+        types: ['A (Compat)'],
+        widgetAugmentations: [, { ...hint, id: 'h', target }]
+      }),
+    /must be an object/
+  )
   assert.throws(scoped({ ...hint, target }), /needs a non-empty string id/)
   assert.throws(scoped({ ...hint, id: '', target }), /needs a non-empty string id/)
+  assert.throws(scoped({ ...hint, id: 3, target }), /needs a non-empty string id/)
+  assert.throws(
+    scoped({ id: 'h', kind: 'text-action', label: 'Trim', target }),
+    /h needs transform to be a function/
+  )
+  assert.throws(
+    scoped({ id: 'h', kind: 'path-completion', parent: String, target }),
+    /h needs suggest to be a function/
+  )
   assert.throws(scoped({ ...hint, id: 'h', target }, { ...hint, id: 'h', target }), /h is listed twice/)
   assert.throws(scoped({ ...hint, id: 'h', kind: 'menu', target }), /h has an unknown kind/)
   assert.throws(scoped({ id: 'h', kind: 'hint', text: 'x', target }), /h needs text to be a function/)
