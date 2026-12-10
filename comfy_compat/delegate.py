@@ -5,7 +5,6 @@ import copy
 import dataclasses
 import functools
 import importlib
-import inspect
 import sys
 import types
 from typing import Callable, Mapping
@@ -76,10 +75,14 @@ def _drop_widget_types(value) -> None:
     elif isinstance(value, dict):
         for key, child in value.items():
             if key in ("required", "optional") and isinstance(child, dict):
-                for spec in child.values():
-                    if isinstance(spec, (list, tuple)) and len(spec) > 1 and isinstance(spec[1], dict):
-                        spec[1].pop("widgetType", None)
+                _drop_input_widget_types(child)
             _drop_widget_types(child)
+
+
+def _drop_input_widget_types(inputs: dict) -> None:
+    for spec in inputs.values():
+        if isinstance(spec, (list, tuple)) and len(spec) > 1 and isinstance(spec[1], dict):
+            spec[1].pop("widgetType", None)
 
 
 class _CoreWidgetInputTypes(_FromOriginal):
@@ -107,6 +110,30 @@ class _ReadOnUse:
 
 
 V3_HOOKS = ("validate_inputs", "fingerprint_inputs", "check_lazy_status")
+
+
+def _refused_hooks(original: type) -> list[str]:
+    """The hooks original defines that a V3 stand-in would not have."""
+    from comfy_api.internal import first_real_override
+
+    hooks = [hook for hook in V3_HOOKS if first_real_override(original, hook) is not None]
+    return hooks + (["IS_CHANGED"] if hasattr(original, "IS_CHANGED") else [])
+
+
+def _execute_on_original_clone(node: CompatNode, original: type, hidden, overrides_module: str) -> Callable:
+    """The original's execute, or node.execute from overrides_module, on a locked clone of original holding hidden."""
+    from comfy_api.internal import lock_class
+
+    clone = original.PREPARE_CLASS_CLONE(None)
+    clone.hidden = hidden
+    if node.execute is None:
+        run = original.execute.__func__
+    else:
+        override = getattr(importlib.import_module(overrides_module), node.execute, None)
+        if not callable(override):
+            raise AttributeError(f"{node.compat_type}: no function {node.execute} in {overrides_module}")
+        run = functools.partial(override, sys.modules[original.__module__])
+    return types.MethodType(run, lock_class(clone))
 
 
 def make_delegate_class(
@@ -153,13 +180,11 @@ def make_delegate_class(
 def _make_v3_class(node: CompatNode, resolve_original: Callable[[], type], overrides_module: str) -> type:
     """An io.ComfyNode whose schema is the original's under the stand-in's id, and whose execute is the original's,
     run on a locked clone of the original that holds the stand-in's hidden inputs."""
-    from comfy_api.internal import first_real_override, lock_class
     from comfy_api.latest import io
 
     def resolve_v3_original() -> type:
         original = resolve_original()
-        hooks = [hook for hook in V3_HOOKS if first_real_override(original, hook) is not None]
-        hooks += ["IS_CHANGED"] if hasattr(original, "IS_CHANGED") else []
+        hooks = _refused_hooks(original)
         if hooks:
             raise AttributeError(f"{node.original_type} defines {', '.join(hooks)}, which V3 stand-ins don't support")
         return original
@@ -172,17 +197,7 @@ def _make_v3_class(node: CompatNode, resolve_original: Callable[[], type], overr
         return resolve_v3_original().INPUT_TYPES()
 
     def execute(owner: type) -> Callable:
-        original = resolve_v3_original()
-        clone = original.PREPARE_CLASS_CLONE(None)
-        clone.hidden = owner.hidden
-        if node.execute is None:
-            run = inspect.getattr_static(original, "execute").__func__
-        else:
-            override = getattr(importlib.import_module(overrides_module), node.execute, None)
-            if not callable(override):
-                raise AttributeError(f"{node.compat_type}: no function {node.execute} in {overrides_module}")
-            run = functools.partial(override, sys.modules[original.__module__])
-        return types.MethodType(run, lock_class(clone))
+        return _execute_on_original_clone(node, resolve_v3_original(), owner.hidden, overrides_module)
 
     return type(
         f"Compat_{node.compat_type}",
