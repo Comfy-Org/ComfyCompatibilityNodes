@@ -17,6 +17,7 @@ Each folder can carry a patch for the original pack (`compat/<pack id>/upstream.
 ## Requirements
 - ComfyUI with the `compatibility` node replacement kind (stacked on Comfy-Org/ComfyUI#17871).
 - A ComfyUI frontend that offers compatibility replacements (stacked on Comfy-Org/ComfyUI_frontend#24054 and #23917).
+- `compat/rgthree-comfy/`'s "LoRA rows" menu nests a submenu in a submenu, which the Nodes 2.0 menu shows from ComfyUI frontend #23442 (about v1.61.12) on.
 - The original pack must be installed. A folder whose original pack is missing registers nothing.
 
 ## Layout
