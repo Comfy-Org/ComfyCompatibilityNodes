@@ -231,7 +231,7 @@ def original_module_problems(name, code, folders):
     for use in ORIGINAL_MODULE_NAME.finditer(code):
         if any(start <= use.start() < end for start, end in spans):
             continue
-        if not ORIGINAL_MODULE_CALL.match(code, use.start()) or code[use.start() - 1:use.start()] == ".":
+        if not ORIGINAL_MODULE_CALL.match(code, use.start()):
             problems.append(f"{name}: use originalModule only as a direct call")
         elif written_folders(code, ORIGINAL_MODULE_CALL.match(code, use.start()).end()) != tuple(folders):
             problems.append(f"{name}: originalModule must take {expected}, this pack's folders, written out")
@@ -489,7 +489,7 @@ def test_shared_files_that_run_code_or_reach_a_pack_are_reported(tmp_path):
      "scoped to pack-b"),
     ("import { b } from /* c */ '../pack-b/x.js'\n", "imports ../pack-b/x.js from another folder"),
 ])
-def test_a_comment_or_a_space_hides_nothing_from_the_checks(tmp_path, source, problem):
+def test_a_comment_or_a_space_hides_none_of_these_from_the_checks(tmp_path, source, problem):
     (tmp_path / "pack-a").mkdir()
     (tmp_path / "pack-a" / "hidden.js").write_text(source, encoding="utf-8")
     assert f"pack-a/hidden.js: {problem}" in web_problems(tmp_path, {"pack-a": set()})

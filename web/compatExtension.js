@@ -67,8 +67,9 @@ function isEntryFor(extension, folder, file) {
   return path === file && decodeURIComponent(quotedFolder).toLowerCase() === folder.toLowerCase()
 }
 
-/** The instance of the original's module `file` (a plain path) that the extension loader imported from one of `folders`, else null.
- *  Rejects on bad arguments; a failure to list or import warns and gives null. */
+/** The instance of the original's module `file` (a plain path) that the extension loader
+ *  imported from one of `folders`, else null. Rejects on bad arguments; a failure to list or
+ *  import warns and gives null. */
 export async function originalModule(folders, file) {
   if (!Array.isArray(folders) || !folders.length || folders.some((folder) => typeof folder !== 'string' || !folder))
     throw new Error("originalModule: folders must list the original's folder names")
