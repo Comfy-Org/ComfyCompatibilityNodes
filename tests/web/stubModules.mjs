@@ -15,7 +15,8 @@ export async function resolve(specifier, context, nextResolve) {
     const path = Object.keys(stubs.paths).find((path) => pathname.endsWith(path))
     if (path) return served(stubs.paths[path])
   }
-  return asModule((await nextResolve(specifier, context)).url)
+  const resolved = await nextResolve(specifier, context)
+  return stubs.esmUnder.some((dir) => resolved.url.startsWith(dir)) ? { ...resolved, format: 'module' } : resolved
 }
 `
 

@@ -82,13 +82,12 @@ test('a row menu built before its row was removed changes nothing', () => {
   assert.deepEqual(names(), ['divider', 'PowerLoraLoaderHeaderWidget', 'lora_1', 'divider', '➕ Add Lora'])
 })
 
-test('a row menu built before its row was toggled elsewhere does what its label says', () => {
+test("a row menu built before its row was toggled elsewhere flips the row's current state, as rgthree's does", () => {
   const { node, canvas, row } = loader('a')
   const staleOff = loraRowItems(node, row('a'), canvas, moveArrayItem).find((entry) => entry?.content.includes('Toggle'))
   loraRowItems(node, row('a'), canvas, moveArrayItem).find((entry) => entry?.content.includes('Toggle')).callback()
   staleOff.callback()
-  assert.equal(staleOff.content, '⚫ Toggle Off')
-  assert.equal(row('a').value.on, false)
+  assert.equal(row('a').value.on, true)
 })
 
 test('a row menu built before another row was removed moves among the rows now present', () => {

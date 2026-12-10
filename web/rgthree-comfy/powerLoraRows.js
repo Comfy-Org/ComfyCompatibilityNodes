@@ -1,5 +1,7 @@
-// The Power Lora Loader stand-in's row menu: rgthree-comfy's row items (web/comfyui/power_lora_loader.js at bc48c6a,
-// MIT, see LICENSE), each one canvas change, and the "LoRA rows" node menu entry that lists them per row.
+// The Power Lora Loader stand-in's row menu: rgthree-comfy's row items (web/comfyui/power_lora_loader.js, MIT, see
+// LICENSE) as compat/rgthree-comfy/upstream.patch makes them, and the "LoRA rows" node menu entry that lists them per
+// row. One difference: Remove calls the node's removeWidget, which on the stand-in is the frontend's, so the frontend
+// drops the row's state too; rgthree's node removes the widget from the list itself.
 import { rowsSubmenu } from '../shared/rowMenu.js'
 
 export function isLoraRow(widget) {
@@ -23,14 +25,13 @@ export function loraRowItems(node, widget, canvas, moveArrayItem) {
   const move = (step) => () => {
     if (hasRowBeside(node, widget, step)) moveArrayItem(node.widgets, widget, node.widgets.indexOf(widget) + step)
   }
-  const on = widget.value.on
   return [
     { content: 'ℹ️ Show Info', callback: () => widget.showLoraInfoDialog() },
     null,
     {
-      content: `${on ? '⚫' : '🟢'} Toggle ${on ? 'Off' : 'On'}`,
+      content: `${widget.value.on ? '⚫' : '🟢'} Toggle ${widget.value.on ? 'Off' : 'On'}`,
       callback: change(() => {
-        widget.value.on = !on
+        widget.value.on = !widget.value.on
       })
     },
     { content: '⬆️ Move Up', disabled: !hasRowBeside(node, widget, -1), callback: change(move(-1)) },
