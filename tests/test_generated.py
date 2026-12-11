@@ -1,7 +1,9 @@
 import re
 
+import generate
 import pytest
 
+from ComfyCompatibilityNodes.comfy_compat.pack_folders import PACK_FOLDERS_FILE, render_pack_folders
 from ComfyCompatibilityNodes.comfy_compat.patch_index import (
     PATCHES,
     global_modules,
@@ -19,6 +21,28 @@ PACKS = load_packs(PACKAGE, ROOT / "compat")
 def test_patches_index_is_up_to_date():
     expected = render_patches(PACKS, global_modules(ROOT))
     assert (ROOT / PATCHES).read_text(encoding="utf-8") == expected, "run python scripts/generate.py"
+
+
+def test_pack_folders_map_is_up_to_date():
+    assert (ROOT / PACK_FOLDERS_FILE).read_text(encoding="utf-8") == render_pack_folders(PACKS), (
+        "run python scripts/generate.py")
+
+
+def test_generate_writes_the_patch_index_and_the_pack_folders_map(tmp_path):
+    (tmp_path / "web").mkdir()
+    generate.main(tmp_path)
+    assert (tmp_path / PATCHES).read_text(encoding="utf-8") == render_patches(PACKS)
+    assert (tmp_path / PACK_FOLDERS_FILE).read_text(encoding="utf-8") == render_pack_folders(PACKS)
+
+
+def test_pack_folders_map_lists_each_packs_folders_cnr_id_first():
+    pack = CompatPack(
+        cnr_id="comfy-mtb",
+        other_folders=["comfy_mtb"],
+        upstream=Upstream(repo="https://example.invalid/pack", base_commit="a" * 40),
+        nodes=[CompatNode(original_type="A", compat_type="A (Compat)", issue="i")],
+    )
+    assert '  "comfy-mtb": ["comfy-mtb", "comfy_mtb"],' in render_pack_folders([pack]).splitlines()
 
 
 def example(state):
