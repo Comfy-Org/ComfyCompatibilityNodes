@@ -5,6 +5,8 @@ Base commit: e5b4fe12eddd114164b74e1898f6d7150ee34762 (version 0.7.129), the acc
 ## What breaks
 **(Deno) Resize Box** (`DenoResolutionSetup`): in Preset Ratio and Keep Input Ratio modes the node hides `width` and `height` by setting their type to `converted-widget` and their `computeSize` to `[0, -4]`, without setting `hidden`. The classic canvas collapses those rows. Nodes 2.0 treats a widget as hidden only through `hidden`, so it still gives each one a socket row, and the node is about 50 px taller than on the classic canvas, with two empty rows between `megapixels` and `divisible_by`.
 
+**RTX Video Super Resolution (2 Pass)** (`DenoRTXVFXVideoFinisher`): its panel drives nine backend widgets (`first_pass`, `first_quality`, `upscale_pass`, `upscale_quality`, `resize_type`, `scale`, `width`, `height`, `ratio_preset`). `setWidgetVisible(widget, false)` collapses each with `computeSize` `[0, -4]` and sets `hidden = false`. The classic canvas collapses those rows. Nodes 2.0 shows all nine as rows under the panel, so the node is about 200 px taller and the user sees each setting twice (RC3 layout survey: visible=false on classic, visible=true on Nodes 2.0).
+
 **LTX Sequencer** (`DenoLTXSequencer`): a new node is created at the height of all its widgets, including the 200 dynamic frame, second and strength widgets (3864 px). Its own fit, `fitSequencerVisibleSize`, returns early on Nodes 2.0, on the assumption that the app shrinks the node. The app keeps an explicit size on both renderers: a KSampler set to 3864 px keeps that height on the classic canvas and on Nodes 2.0 after its widgets are removed without `setSize`. So the node stays 3864 px tall on Nodes 2.0, against 375 px on the classic canvas.
 
 **Multi Image Loader → LTX Sequencer count** (`DenoMultiImageLoader`): the loader refreshes its state from its widgets (`syncLoaderStateFromWidget`: the cards, `_denoImageCount` and the push to connected Sequencers) only from `onDrawBackground` and two timers at creation. Nodes 2.0 never calls `onDrawBackground` for a node, so when `image_paths` or `disabled_image_paths` changes outside the card UI (a programmatic change, an extension, a store write), the cards and the Sequencer's `num_images` stay stale. A card click works, because it calls `setDisabledPaths` directly. Undo, paste and load recreate the node, and the loader's two creation timers (50 and 250 ms) re-sync it then, so those work but only through those timers.
@@ -19,6 +21,8 @@ Base commit: e5b4fe12eddd114164b74e1898f6d7150ee34762 (version 0.7.129), the acc
 
 ## What the author should change
 Resize Box: set `widget.hidden = true` whenever `toggleWidget` hides a widget, and restore the previous value when it shows it again. Before this change, only the crop widgets, which use the hard hide, set `hidden`. The type and `computeSize` changes stay as they were, so the classic canvas is unchanged.
+
+RTX Video Super Resolution: `setWidgetVisible(widget, false)` sets `hidden = true` instead of `false`. Showing a widget already restores the value saved before the first hide. `computeSize` and the type are unchanged, so the classic canvas, which already collapsed these rows, is unchanged.
 
 LTX Sequencer: on Nodes 2.0, `fitSequencerVisibleSize` shrinks the node to `computeSize()` height unless the user has resized it, using the existing auto-sizing flag so the shrink doesn't count as a manual resize. It still never grows the node.
 
@@ -38,7 +42,7 @@ Undo: each user edit runs between `app.canvas.emitBeforeChange()` and `emitAfter
 
 Image paste, a fix over the original, which took every image paste for every selected loader: the listener exists only while the node is in a graph (added in `onAdded`, or at setup when the node is already in one, and removed in `onRemoved`), and it acts only when the node is the only selected node and the clipboard holds an image. Any other paste is left alone, with no `preventDefault`, so pasting nodes on the canvas still works.
 
-All of these are in `upstream.patch` (`web/js/deno_res_helper.js`, `web/js/deno_extra_nodes.js`, `web/js/deno_minimax_h3_audio.js` and `web/js/deno_video_compare.js`). Red/green evidence for the loader sync: `probe.denoSync.spec.ts` (DIRK4), pending.
+All of these are in `upstream.patch` (`web/js/deno_res_helper.js`, `web/js/deno_rtx_vfx_video_finisher.js`, `web/js/deno_extra_nodes.js`, `web/js/deno_minimax_h3_audio.js` and `web/js/deno_video_compare.js`). Red/green evidence for the loader sync: `probe.denoSync.spec.ts` (DIRK4), pending.
 
 ## Stand-ins
 Until the author ships the patch, `DenoResolutionSetup (Compat)`, `DenoLTXSequencer (Compat)`, `DenoMultiImageLoader (Compat)`, `DenoMiniMaxH3ReferenceImageLoader (Compat)` and `DenoVideoCompare (Compat)` carry the same fixes, and `DenoMiniMaxH3ReferenceToVideo (Compat)` carries the patch's H3 audio recognition (below). Their frontend code is in `web/comfyui-deno-custom-nodes/`, copied from the pinned pack under its GPL-3.0 license (`LICENSE` there; each file says what changed):

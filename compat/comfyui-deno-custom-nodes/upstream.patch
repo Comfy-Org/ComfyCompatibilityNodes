@@ -1,20 +1,22 @@
-From c849956ea844f0e6902a20815d4ed5ad3f76d169 Mon Sep 17 00:00:00 2001
+From b70682d39629f57985e609afdd4bbfe95db5ab94 Mon Sep 17 00:00:00 2001
 From: Comfy Compatibility <compat@comfy.org>
-Date: Thu, 10 Dec 2026 08:00:47 -0800
-Subject: [PATCH] Give Resize Box's collapsed size widgets no row, fit LTX
+Date: Fri, 11 Dec 2026 15:22:43 -0800
+Subject: [PATCH] Give Resize Box's collapsed size widgets no row, hide the RTX
+ Video Super Resolution panel's backend widgets on Nodes 2.0, fit LTX
  Sequencer to its rows on Nodes 2.0, keep the loaders, the H3 audio panel and
  Video Compare in sync without drawing, record loader edits as undo steps,
  take an image paste only for the one selected loader, and recognise the H3
  reference loader by its interface
 
 ---
- deno_minimax_h3_reference.py    |  23 +++-
- tests/test_minimax_h3_audio.py  |  40 +++++++
- web/js/deno_extra_nodes.js      | 182 +++++++++++++++++++++++++++++---
- web/js/deno_minimax_h3_audio.js |  35 +++++-
- web/js/deno_res_helper.js       |   6 +-
- web/js/deno_video_compare.js    |  28 +++--
- 6 files changed, 282 insertions(+), 32 deletions(-)
+ deno_minimax_h3_reference.py          |  23 +++-
+ tests/test_minimax_h3_audio.py        |  40 ++++++
+ web/js/deno_extra_nodes.js            | 182 +++++++++++++++++++++++---
+ web/js/deno_minimax_h3_audio.js       |  35 ++++-
+ web/js/deno_res_helper.js             |   6 +-
+ web/js/deno_rtx_vfx_video_finisher.js |   2 +-
+ web/js/deno_video_compare.js          |  28 ++--
+ 7 files changed, 283 insertions(+), 33 deletions(-)
 
 diff --git a/deno_minimax_h3_reference.py b/deno_minimax_h3_reference.py
 index 6881343..a78af4f 100644
@@ -478,6 +480,19 @@ index dff623c..60706db 100644
              widget.type = "hidden";
              widget.draw = () => {};
              if (widget.element) {
+diff --git a/web/js/deno_rtx_vfx_video_finisher.js b/web/js/deno_rtx_vfx_video_finisher.js
+index 6be95d6..5036e97 100644
+--- a/web/js/deno_rtx_vfx_video_finisher.js
++++ b/web/js/deno_rtx_vfx_video_finisher.js
+@@ -775,7 +775,7 @@ function setWidgetVisible(widget, visible) {
+     }
+     widget.computeSize = () => [0, -4];
+     widget.type = widget.__denoFinisherOriginalType || widget.type;
+-    widget.hidden = false;
++    widget.hidden = true;
+     widget.__denoFinisherVisuallyCollapsed = true;
+ }
+ 
 diff --git a/web/js/deno_video_compare.js b/web/js/deno_video_compare.js
 index cfacdfd..048057d 100644
 --- a/web/js/deno_video_compare.js
