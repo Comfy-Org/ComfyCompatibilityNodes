@@ -1,0 +1,17 @@
+path: /Users/ben/popbot/workspaces/dirk4/work/mtb-src
+HEAD: b35b5d8a17c0d59e80a8b3627b679c2c1003d04f
+branch: HEAD
+origin: /Users/ben/popbot/workspaces/dirk5/upstream/comfy-mtb
+git-dir: /Users/ben/popbot/workspaces/dirk4/work/mtb-src/.git
+subject: fix: whisper transcription compatibility with newer transformers (#274) (drbaph, 2026-07-04)
+
+recent commits:
+b35b5d8 2026-07-04 drbaph fix: whisper transcription compatibility with newer transformers (#274)
+6d5fd74 2026-06-28 carlostsai fix: typo on vitmatte torch script name (#276)
+b705a17 2026-03-19 Anderson Yan fix: add retry  to LoadImageFromURL
+00fbad3 2026-01-10 Mel Massadian docs: remove deprecation
+6cbe294 2026-01-05 Benjamin Gregg Fix Deepcopy Error
+eabe43d 2025-09-07 Mel Massadian fix: 🐛 add missing widgetTypes for COLOR
+1c99a1c 2025-09-06 Austin Mroz Set widgetType for COLOR widgets
+426cdf5 2025-09-06 Mel Massadian fix: 🐛 temporary fix for COLOR
+local commits: 0

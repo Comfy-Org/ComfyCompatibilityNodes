@@ -1,0 +1,126 @@
+From 50f81a81e2d5d0deca6a98b700db667b1136184d Mon Sep 17 00:00:00 2001
+From: benjcooley <benjcooley@gmail.com>
+Date: Thu, 10 Dec 2026 04:44:00 -0800
+Subject: [PATCH 32/45] test: accept only a WON'T FIX decision as an acceptance
+ skip
+
+Skips are now only rows decided as won't fix, but any string was accepted
+as a skip reason, so a skip of another kind could come back unnoticed. A
+requirement's punted reason now has the type `WON'T FIX: ...`, and a
+layout baseline entry whose punted reason lacks that prefix is rejected
+when the baseline is read.
+---
+ .../nodes2Acceptance/acceptancePage.test.ts         |  8 ++++++--
+ .../reporters/nodes2Acceptance/layoutBaseline.ts    |  7 +++++--
+ .../nodes2Acceptance/layoutGallery.test.ts          | 13 +++++++++++++
+ .../reporters/nodes2Acceptance/requirements.ts      |  5 ++++-
+ 4 files changed, 28 insertions(+), 5 deletions(-)
+
+diff --git a/browser_tests/reporters/nodes2Acceptance/acceptancePage.test.ts b/browser_tests/reporters/nodes2Acceptance/acceptancePage.test.ts
+index dd2a497330..4c1322cf37 100644
+--- a/browser_tests/reporters/nodes2Acceptance/acceptancePage.test.ts
++++ b/browser_tests/reporters/nodes2Acceptance/acceptancePage.test.ts
+@@ -102,7 +102,11 @@ describe('acceptanceItems', () => {
+         section(PACKS, [
+           row('pass', { text: 'fixed', priority: 'NICE' }),
+           row('fail', { text: 'broken', priority: 'NICE' }),
+-          row('fail', { text: 'accepted', priority: 'NICE', punted: 'Minor' })
++          row('fail', {
++            text: 'accepted',
++            priority: 'NICE',
++            punted: "WON'T FIX: minor"
++          })
+         ])
+       ])
+     ).toEqual([
+@@ -118,7 +122,7 @@ describe('acceptanceItems', () => {
+     [
+       'accepted as only slightly different',
+       true,
+-      broken({ punted: 'Minor' }),
++      broken({ punted: "WON'T FIX: minor" }),
+       'SKIP',
+       false
+     ]
+diff --git a/browser_tests/reporters/nodes2Acceptance/layoutBaseline.ts b/browser_tests/reporters/nodes2Acceptance/layoutBaseline.ts
+index 7d2f8e87f6..7058ad3cc5 100644
+--- a/browser_tests/reporters/nodes2Acceptance/layoutBaseline.ts
++++ b/browser_tests/reporters/nodes2Acceptance/layoutBaseline.ts
+@@ -7,6 +7,7 @@ import {
+   couldDetect,
+   layoutFindings
+ } from '@e2e/reporters/nodes2Acceptance/layout'
++import type { WontFix } from '@e2e/reporters/nodes2Acceptance/requirements'
+ 
+ export interface BaselineEntry {
+   pack: string
+@@ -15,7 +16,7 @@ export interface BaselineEntry {
+   status: 'broken' | 'by-design'
+   summary: string
+   ticket?: string | null
+-  punted?: string
++  punted?: WontFix
+   causes?: string[]
+ }
+ 
+@@ -62,7 +63,9 @@ function isBaselineEntry(value: unknown): value is BaselineEntry {
+     FINDING_KINDS.has(entry.kind) &&
+     (entry.status === 'broken' || entry.status === 'by-design') &&
+     typeof entry.summary === 'string' &&
+-    (entry.punted === undefined || typeof entry.punted === 'string') &&
++    (entry.punted === undefined ||
++      (typeof entry.punted === 'string' &&
++        entry.punted.startsWith("WON'T FIX: "))) &&
+     (entry.causes === undefined ||
+       (Array.isArray(entry.causes) &&
+         entry.causes.every((code) => typeof code === 'string')))
+diff --git a/browser_tests/reporters/nodes2Acceptance/layoutGallery.test.ts b/browser_tests/reporters/nodes2Acceptance/layoutGallery.test.ts
+index 3d7e8d2f43..159d028996 100644
+--- a/browser_tests/reporters/nodes2Acceptance/layoutGallery.test.ts
++++ b/browser_tests/reporters/nodes2Acceptance/layoutGallery.test.ts
+@@ -191,6 +191,19 @@ describe('readBaseline', () => {
+       readBaseline({ entries: [{ ...entry(), kind: 'wobbly' }] })
+     ).toThrow('Invalid baseline entries')
+   })
++
++  it('rejects a skip that is not a decision not to fix', () => {
++    expect(
++      readBaseline({
++        entries: [entry({ punted: "WON'T FIX: minor (Ben, 1 Dec)" })]
++      })
++    ).toEqual([entry({ punted: "WON'T FIX: minor (Ben, 1 Dec)" })])
++    expect(() =>
++      readBaseline({
++        entries: [{ ...entry(), punted: 'fixed by the upstream patch' }]
++      })
++    ).toThrow('Invalid baseline entries')
++  })
+ })
+ 
+ describe('surveyTotals', () => {
+diff --git a/browser_tests/reporters/nodes2Acceptance/requirements.ts b/browser_tests/reporters/nodes2Acceptance/requirements.ts
+index 5164560b73..ea509dede7 100644
+--- a/browser_tests/reporters/nodes2Acceptance/requirements.ts
++++ b/browser_tests/reporters/nodes2Acceptance/requirements.ts
+@@ -6,6 +6,9 @@ export interface TestRef {
+ 
+ export type Priority = 'MUST' | 'SHOULD' | 'NICE' | 'TBD'
+ 
++/** A decision not to fix: "WON'T FIX: <reason> (<who decided>, <date>)". */
++export type WontFix = `WON'T FIX: ${string}`
++
+ export interface Requirement {
+   group: string
+   text: string
+@@ -15,7 +18,7 @@ export interface Requirement {
+   priority?: Priority
+   ticket?: string
+   notGating?: string
+-  punted?: string
++  punted?: WontFix
+   nodeTypes?: string[]
+   causes?: string[]
+ }
+-- 
+2.50.1 (Apple Git-155)
+

@@ -1,0 +1,42 @@
+From 42607f33b36f39794754c6b34997f7e2fdec81e5 Mon Sep 17 00:00:00 2001
+From: benjcooley <benjcooley@gmail.com>
+Date: Wed, 9 Dec 2026 22:05:19 -0800
+Subject: [PATCH 03/15] test: look for the Preset Text error outline in the
+ colour it is drawn
+
+strokeShape draws node outlines at 0.8 alpha, so the classic #E00
+error outline reaches the screen as about (196, 6, 6) over the dark
+canvas, outside the 40-per-channel tolerance around #E00. Classic runs
+found 38 such pixels where 2000 were expected; the trace's last frame
+shows the outline drawn at about (190, 0, 0).
+---
+ .../tests/nodes2Acceptance/packs.customScripts.spec.ts      | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/browser_tests/tests/nodes2Acceptance/packs.customScripts.spec.ts b/browser_tests/tests/nodes2Acceptance/packs.customScripts.spec.ts
+index 51464a99f3..772343b470 100644
+--- a/browser_tests/tests/nodes2Acceptance/packs.customScripts.spec.ts
++++ b/browser_tests/tests/nodes2Acceptance/packs.customScripts.spec.ts
+@@ -29,7 +29,7 @@ import {
+ const MATH_EXPRESSION = 'MathExpression|pysssss'
+ const MISSING_PRESET_MESSAGE = `Preset text '${MISSING_PRESET}' not found. Please fix this and queue again.`
+ const PREPARE_FAILED = 'failed while the workflow was being prepared'
+-const NODE_ERROR_RED = [238, 0, 0] as const
++const NODE_ERROR_OUTLINE_RED = [196, 6, 6] as const
+ const DODGER_BLUE = [30, 144, 255] as const
+ const MATH_RESULT = 987654321
+ 
+@@ -130,8 +130,8 @@ for (const renderer of PACK_RENDERERS) {
+         const area = padRect(await nodeScreenRect(comfyPage, presetId), 4)
+         const ringBand = padRect(area, 16)
+         const ringPixels = async () =>
+-          (await countColour(comfyPage, ringBand, NODE_ERROR_RED)) -
+-          (await countColour(comfyPage, area, NODE_ERROR_RED))
++          (await countColour(comfyPage, ringBand, NODE_ERROR_OUTLINE_RED)) -
++          (await countColour(comfyPage, area, NODE_ERROR_OUTLINE_RED))
+         const ringBefore = await ringPixels()
+         const redBefore = await countColour(comfyPage, area, RED)
+ 
+-- 
+2.50.1 (Apple Git-155)
+

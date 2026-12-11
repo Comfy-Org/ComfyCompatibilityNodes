@@ -1,0 +1,68 @@
+From fc9e6a0240c5f01ce7c143646e10233b6314a271 Mon Sep 17 00:00:00 2001
+From: benjcooley <benjcooley@gmail.com>
+Date: Wed, 9 Dec 2026 21:59:29 -0800
+Subject: [PATCH 01/15] test: keep the create time when the pre-placement
+ clean-up throws
+
+The clean-up before each placement counts toward create, so its time is
+now recorded when it throws as well. SurveyTiming.elapsedMs becomes
+required, since every survey line now carries it. The README says a
+retried pack appends its lines again.
+---
+ .../fixtures/helpers/nodes2LayoutSurvey.ts    | 19 ++++++++++++-------
+ .../tests/nodes2Acceptance/README.md          |  2 +-
+ 2 files changed, 13 insertions(+), 8 deletions(-)
+
+diff --git a/browser_tests/fixtures/helpers/nodes2LayoutSurvey.ts b/browser_tests/fixtures/helpers/nodes2LayoutSurvey.ts
+index 6a6dd17277..feb835e4fe 100644
+--- a/browser_tests/fixtures/helpers/nodes2LayoutSurvey.ts
++++ b/browser_tests/fixtures/helpers/nodes2LayoutSurvey.ts
+@@ -194,12 +194,17 @@ export async function placeSurveyNode(
+   { onSettleCapped, onElapsed }: PlacementNotes = {}
+ ): Promise<NodeId | null> {
+   const creating = performance.now()
+-  for (const page of comfyPage.page.context().pages())
+-    if (page !== comfyPage.page) await page.close()
+-  await comfyPage.page.keyboard.press('Escape')
+-  await pagePopups(comfyPage, true)
+-  const viewport = comfyPage.page.viewportSize()!
+-  await comfyPage.page.mouse.move(viewport.width - 100, viewport.height / 2)
++  try {
++    for (const page of comfyPage.page.context().pages())
++      if (page !== comfyPage.page) await page.close()
++    await comfyPage.page.keyboard.press('Escape')
++    await pagePopups(comfyPage, true)
++    const viewport = comfyPage.page.viewportSize()!
++    await comfyPage.page.mouse.move(viewport.width - 100, viewport.height / 2)
++  } catch (error) {
++    onElapsed?.('create', performance.now() - creating)
++    throw error
++  }
+   const settleRequests = trackRequests(comfyPage.page)
+   try {
+     return await addSurveyNode(comfyPage, type)
+@@ -1061,7 +1066,7 @@ export async function surveyRenderer(
+ interface SurveyTiming {
+   type: string
+   renderer: SurveyRenderer
+-  elapsedMs?: ElapsedMs
++  elapsedMs: ElapsedMs
+ }
+ 
+ /**
+diff --git a/browser_tests/tests/nodes2Acceptance/README.md b/browser_tests/tests/nodes2Acceptance/README.md
+index 2ad1108026..739a79bc51 100644
+--- a/browser_tests/tests/nodes2Acceptance/README.md
++++ b/browser_tests/tests/nodes2Acceptance/README.md
+@@ -151,7 +151,7 @@ Criteria the acceptance review marked SKIP (not important), DON’T CARE (the di
+ - **settle capped** (listed with Could not compare): the survey waits up to 5 s for the requests a node starts when it is placed, and a request was still open, so the measurement may have raced it. The row names the open URLs, and a known breakage on that node counts as not measured rather than fixed. The node stays in the usage share.
+ - **By design**: a difference accepted as intended; not counted as a problem.
+ 
+-Each node in `layout/data/<pack>.json` records `elapsedMs` for each renderer: the milliseconds spent creating, settling, measuring and probing it. Create and settle add up every placement, the probes' included, so they overlap probes. The same timings are appended to `layout/timing/<pack>.jsonl` as each node is surveyed, one line per node and renderer, so a pack that hits the test timeout still leaves them. Lines are only appended, so a folder shared by two runs holds both runs' lines.
++Each node in `layout/data/<pack>.json` records `elapsedMs` for each renderer: the milliseconds spent creating, settling, measuring and probing it. Create and settle add up every placement, the probes' included, so they overlap probes. The same timings are appended to `layout/timing/<pack>.jsonl` as each node is surveyed, one line per node and renderer, so a pack that hits the test timeout still leaves them. Lines are only appended, so the file holds every attempt's lines, retries included, and a folder shared by two runs holds both runs' lines.
+ 
+ Each flag is a measurement against Litegraph:
+ 
+-- 
+2.50.1 (Apple Git-155)
+

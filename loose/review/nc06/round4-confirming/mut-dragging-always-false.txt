@@ -1,0 +1,9 @@
+
+ RUN  v5.0.5 /Users/ben/popbot/workspaces/comfyui-frontend/dirk-dirk4-rev2-in
+
+
+ Test Files  2 passed (2)
+      Tests  123 passed (123)
+   Start at  10:27:52
+   Duration  7.28s (import 36%, setup 25%, transform 24%, environment 11%, tests 5%)
+

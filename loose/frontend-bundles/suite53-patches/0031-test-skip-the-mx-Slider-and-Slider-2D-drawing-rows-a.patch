@@ -1,0 +1,36 @@
+From 1d2ea2e4e4ebd5919a3d28ce8c1f3ce8ef592267 Mon Sep 17 00:00:00 2001
+From: benjcooley <benjcooley@gmail.com>
+Date: Thu, 10 Dec 2026 04:43:29 -0800
+Subject: [PATCH 31/45] test: skip the mx Slider and Slider 2D drawing rows as
+ won't fix
+
+The requirement for mx Slider and Slider 2D is skipped as won't fix, but
+the two layout baseline entries for the same nodes not drawing were not,
+so they still blocked shipping. They now carry the same decision.
+---
+ browser_tests/fixtures/data/nodes2LayoutBaseline.json | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/browser_tests/fixtures/data/nodes2LayoutBaseline.json b/browser_tests/fixtures/data/nodes2LayoutBaseline.json
+index ad712643fc..c96ef59a2f 100644
+--- a/browser_tests/fixtures/data/nodes2LayoutBaseline.json
++++ b/browser_tests/fixtures/data/nodes2LayoutBaseline.json
+@@ -647,6 +647,7 @@
+       "kind": "drawingMissing",
+       "status": "broken",
+       "summary": "The slider is not drawn and a drag updates only the stored property, not the widgets.",
++      "punted": "WON'T FIX: the mx pack is not worth fixing (Alex, recorded by Ben, 10 Dec)",
+       "ticket": "FRONT-4441",
+       "causes": ["NC-01", "NC-02"]
+     },
+@@ -1183,6 +1184,7 @@
+       "kind": "drawingMissing",
+       "status": "broken",
+       "summary": "The slider track, knob and value are not drawn, so the node is an empty card and the user cannot see or set the value.",
++      "punted": "WON'T FIX: the mx pack is not worth fixing (Alex, recorded by Ben, 10 Dec)",
+       "ticket": "FRONT-4441",
+       "causes": ["NC-01", "NC-02"]
+     },
+-- 
+2.50.1 (Apple Git-155)
+

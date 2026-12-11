@@ -1,0 +1,41 @@
+From 03bb9e5f0cb25eea2455162752e9191818a143fc Mon Sep 17 00:00:00 2001
+From: benjcooley <benjcooley@gmail.com>
+Date: Thu, 10 Dec 2026 04:42:51 -0800
+Subject: [PATCH 30/45] test: give the Preset Text Use Everywhere check its own
+ acceptance row
+
+The Preset Text row mapped two tests, and the Use Everywhere one exists
+only when the upstream patches are applied. Run A never has it, so once
+the row was no longer punted it read NO RESULT and blocked in Run A
+whatever the main test showed. The Use Everywhere test now has its own
+row, which says it runs only with the upstream patches.
+---
+ .../reporters/nodes2Acceptance/requirements.ts       | 12 +++++++++++-
+ 1 file changed, 11 insertions(+), 1 deletion(-)
+
+diff --git a/browser_tests/reporters/nodes2Acceptance/requirements.ts b/browser_tests/reporters/nodes2Acceptance/requirements.ts
+index 7cc10b6733..5164560b73 100644
+--- a/browser_tests/reporters/nodes2Acceptance/requirements.ts
++++ b/browser_tests/reporters/nodes2Acceptance/requirements.ts
+@@ -535,7 +535,17 @@ const PACKS: Requirement[] = [
+     tests: [
+       t(
+         'Preset Text missing its preset at queue time shows the node error and an Errors panel entry'
+-      ),
++      )
++    ]
++  },
++  {
++    group: 'comfyui-custom-scripts',
++    text: 'Preset Text missing-preset message through Use Everywhere',
++    causes: ['NC-10'],
++    priority: 'NICE',
++    notTested:
++      'Runs only with the upstream patches applied (NODES2_ACCEPTANCE_UPSTREAM_PATCHES).',
++    tests: [
+       t(
+         "Preset Text's missing-preset message reaches the Errors panel when Use Everywhere passes it on"
+       )
+-- 
+2.50.1 (Apple Git-155)
+

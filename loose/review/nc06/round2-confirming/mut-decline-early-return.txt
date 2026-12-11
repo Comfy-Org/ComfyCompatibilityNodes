@@ -1,0 +1,35 @@
+
+ RUN  v5.0.5 /Users/ben/popbot/workspaces/comfyui-frontend/dirk-dirk4-rev2-in
+
+ ❯ |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts (111 tests | 1 failed) 973ms
+   ❯ LGraphCanvas pointer gestures (98)
+     ❯ press an extension forwards from DOM over a node (7)
+       × Vue nodes primary: the canvas holds the press: false 12ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > press an extension forwards from DOM over a node > Vue nodes primary: the canvas holds the press: false
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ src/lib/litegraph/src/LGraphCanvas.gesture.test.ts:1489:40
+    1487|         expect(canvas.pointer.isDown).toBe(canvasHoldsPress)
+    1488|         expect(canvas.canvas.hasPointerCapture(1)).toBe(canvasHoldsPre…
+    1489|         expect(press.defaultPrevented).toBe(true)
+       |                                        ^
+    1490|         expect(onMouseDown).toHaveBeenCalledOnce()
+    1491|         forwarding.widgetElement.dispatchEvent(
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  1 failed | 117 passed (118)
+   Start at  08:51:44
+   Duration  54.22s (transform 89%, import 4%, setup 4%, environment 1%, tests 1%)
+

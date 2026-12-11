@@ -1,0 +1,29 @@
+From dc47507f37d063109bf7091019b4eb32796a56a3 Mon Sep 17 00:00:00 2001
+From: benjcooley <benjcooley@gmail.com>
+Date: Thu, 10 Dec 2026 00:37:34 -0800
+Subject: [PATCH 23/45] test: say the Efficiency GIF preview row is tracked,
+ not covered
+
+Elsewhere in the requirements, "Covered by" names a test that proves
+the behaviour. Nothing tests the patched GIF path: the upstream patch
+needs FRONT-5129, an open frontend bug, before Nodes 2.0 can show it.
+---
+ browser_tests/reporters/nodes2Acceptance/requirements.ts | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/browser_tests/reporters/nodes2Acceptance/requirements.ts b/browser_tests/reporters/nodes2Acceptance/requirements.ts
+index a0200c3ee5..ac0a0be08a 100644
+--- a/browser_tests/reporters/nodes2Acceptance/requirements.ts
++++ b/browser_tests/reporters/nodes2Acceptance/requirements.ts
+@@ -927,7 +927,7 @@ const PACKS: Requirement[] = [
+     causes: ['NC-11'],
+     ticket: 'FRONT-5118',
+     notTested:
+-      'Unreachable at the pinned pack: only the AnimateDiff Script sends `gifs`, and that node is disabled upstream (81dc375). Covered by compat/efficiency-nodes-comfyui/upstream.patch and frontend FRONT-5129.'
++      'Unreachable at the pinned pack: only the AnimateDiff Script sends `gifs`, and that node is disabled upstream (81dc375). Tracked by compat/efficiency-nodes-comfyui/upstream.patch, which also needs frontend FRONT-5129.'
+   },
+   {
+     group: 'comfyui-inspire-pack',
+-- 
+2.50.1 (Apple Git-155)
+

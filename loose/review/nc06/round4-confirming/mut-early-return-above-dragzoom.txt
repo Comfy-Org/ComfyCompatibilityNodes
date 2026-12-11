@@ -1,0 +1,102 @@
+
+ RUN  v5.0.5 /Users/ben/popbot/workspaces/comfyui-frontend/dirk-dirk4-rev2-in
+
+ ❯ |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts (116 tests | 5 failed) 1256ms
+   ❯ LGraphCanvas pointer gestures (103)
+     ❯ press an extension forwards from DOM over a node (9)
+       × Vue nodes: a hover after a declined drag is not reported as dragging 77ms
+       × Vue nodes: a release the canvas holds no press for still reaches the node capturing input 9ms
+     ❯ round3 review: Vue-mode release with no canvas press (3)
+       × R3-1 a node capturing input (mxToolkit slider) gets onMouseUp for a release over empty canvas 11ms
+       × R3-2 a canvas press reset by a pinch leaves no drag flag after its release 8ms
+       × R3-3 a ctrl+shift drag zoom restores read_only after its release 14ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > press an extension forwards from DOM over a node > Vue nodes: a hover after a declined drag is not reported as dragging
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ src/lib/litegraph/src/LGraphCanvas.gesture.test.ts:1521:30
+    1519|       canvas.processMouseMove(hover)
+    1520|
+    1521|       expect(hover.dragging).toBe(false)
+       |                              ^
+    1522|     })
+    1523|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > press an extension forwards from DOM over a node > Vue nodes: a release the canvas holds no press for still reaches the node capturing input
+AssertionError: Target cannot be null or undefined.
+ ❯ src/lib/litegraph/src/LGraphCanvas.gesture.test.ts:1530:50
+    1528|       gesture.release(EMPTY)
+    1529|
+    1530|       expect(callbackArgs.get('node.onMouseUp')).toHaveLength(1)
+       |                                                  ^
+    1531|     })
+    1532|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > round3 review: Vue-mode release with no canvas press > R3-1 a node capturing input (mxToolkit slider) gets onMouseUp for a release over empty canvas
+AssertionError: Target cannot be null or undefined.
+ ❯ src/lib/litegraph/src/LGraphCanvas.gesture.test.ts:1584:50
+    1582|       gesture.release(EMPTY)
+    1583|
+    1584|       expect(callbackArgs.get('node.onMouseUp')).toHaveLength(1)
+       |                                                  ^
+    1585|     })
+    1586|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > round3 review: Vue-mode release with no canvas press > R3-2 a canvas press reset by a pinch leaves no drag flag after its release
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ src/lib/litegraph/src/LGraphCanvas.gesture.test.ts:1596:30
+    1594|       canvas.processMouseMove(hover)
+    1595|
+    1596|       expect(hover.dragging).toBe(false)
+       |                              ^
+    1597|     })
+    1598|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > round3 review: Vue-mode release with no canvas press > R3-3 a ctrl+shift drag zoom restores read_only after its release
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ src/lib/litegraph/src/LGraphCanvas.gesture.test.ts:1609:32
+    1607|       gesture.release(EMPTY)
+    1608|
+    1609|       expect(canvas.read_only).toBe(false)
+       |                                ^
+    1610|     })
+    1611|   })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  5 failed | 118 passed (123)
+   Start at  10:26:53
+   Duration  8.34s (setup 26%, import 26%, transform 20%, environment 17%, tests 11%, worker 1%)
+

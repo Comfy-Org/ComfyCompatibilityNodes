@@ -1,0 +1,11 @@
+path: /Users/ben/popbot/workspaces/dirk4/upstream/ComfyUI-Easy-Use
+HEAD: f141539dfea4e69ac742967d5380cf97d60c007d
+branch: HEAD
+origin: /Users/ben/popbot/workspaces/comfyui-frontend/comfyui-frontend-nodes2-acceptance/temp/nodes2-acceptance/packs/custom_nodes/ComfyUI-Easy-Use
+git-dir: /Users/ben/popbot/workspaces/dirk4/upstream/ComfyUI-Easy-Use/.git
+subject: fix(zh): 修复插槽标签错位、补全缺失节点翻译、统一 pipe 译名为管线 (#1040) (ViZAlice, 2026-11-20)
+
+recent commits:
+f141539 2026-11-20 ViZAlice fix(zh): 修复插槽标签错位、补全缺失节点翻译、统一 pipe 译名为管线 (#1040)
+d08ce76 2026-11-14 yolain chore: release v1.4.2
+local commits: 2 (in commits/)

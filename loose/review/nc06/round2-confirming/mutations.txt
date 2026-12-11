@@ -1,0 +1,62 @@
+load 91, waiting
+load 82, waiting
+load 90, waiting
+load 69, waiting
+== no-up-guard exit=1
+       × Vue nodes primary: the canvas holds the press: false 17ms
+       × Vue nodes: the release of a declined press reaches the node off its bounds 5ms
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > press an extension forwards from DOM over a node > Vue nodes primary: the canvas holds the press: false
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > press an extension forwards from DOM over a node > Vue nodes: the release of a declined press reaches the node off its bounds
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  2 failed | 116 passed (118)
+load 253, waiting
+load 164, waiting
+load 71, waiting
+== up-guard-all-modes exit=1
+       × classic: a release the canvas holds no press for is still stopped 16ms
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > press an extension forwards from DOM over a node > classic: a release the canvas holds no press for is still stopped
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 117 passed (118)
+== no-reset exit=1
+       × Vue nodes primary: the canvas holds the press: false 18ms
+       × Vue nodes: the release of a declined press reaches the node off its bounds 9ms
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > press an extension forwards from DOM over a node > Vue nodes primary: the canvas holds the press: false
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > press an extension forwards from DOM over a node > Vue nodes: the release of a declined press reaches the node off its bounds
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  2 failed | 116 passed (118)
+== isDown-false-not-reset exit=1
+       × Vue nodes primary: the canvas holds the press: false 19ms
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > press an extension forwards from DOM over a node > Vue nodes primary: the canvas holds the press: false
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 117 passed (118)
+== always-stop exit=1
+       × Vue nodes primary: the canvas holds the press: false 20ms
+       × Vue nodes: the release of a declined press reaches the node off its bounds 7ms
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > press an extension forwards from DOM over a node > Vue nodes primary: the canvas holds the press: false
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > press an extension forwards from DOM over a node > Vue nodes: the release of a declined press reaches the node off its bounds
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  2 failed | 116 passed (118)
+== never-stop exit=1
+       × Vue nodes middle: the canvas holds the press: true 66ms
+       × classic primary: the canvas holds the press: true 17ms
+       × Vue nodes: a press the canvas takes keeps its release over a node 13ms
+       × Vue nodes contextmenu forward still selects the node and stops there 11ms
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > press an extension forwards from DOM over a node > Vue nodes middle: the canvas holds the press: true
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > press an extension forwards from DOM over a node > classic primary: the canvas holds the press: true
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > press an extension forwards from DOM over a node > Vue nodes: a press the canvas takes keeps its release over a node
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > press an extension forwards from DOM over a node > Vue nodes contextmenu forward still selects the node and stops there
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  4 failed | 114 passed (118)
+== no-decline exit=1
+       × Vue nodes primary: the canvas holds the press: false 19ms
+       × Vue nodes: the release of a declined press reaches the node off its bounds 18ms
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > press an extension forwards from DOM over a node > Vue nodes primary: the canvas holds the press: false
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > press an extension forwards from DOM over a node > Vue nodes: the release of a declined press reaches the node off its bounds
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  2 failed | 116 passed (118)
+== decline-early-return exit=1
+       × Vue nodes primary: the canvas holds the press: false 12ms
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > press an extension forwards from DOM over a node > Vue nodes primary: the canvas holds the press: false
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 117 passed (118)
+load 61, waiting

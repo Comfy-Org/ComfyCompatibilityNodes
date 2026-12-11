@@ -1,0 +1,8 @@
+C5	browser_tests/tests/vueNodes/interactions/node/domWidgetDrag.spec.ts:12	test	const node = window.app!.graph.nodes.find(
+C5	browser_tests/tests/vueNodes/interactions/node/domWidgetDrag.spec.ts:28	test	const { canvas } = window.app!
+C33	src/lib/litegraph/src/LGraphCanvas.ts:2906	prod	// Multi-select drag rectangle
+C15	browser_tests/tests/vueNodes/interactions/node/domWidgetDrag.spec.ts:50	test	browser_tests/tests/vueNodes/interactions/node/domWidgetDrag.spec.ts:71
+C15	browser_tests/tests/vueNodes/interactions/node/domWidgetDrag.spec.ts:46	test	browser_tests/tests/vueNodes/interactions/node/domWidgetDrag.spec.ts:67
+C10	src/lib/litegraph/src/LGraphCanvas.gesture.test.ts	test	file changed under src/lib/litegraph
+C10	src/lib/litegraph/src/LGraphCanvas.ts	prod	file changed under src/lib/litegraph
+C10	src/lib/litegraph/src/__fixtures__/canvasHarness.ts	test	file changed under src/lib/litegraph

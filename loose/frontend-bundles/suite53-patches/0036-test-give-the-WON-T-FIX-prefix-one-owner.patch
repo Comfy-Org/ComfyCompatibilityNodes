@@ -1,0 +1,52 @@
+From 916d8ac3d22c882aa4c78b7ea0c745f8100f0cdf Mon Sep 17 00:00:00 2001
+From: benjcooley <benjcooley@gmail.com>
+Date: Thu, 10 Dec 2026 05:06:42 -0800
+Subject: [PATCH 36/45] test: give the WON'T FIX prefix one owner
+
+The skip type and the baseline reader each spelled out "WON'T FIX: ".
+WONT_FIX now holds it, and both are built from it.
+---
+ browser_tests/reporters/nodes2Acceptance/layoutBaseline.ts | 3 ++-
+ browser_tests/reporters/nodes2Acceptance/requirements.ts   | 4 +++-
+ 2 files changed, 5 insertions(+), 2 deletions(-)
+
+diff --git a/browser_tests/reporters/nodes2Acceptance/layoutBaseline.ts b/browser_tests/reporters/nodes2Acceptance/layoutBaseline.ts
+index 7058ad3cc5..a1df34b12f 100644
+--- a/browser_tests/reporters/nodes2Acceptance/layoutBaseline.ts
++++ b/browser_tests/reporters/nodes2Acceptance/layoutBaseline.ts
+@@ -7,6 +7,7 @@ import {
+   couldDetect,
+   layoutFindings
+ } from '@e2e/reporters/nodes2Acceptance/layout'
++import { WONT_FIX } from '@e2e/reporters/nodes2Acceptance/requirements'
+ import type { WontFix } from '@e2e/reporters/nodes2Acceptance/requirements'
+ 
+ export interface BaselineEntry {
+@@ -65,7 +66,7 @@ function isBaselineEntry(value: unknown): value is BaselineEntry {
+     typeof entry.summary === 'string' &&
+     (entry.punted === undefined ||
+       (typeof entry.punted === 'string' &&
+-        entry.punted.startsWith("WON'T FIX: "))) &&
++        entry.punted.startsWith(WONT_FIX))) &&
+     (entry.causes === undefined ||
+       (Array.isArray(entry.causes) &&
+         entry.causes.every((code) => typeof code === 'string')))
+diff --git a/browser_tests/reporters/nodes2Acceptance/requirements.ts b/browser_tests/reporters/nodes2Acceptance/requirements.ts
+index c14be9b6dc..450473a11e 100644
+--- a/browser_tests/reporters/nodes2Acceptance/requirements.ts
++++ b/browser_tests/reporters/nodes2Acceptance/requirements.ts
+@@ -6,8 +6,10 @@ export interface TestRef {
+ 
+ export type Priority = 'MUST' | 'SHOULD' | 'NICE' | 'TBD'
+ 
++export const WONT_FIX = "WON'T FIX: "
++
+ /** A decision not to fix: "WON'T FIX: <reason> (<who decided>, <date>)". */
+-export type WontFix = `WON'T FIX: ${string}`
++export type WontFix = `${typeof WONT_FIX}${string}`
+ 
+ export interface Requirement {
+   group: string
+-- 
+2.50.1 (Apple Git-155)
+

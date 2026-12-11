@@ -1,0 +1,78 @@
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+== rel-always-stop exit=1
+press an extension forwards from DOM over a node > Vue nodes primary: the canvas holds the press: false
+press an extension forwards from DOM over a node > Vue nodes: the release of a declined press reaches the node off its bounds
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  2 failed | 121 passed (123)
+ 1 file changed, 1 deletion(-)
+== rel-never-stop exit=1
+press an extension forwards from DOM over a node > Vue nodes: a press the canvas takes keeps its release over a node
+press an extension forwards from DOM over a node > classic: a release the canvas holds no press for is still stopped
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  2 failed | 121 passed (123)
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+== holds-no-isDown exit=1
+press an extension forwards from DOM over a node > Vue nodes: a press the canvas takes keeps its release over a node
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 122 passed (123)
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+== holds-no-vueNodesMode exit=1
+press an extension forwards from DOM over a node > classic: a release the canvas holds no press for is still stopped
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 122 passed (123)
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+== holds-after-up exit=1
+press an extension forwards from DOM over a node > Vue nodes: a press the canvas takes keeps its release over a node
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 122 passed (123)
+ 1 file changed, 1 insertion(+)
+== early-return-r2r3 exit=1
+press an extension forwards from DOM over a node > Vue nodes: a hover after a declined drag is not reported as dragging
+press an extension forwards from DOM over a node > Vue nodes: a release the canvas holds no press for still reaches the node capturing input
+round3 review: Vue-mode release with no canvas press > R3-1 a node capturing input (mxToolkit slider) gets onMouseUp for a release over empty canvas
+round3 review: Vue-mode release with no canvas press > R3-2 a canvas press reset by a pinch leaves no drag flag after its release
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  4 failed | 119 passed (123)
+ 1 file changed, 1 insertion(+)
+== early-return-above-dragzoom exit=1
+press an extension forwards from DOM over a node > Vue nodes: a hover after a declined drag is not reported as dragging
+press an extension forwards from DOM over a node > Vue nodes: a release the canvas holds no press for still reaches the node capturing input
+round3 review: Vue-mode release with no canvas press > R3-1 a node capturing input (mxToolkit slider) gets onMouseUp for a release over empty canvas
+round3 review: Vue-mode release with no canvas press > R3-2 a canvas press reset by a pinch leaves no drag flag after its release
+round3 review: Vue-mode release with no canvas press > R3-3 a ctrl+shift drag zoom restores read_only after its release
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  5 failed | 118 passed (123)
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+== exact-round3-release exit=1
+press an extension forwards from DOM over a node > Vue nodes: a release the canvas holds no press for still reaches the node capturing input
+round3 review: Vue-mode release with no canvas press > R3-1 a node capturing input (mxToolkit slider) gets onMouseUp for a release over empty canvas
+round3 review: Vue-mode release with no canvas press > R3-2 a canvas press reset by a pinch leaves no drag flag after its release
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  3 failed | 120 passed (123)
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+== click-branch-holds exit=0
+      Tests  123 passed (123)
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+== dragging-not-declined exit=0
+      Tests  123 passed (123)
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+== dragging-always-false exit=0
+      Tests  123 passed (123)
+ 1 file changed, 1 deletion(-)
+== no-reset exit=1
+press an extension forwards from DOM over a node > Vue nodes primary: the canvas holds the press: false
+press an extension forwards from DOM over a node > Vue nodes: the release of a declined press reaches the node off its bounds
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  2 failed | 121 passed (123)
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+== isDown-false-not-reset exit=1
+press an extension forwards from DOM over a node > Vue nodes primary: the canvas holds the press: false
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 122 passed (123)
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+== press-always-stop exit=1
+press an extension forwards from DOM over a node > Vue nodes primary: the canvas holds the press: false
+press an extension forwards from DOM over a node > Vue nodes: the release of a declined press reaches the node off its bounds
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  2 failed | 121 passed (123)
+ 1 file changed, 1 deletion(-)

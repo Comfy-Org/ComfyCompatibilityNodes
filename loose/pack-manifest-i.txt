@@ -1,0 +1,18 @@
+# Compat folders every integration pack must contain: <folder> <ref in the CCN repo> <sha>.
+# Checked by scripts/pack_manifest.py before every run. A folder leaves this list only on DIRK's say-so.
+# Not in yet: tts-audio-suite rename 20f8a4f (DIRK5's local compat/tts-audio-suite; renames the folder).
+cg-use-everywhere          dirk5/cg                                   8c549312e1
+comfy-mtb                  compat/comfy-mtb                           14b9a5ee38
+comfyui-custom-scripts     origin/compat/comfyui-custom-scripts       e9f66c400e
+comfyui-deno-custom-nodes  compat/comfyui-deno-custom-nodes           e625302f71
+comfyui-easy-use           compat/comfyui-easy-use                    3634b7dc9a
+comfyui-mixlab-nodes       origin/compat/comfyui-mixlab-nodes         13142ccec6
+comfyui-mxtoolkit          compat/comfyui-mxtoolkit                   ba5b3ae386
+comfyui-rmbg               compat/comfyui-rmbg                        946c1cd7db
+comfyui_fill-nodes         dirk5/fill                                 40a715cdcf
+comfyui_ttp_toolset        origin/compat/comfyui_ttp_toolset          af22a3040a
+comfyui_tinyterranodes     dirk5/tinyterra-exec                       e714ab311a
+crt-nodes                  origin/compat/crt-nodes                    d0139383dc
+efficiency-nodes-comfyui   origin/compat/efficiency-nodes-comfyui     f2b25e6444
+rgthree-comfy              compat/rgthree-comfy                       8ebb1cb3aa
+tts-audio-suite            origin/compat/tts-audio-suite              63edf2338b

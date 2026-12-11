@@ -1,0 +1,37 @@
+From 8aa6b7c8e579660b08356c76812ae2be745e80e5 Mon Sep 17 00:00:00 2001
+From: benjcooley <benjcooley@gmail.com>
+Date: Wed, 9 Dec 2026 23:49:15 -0800
+Subject: [PATCH 13/45] test: close the Errors panel before counting the Preset
+ Text rings
+
+The Errors panel opens over the right of the canvas, which can cover the
+right edge of the CLIP Text Encode node's ring band, and the pixel
+counts clip to the viewport, not the canvas. Closing the panel once the
+entry is checked keeps the ring counts on canvas pixels.
+---
+ .../tests/nodes2Acceptance/packs.customScripts.spec.ts          | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/browser_tests/tests/nodes2Acceptance/packs.customScripts.spec.ts b/browser_tests/tests/nodes2Acceptance/packs.customScripts.spec.ts
+index 98aa6f2843..fce6cd9738 100644
+--- a/browser_tests/tests/nodes2Acceptance/packs.customScripts.spec.ts
++++ b/browser_tests/tests/nodes2Acceptance/packs.customScripts.spec.ts
+@@ -3,6 +3,7 @@ import {
+   comfyExpect as expect,
+   comfyPageFixture as test
+ } from '@e2e/fixtures/ComfyPage'
++import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
+ import {
+   MAGENTA,
+   PACK_RENDERERS,
+@@ -148,6 +149,7 @@ for (const renderer of PACK_RENDERERS) {
+           errorsPanel,
+           'the Errors panel lists the failed Preset Text'
+         ).toContainText(PREPARE_FAILED)
++        await new PropertiesPanel(comfyPage.page).close()
+ 
+         if (comfyPage.isVueNodes) {
+           await expect(
+-- 
+2.50.1 (Apple Git-155)
+

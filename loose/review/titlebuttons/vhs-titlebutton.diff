@@ -1,0 +1,70 @@
+diff --git a/web/js/VHS.core.js b/web/js/VHS.core.js
+index 8d7f2c8..df7676d 100755
+--- a/web/js/VHS.core.js
++++ b/web/js/VHS.core.js
+@@ -338,41 +338,34 @@ function initHelpDOM() {
+         }
+ 
+         node.description = description
+-        chainCallback(node, "onDrawForeground", function (ctx) {
+-            if (this?.flags?.collapsed) {
+-                return
+-            }
+-            //draw question mark
+-            ctx.save()
+-            ctx.font = 'bold 20px Arial'
+-            ctx.fillText("?", this.size[0]-17, -8)
+-            ctx.restore()
++        node.addTitleButton({
++            name: "VHS_help",
++            text: "?",
++            fontSize: 20,
++            xOffset: -6,
++            label: "Show help",
++            iconClass: "icon-[lucide--circle-help]",
+         })
+-        chainCallback(node, "onMouseDown", function (e, pos, canvas) {
+-            if (this?.flags?.collapsed) {
++        chainCallback(node, "onTitleButtonClick", function (button) {
++            if (button.name != "VHS_help") {
+                 return
+             }
+-            //On click would be preferred, but this'll be good enough
+-            if (pos[1] < 0 && pos[0] + LiteGraph.NODE_TITLE_HEIGHT > this.size[0]) {
+-                //corner question mark clicked
+-                if (helpDOM.node == this) {
+-                    helpDOM.node = undefined
+-                } else {
+-                    helpDOM.node = this;
+-                    helpDOM.innerHTML = this.description || "no help provided "
+-                    for (let e of helpDOM.querySelectorAll('.VHS_collapse')) {
+-                        e.children[0].onclick = helpDOM.collapseOnClick
+-                        e.children[0].style.cursor = 'pointer'
+-                    }
+-                    for (let e of helpDOM.querySelectorAll('.VHS_precollapse')) {
+-                        setCollapse(e, true)
+-                    }
+-                    for (let e of helpDOM.querySelectorAll('.VHS_loopedvideo')) {
+-                        e?.play()
+-                    }
+-                    helpDOM.parentElement.scrollTo(0,0)
++            if (helpDOM.node == this) {
++                helpDOM.node = undefined
++            } else {
++                helpDOM.node = this;
++                helpDOM.innerHTML = this.description || "no help provided "
++                for (let e of helpDOM.querySelectorAll('.VHS_collapse')) {
++                    e.children[0].onclick = helpDOM.collapseOnClick
++                    e.children[0].style.cursor = 'pointer'
+                 }
+-                return true
++                for (let e of helpDOM.querySelectorAll('.VHS_precollapse')) {
++                    setCollapse(e, true)
++                }
++                for (let e of helpDOM.querySelectorAll('.VHS_loopedvideo')) {
++                    e?.play()
++                }
++                helpDOM.parentElement.scrollTo(0,0)
+             }
+         })
+         let timeout = null

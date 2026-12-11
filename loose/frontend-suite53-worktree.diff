@@ -1,0 +1,206 @@
+diff --git a/browser_tests/fixtures/helpers/nodes2LayoutSurvey.ts b/browser_tests/fixtures/helpers/nodes2LayoutSurvey.ts
+index 9788e6e177..534944f231 100644
+--- a/browser_tests/fixtures/helpers/nodes2LayoutSurvey.ts
++++ b/browser_tests/fixtures/helpers/nodes2LayoutSurvey.ts
+@@ -14,6 +14,7 @@ import { drawingFound, hookDrawing } from '@e2e/fixtures/helpers/hookDrawing'
+ import { legacyWidgetRow } from '@e2e/fixtures/helpers/legacyWidgetRow'
+ import { TestIds } from '@e2e/fixtures/selectors'
+ import {
++  bodyClickPoint,
+   differingPixels,
+   probeEachTarget,
+   responseClip,
+@@ -927,15 +928,39 @@ const changedKeys = (before: NodeState, after: NodeState) =>
+     .filter((key) => before[key] !== after[key])
+     .sort()
+ 
+-const onWidgetRow = (widgets: WidgetMeasure[], x: number, y: number) =>
+-  widgets.some(
+-    ({ visible, rect }) =>
+-      visible &&
+-      rect !== null &&
+-      x >= rect.x &&
+-      x <= rect.x + rect.width &&
+-      y >= rect.y &&
+-      y <= rect.y + rect.height
++const canvasDrawnWidgets = async (comfyPage: ComfyPage, id: NodeId) =>
++  comfyPage.page.evaluate(
++    ({ id, hitAreaTestId, vue }) => {
++      const node = window.app!.graph.getNodeById(id)
++      const nodeElement = document.querySelector(
++        `[data-node-id="${CSS.escape(String(id))}"]`
++      )
++      const drawn: Record<string, ClientBox | null> = {}
++      for (const widget of node?.widgets ?? []) {
++        const custom =
++          typeof widget.draw === 'function' ||
++          typeof widget.mouse === 'function'
++        if (!custom || Reflect.get(widget, 'element') instanceof HTMLElement)
++          continue
++        const hitArea = vue
++          ? nodeElement?.querySelector(
++              `[data-widget-name="${CSS.escape(widget.name)}"] [data-testid="${hitAreaTestId}"]`
++            )
++          : null
++        if (!hitArea) {
++          drawn[widget.name] = null
++          continue
++        }
++        const { x, y, width, height } = hitArea.getBoundingClientRect()
++        drawn[widget.name] = { x, y, width, height }
++      }
++      return drawn
++    },
++    {
++      id,
++      hitAreaTestId: TestIds.widgets.legacyHitArea,
++      vue: await surveyUsesVueNodes(comfyPage)
++    }
+   )
+ 
+ const selectNode = (comfyPage: ComfyPage, id: NodeId) =>
+@@ -973,12 +998,20 @@ export async function probeNode(
+     y >= viewport.height
+   )
+     return unavailableProbe(probe, 'Probe point is outside the viewport')
+-  if (probe.target === NODE_BODY && onWidgetRow(placed.widgets, x, y))
++  const point =
++    probe.target === NODE_BODY
++      ? bodyClickPoint(
++          placed.widgets,
++          { x, y },
++          await canvasDrawnWidgets(comfyPage, id)
++        )
++      : { x, y }
++  if (!point)
+     return unavailableProbe(
+       probe,
+       'Body point is occupied by a widget; click intentionally skipped'
+     )
+-  await comfyPage.page.mouse.move(x, y)
++  await comfyPage.page.mouse.move(point.x, point.y)
+   await comfyPage.nextFrame()
+   const [stateBefore, popupsBefore, imageBefore] = [
+     await nodeState(comfyPage, id),
+diff --git a/browser_tests/fixtures/helpers/nodes2SurveySteps.test.ts b/browser_tests/fixtures/helpers/nodes2SurveySteps.test.ts
+index 00f002dd83..f9b0ff4b16 100644
+--- a/browser_tests/fixtures/helpers/nodes2SurveySteps.test.ts
++++ b/browser_tests/fixtures/helpers/nodes2SurveySteps.test.ts
+@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
+ 
+ import type { DecodedImage } from '@e2e/fixtures/helpers/decodedImage'
+ import {
++  bodyClickPoint,
+   differingPixels,
+   probeEachTarget,
+   probeTargets,
+@@ -242,3 +243,51 @@ describe('probeTargets', () => {
+     ])
+   })
+ })
++
++describe('bodyClickPoint', () => {
++  const field = widget({
++    name: 'field',
++    rect: { x: 0, y: 30, width: 200, height: 100 }
++  })
++  const seed = widget({
++    name: 'seed',
++    rect: { x: 0, y: 140, width: 200, height: 20 }
++  })
++  const widgets = [field, seed]
++
++  it('clicks bare body where it is', () => {
++    expect(bodyClickPoint(widgets, { x: 50, y: 20 }, {})).toEqual({
++      x: 50,
++      y: 20
++    })
++  })
++
++  it('skips a point on a widget that is not drawn on the canvas', () => {
++    expect(bodyClickPoint(widgets, { x: 50, y: 150 }, { field: null })).toBe(
++      null
++    )
++  })
++
++  it('presses a canvas-drawn widget where the point is on classic', () => {
++    expect(bodyClickPoint(widgets, { x: 50, y: 60 }, { field: null })).toEqual({
++      x: 50,
++      y: 60
++    })
++  })
++
++  it('aims into the hit area Nodes 2.0 gives a canvas-drawn widget', () => {
++    const hitArea = { x: 10, y: 40, width: 180, height: 80 }
++    expect(
++      bodyClickPoint(widgets, { x: 50, y: 60 }, { field: hitArea })
++    ).toEqual({ x: 50, y: 60 })
++    expect(
++      bodyClickPoint(widgets, { x: 2, y: 125 }, { field: hitArea })
++    ).toEqual({ x: 10, y: 119 })
++  })
++
++  it('ignores the row of a hidden widget', () => {
++    expect(
++      bodyClickPoint([{ ...seed, visible: false }], { x: 50, y: 150 }, {})
++    ).toEqual({ x: 50, y: 150 })
++  })
++})
+diff --git a/browser_tests/fixtures/helpers/nodes2SurveySteps.ts b/browser_tests/fixtures/helpers/nodes2SurveySteps.ts
+index 9a223042fa..5ba518a0c0 100644
+--- a/browser_tests/fixtures/helpers/nodes2SurveySteps.ts
++++ b/browser_tests/fixtures/helpers/nodes2SurveySteps.ts
+@@ -4,7 +4,8 @@ import type {
+   ElapsedMs,
+   NodeMeasure,
+   ProbeOutcome,
+-  ProbeTarget
++  ProbeTarget,
++  WidgetMeasure
+ } from '@e2e/reporters/nodes2Acceptance/layout'
+ import {
+   MIN_DRAWN_PIXELS,
+@@ -59,6 +60,43 @@ interface Viewport {
+   height: number
+ }
+ 
++interface Point {
++  x: number
++  y: number
++}
++
++const contains = (rect: ClientBox, { x, y }: Point) =>
++  x >= rect.x &&
++  x <= rect.x + rect.width &&
++  y >= rect.y &&
++  y <= rect.y + rect.height
++
++const clampInto = (rect: ClientBox, { x, y }: Point): Point => ({
++  x: Math.min(Math.max(x, rect.x), rect.x + rect.width - 1),
++  y: Math.min(Math.max(y, rect.y), rect.y + rect.height - 1)
++})
++
++/**
++ * Where a body probe at `point` clicks, or null to skip it. Bare body is
++ * clicked as is. A canvas-drawn widget is pressed on both renderers, aimed
++ * into its hit area where Nodes 2.0 gives it one; `canvasDrawn` maps each
++ * such widget to that hit area, or null on classic. Any other widget's row is
++ * skipped.
++ */
++export function bodyClickPoint(
++  widgets: readonly WidgetMeasure[],
++  point: Point,
++  canvasDrawn: Readonly<Record<string, ClientBox | null>>
++): Point | null {
++  const row = widgets.find(
++    ({ visible, rect }) => visible && rect !== null && contains(rect, point)
++  )
++  if (!row) return point
++  if (!(row.name in canvasDrawn)) return null
++  const hitArea = canvasDrawn[row.name]
++  return hitArea ? clampInto(hitArea, point) : point
++}
++
+ const PIXEL_TOLERANCE = 24
+ 
+ /** The screen area of `rect`, grown by `padding` on every side, that lies inside the viewport. */

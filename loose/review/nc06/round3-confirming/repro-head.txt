@@ -1,0 +1,38 @@
+
+ RUN  v5.0.5 /Users/ben/popbot/workspaces/comfyui-frontend/dirk-dirk4-rev2-in
+
+ ❯ |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts (116 tests | 1 failed | 112 skipped) 149ms
+   ❯ LGraphCanvas pointer gestures (103)
+     ❯ review: Vue-mode press forwarded over a node (4)
+       × REVIEW-3 a forwarded press and release leaves no drag bookkeeping 57ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > review: Vue-mode press forwarded over a node > REVIEW-3 a forwarded press and release leaves no drag bookkeeping
+AssertionError: expected [ 70, 70 ] to be null
+
+- Expected:
+null
+
++ Received:
+[
+  70,
+  70,
+]
+
+ ❯ src/lib/litegraph/src/LGraphCanvas.gesture.test.ts:1592:42
+    1590|
+    1591|       expect(canvas.last_mouse_dragging).toBe(false)
+    1592|       expect(canvas.last_click_position).toBeNull()
+       |                                          ^
+    1593|     })
+    1594|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 3 passed | 112 skipped (116)
+   Start at  10:04:07
+   Duration  6.54s (transform 35%, setup 28%, import 20%, environment 14%, tests 2%)
+

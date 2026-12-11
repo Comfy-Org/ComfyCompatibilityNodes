@@ -1,0 +1,130 @@
+From 08044351f56924c9d52a04c9d47ee5a23cf8504d Mon Sep 17 00:00:00 2001
+From: benjcooley <benjcooley@gmail.com>
+Date: Thu, 10 Dec 2026 00:30:01 -0800
+Subject: [PATCH 18/45] test: let the Efficiency helper upload the preview
+ image it checks for
+
+The spec uploaded a green 128x128 image while drawnPreviewBox counted
+green pixels against half of 128x128, so the colour and size had two
+owners. uploadPreviewImage now uploads that image from the helper, and
+the spec no longer imports the name, size or colour.
+
+The drawnPreviewBox JSDoc is two lines.
+---
+ .../nodes2AcceptancePacks.efficiency.ts       | 30 ++++++++++++++-----
+ .../nodes2Acceptance/packs.efficiency.spec.ts | 15 ++--------
+ 2 files changed, 25 insertions(+), 20 deletions(-)
+
+diff --git a/browser_tests/fixtures/helpers/nodes2AcceptancePacks.efficiency.ts b/browser_tests/fixtures/helpers/nodes2AcceptancePacks.efficiency.ts
+index 51ee35affe..b8a6b0e37a 100644
+--- a/browser_tests/fixtures/helpers/nodes2AcceptancePacks.efficiency.ts
++++ b/browser_tests/fixtures/helpers/nodes2AcceptancePacks.efficiency.ts
+@@ -4,9 +4,13 @@ import {
+   clipRectToBounds
+ } from '@comfyorg/shared-frontend-utils/geometry'
+ import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
+-import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
++import type { ComfyFiles, ComfyPage } from '@e2e/fixtures/ComfyPage'
+ import type { ClientRect } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
+-import { GREEN, countColour } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
++import {
++  GREEN,
++  countColour,
++  uploadSolidImage
++} from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
+ 
+ export const KSAMPLER = 'KSampler (Efficient)'
+ 
+@@ -50,12 +54,23 @@ export async function setLoraCount(
+   )
+ }
+ 
+-export const PREVIEW_NAME = 'n2a_eff_preview.png'
+-
+-export const PREVIEW_SIZE = [128, 128] as const
++const PREVIEW_SIZE = [128, 128] as const
+ 
+ const HALF_THE_SENT_PIXELS = (PREVIEW_SIZE[0] * PREVIEW_SIZE[1]) / 2
+ 
++export function uploadPreviewImage(
++  comfyPage: ComfyPage,
++  comfyFiles: ComfyFiles
++) {
++  return uploadSolidImage(
++    comfyPage,
++    comfyFiles,
++    'n2a_eff_preview.png',
++    GREEN,
++    PREVIEW_SIZE
++  )
++}
++
+ async function visibleOnCanvas(
+   comfyPage: ComfyPage,
+   rect: ClientRect
+@@ -119,9 +134,8 @@ async function classicPreviewBox(
+ }
+ 
+ /**
+- * The preview's box, once the sent image is laid out in it and more green
+- * pixels show there, inside the canvas, than half the sent image holds. It
+- * does not wait: it throws otherwise.
++ * The preview's box once the uploaded image is laid out in it and more green
++ * pixels show on the canvas than half the image holds; throws, never waits.
+  */
+ export async function drawnPreviewBox(
+   comfyPage: ComfyPage,
+diff --git a/browser_tests/tests/nodes2Acceptance/packs.efficiency.spec.ts b/browser_tests/tests/nodes2Acceptance/packs.efficiency.spec.ts
+index 18dd459c67..3600856d76 100644
+--- a/browser_tests/tests/nodes2Acceptance/packs.efficiency.spec.ts
++++ b/browser_tests/tests/nodes2Acceptance/packs.efficiency.spec.ts
+@@ -4,7 +4,6 @@ import {
+ } from '@e2e/fixtures/ComfyPage'
+ import { NODES2_ACCEPTANCE_SETTINGS } from '@e2e/fixtures/data/nodes2AcceptanceSettings'
+ import {
+-  GREEN,
+   PACK_RENDERERS,
+   PACK_TAGS,
+   addPackNode,
+@@ -16,8 +15,7 @@ import {
+   nodeScreenRect,
+   nodeGeometry,
+   padRect,
+-  showEmptyGraphAtZoomOne,
+-  uploadSolidImage
++  showEmptyGraphAtZoomOne
+ } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
+ import {
+   contains,
+@@ -25,12 +23,11 @@ import {
+ } from '@e2e/fixtures/helpers/nodes2AcceptancePacks.a2'
+ import {
+   KSAMPLER,
+-  PREVIEW_NAME,
+-  PREVIEW_SIZE,
+   SEED_BUTTON,
+   visibleLoraNameRows,
+   setLoraCount,
+   drawnPreviewBox,
++  uploadPreviewImage,
+   waitForDrawnPreview
+ } from '@e2e/fixtures/helpers/nodes2AcceptancePacks.efficiency'
+ 
+@@ -112,13 +109,7 @@ for (const renderer of PACK_RENDERERS) {
+         comfyPage,
+         comfyFiles
+       }) => {
+-        const filename = await uploadSolidImage(
+-          comfyPage,
+-          comfyFiles,
+-          PREVIEW_NAME,
+-          GREEN,
+-          PREVIEW_SIZE
+-        )
++        const filename = await uploadPreviewImage(comfyPage, comfyFiles)
+         const id = await addPackNode(comfyPage, KSAMPLER, [100, 80], [360, 500])
+ 
+         await test.step('deliver the sampler preview image through an `executed` message', () =>
+-- 
+2.50.1 (Apple Git-155)
+

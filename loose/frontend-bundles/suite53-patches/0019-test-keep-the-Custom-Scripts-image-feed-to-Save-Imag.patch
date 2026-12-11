@@ -1,0 +1,58 @@
+From 982854d298dc497da3d798b32e8ed87803a5b2d6 Mon Sep 17 00:00:00 2001
+From: benjcooley <benjcooley@gmail.com>
+Date: Thu, 10 Dec 2026 00:30:40 -0800
+Subject: [PATCH 19/45] test: keep the Custom-Scripts image feed to Save Image
+ nodes in every run
+
+With pysssss.ImageFeed.SaveNodeOnly off, the pinned pack's image feed
+shows the images of every `executed` message. The Efficiency rows set
+it on for themselves, but other pack rows also send images, and every
+pack row shares the same backend with Custom-Scripts installed. The
+setting now sits in NODES2_ACCEPTANCE_SETTINGS, which every acceptance
+project starts from, and the Efficiency spec drops its own override.
+---
+ browser_tests/fixtures/data/nodes2AcceptanceSettings.ts   | 1 +
+ .../tests/nodes2Acceptance/packs.efficiency.spec.ts       | 8 --------
+ 2 files changed, 1 insertion(+), 8 deletions(-)
+
+diff --git a/browser_tests/fixtures/data/nodes2AcceptanceSettings.ts b/browser_tests/fixtures/data/nodes2AcceptanceSettings.ts
+index feb445b437..5311bc32c5 100644
+--- a/browser_tests/fixtures/data/nodes2AcceptanceSettings.ts
++++ b/browser_tests/fixtures/data/nodes2AcceptanceSettings.ts
+@@ -1,6 +1,7 @@
+ export const NODES2_ACCEPTANCE_SETTINGS = {
+   'Comfy.ColorPalette': 'classic',
+   'Radiance.Welcome.ShowAtStartup': false,
++  'pysssss.ImageFeed.SaveNodeOnly': true,
+   ...(process.env.NODES2_ACCEPTANCE_COMPAT_PACK && {
+     'Comfy.RightSidePanel.ShowErrorsTab': true
+   })
+diff --git a/browser_tests/tests/nodes2Acceptance/packs.efficiency.spec.ts b/browser_tests/tests/nodes2Acceptance/packs.efficiency.spec.ts
+index 3600856d76..65212e8cd3 100644
+--- a/browser_tests/tests/nodes2Acceptance/packs.efficiency.spec.ts
++++ b/browser_tests/tests/nodes2Acceptance/packs.efficiency.spec.ts
+@@ -2,7 +2,6 @@ import {
+   comfyExpect as expect,
+   comfyPageFixture as test
+ } from '@e2e/fixtures/ComfyPage'
+-import { NODES2_ACCEPTANCE_SETTINGS } from '@e2e/fixtures/data/nodes2AcceptanceSettings'
+ import {
+   PACK_RENDERERS,
+   PACK_TAGS,
+@@ -36,13 +35,6 @@ for (const renderer of PACK_RENDERERS) {
+     `efficiency-nodes-comfyui on ${renderer.name}`,
+     { tag: [...PACK_TAGS, '@node', ...renderer.tags] },
+     () => {
+-      test.use({
+-        initialSettings: {
+-          ...NODES2_ACCEPTANCE_SETTINGS,
+-          'pysssss.ImageFeed.SaveNodeOnly': true
+-        }
+-      })
+-
+       test.beforeEach(async ({ comfyPage }) => {
+         await expectPackLoaded(comfyPage, 'efficiency-nodes-comfyui')
+         await keepMixlabOffNodeDrawHooks(comfyPage)
+-- 
+2.50.1 (Apple Git-155)
+

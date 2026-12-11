@@ -1,0 +1,130 @@
+From d094e4489cb076490e84d9341124d045963b626b Mon Sep 17 00:00:00 2001
+From: benjcooley <benjcooley@gmail.com>
+Date: Thu, 10 Dec 2026 00:40:57 -0800
+Subject: [PATCH 24/45] test: say which step of the Efficiency preview is
+ missing
+
+When the preview was not ready, both renderers' checks failed with the
+same "not laid out" message. Each check now throws at the first step
+that is missing. On Nodes 2.0 that is the image element, its load, or
+its box. On classic it is the node, the loaded image and its file, the
+load, the preview widget, or the widget's height.
+
+The Nodes 2.0 check finds the image by its test id.
+---
+ .../nodes2AcceptancePacks.efficiency.ts       | 69 +++++++++++--------
+ 1 file changed, 42 insertions(+), 27 deletions(-)
+
+diff --git a/browser_tests/fixtures/helpers/nodes2AcceptancePacks.efficiency.ts b/browser_tests/fixtures/helpers/nodes2AcceptancePacks.efficiency.ts
+index b8a6b0e37a..98efaa53cb 100644
+--- a/browser_tests/fixtures/helpers/nodes2AcceptancePacks.efficiency.ts
++++ b/browser_tests/fixtures/helpers/nodes2AcceptancePacks.efficiency.ts
+@@ -11,6 +11,7 @@ import {
+   countColour,
+   uploadSolidImage
+ } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
++import { TestIds } from '@e2e/fixtures/selectors'
+ 
+ export const KSAMPLER = 'KSampler (Efficient)'
+ 
+@@ -88,48 +89,63 @@ async function vuePreviewBox(
+   comfyPage: ComfyPage,
+   nodeId: NodeId,
+   filename: string
+-): Promise<ClientRect | null> {
++): Promise<ClientRect> {
+   const image = comfyPage.vueNodes
+     .getNodeLocator(nodeId)
+-    .locator(`img[data-testid="main-image"][src*="${filename}"]`)
+-  const loaded =
+-    (await image.isVisible()) &&
+-    (await image.evaluate((element: HTMLImageElement) => element.complete))
+-  return loaded ? image.boundingBox() : null
++    .getByTestId(TestIds.node.mainImage)
++    .and(comfyPage.page.locator(`[src*="${filename}"]`))
++  if (!(await image.isVisible()))
++    throw new Error('the node shows no preview image of the sent file')
++  if (!(await image.evaluate((element: HTMLImageElement) => element.complete)))
++    throw new Error('the preview image is still loading')
++  const box = await image.boundingBox()
++  if (!box) throw new Error('the preview image has no box')
++  return box
+ }
+ 
+ async function classicPreviewBox(
+   comfyPage: ComfyPage,
+   nodeId: NodeId,
+   filename: string
+-): Promise<ClientRect | null> {
+-  const corners = await comfyPage.page.evaluate(
++): Promise<ClientRect> {
++  const layout = await comfyPage.page.evaluate(
+     ({ id, filename }) => {
+       const node = window.app!.graph.getNodeById(id)
+-      const preview = node?.widgets?.find(
++      if (!node) return { missing: 'the node is gone' }
++      const image = node.imgs?.[0]
++      if (!image)
++        return {
++          missing: `the node loaded no image; its images are ${JSON.stringify(node.images ?? null).slice(0, 200)}`
++        }
++      if (!image.src.includes(filename))
++        return { missing: `the node shows ${image.src}` }
++      if (!image.complete) return { missing: 'the image is still loading' }
++      const preview = node.widgets?.find(
+         (w) => w.name === '$$canvas-image-preview'
+       )
+-      const image = node?.imgs?.[0]
+-      if (
+-        !node ||
+-        !preview?.computedHeight ||
+-        !image?.complete ||
+-        !image.src.includes(filename)
+-      )
+-        return null
++      if (!preview)
++        return {
++          missing: `no preview widget among ${node.widgets?.map((w) => w.name).join(', ')}`
++        }
++      if (!preview.computedHeight)
++        return {
++          missing: `the preview widget has no height in a node ${node.size[1]} tall`
++        }
+       const top = node.pos[1] + preview.y
+-      return [
+-        window.app!.canvasPosToClientPos([node.pos[0], top]),
+-        window.app!.canvasPosToClientPos([
+-          node.pos[0] + node.size[0],
+-          top + preview.computedHeight
+-        ])
+-      ]
++      return {
++        corners: [
++          window.app!.canvasPosToClientPos([node.pos[0], top]),
++          window.app!.canvasPosToClientPos([
++            node.pos[0] + node.size[0],
++            top + preview.computedHeight
++          ])
++        ]
++      }
+     },
+     { id: nodeId, filename }
+   )
+-  if (!corners) return null
+-  const [[left, top], [right, bottom]] = corners
++  if (!layout.corners) throw new Error(layout.missing)
++  const [[left, top], [right, bottom]] = layout.corners
+   return { x: left, y: top, width: right - left, height: bottom - top }
+ }
+ 
+@@ -145,7 +161,6 @@ export async function drawnPreviewBox(
+   const box = comfyPage.isVueNodes
+     ? await vuePreviewBox(comfyPage, nodeId, filename)
+     : await classicPreviewBox(comfyPage, nodeId, filename)
+-  if (!box) throw new Error('the sent image is not laid out in the preview')
+   const green = await countColour(
+     comfyPage,
+     await visibleOnCanvas(comfyPage, box),
+-- 
+2.50.1 (Apple Git-155)
+

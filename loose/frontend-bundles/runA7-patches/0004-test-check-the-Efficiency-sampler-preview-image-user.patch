@@ -1,0 +1,242 @@
+From 4c615b298c25a00e52c799a2e311a6d0395c714d Mon Sep 17 00:00:00 2001
+From: benjcooley <benjcooley@gmail.com>
+Date: Wed, 9 Dec 2026 21:59:27 -0800
+Subject: [PATCH 04/15] test: check the Efficiency sampler preview image users
+ can reach
+
+At the pinned pack KSampler (Efficient) only sends `gifs` from the
+AnimateDiff Script branch, and that script node is disabled upstream, so
+users get the core static `images` preview. The row now sends that output
+and checks, on both renderers, that the preview sits inside the node,
+follows a pan, and is not copied into a page-level img overlay. Run A and
+Run B run the same test, so the Run A punt and patch branching are gone.
+
+The unreachable AnimateDiff GIF path moves to its own not-tested row that
+keeps NC-11 and FRONT-5118.
+---
+ .../nodes2AcceptancePacks.efficiency.ts       | 80 +++++++++++++------
+ .../nodes2Acceptance/requirements.ts          | 16 ++--
+ .../nodes2Acceptance/packs.efficiency.spec.ts | 32 ++++----
+ 3 files changed, 81 insertions(+), 47 deletions(-)
+
+diff --git a/browser_tests/fixtures/helpers/nodes2AcceptancePacks.efficiency.ts b/browser_tests/fixtures/helpers/nodes2AcceptancePacks.efficiency.ts
+index 48cf4340f3..5c6dc25934 100644
+--- a/browser_tests/fixtures/helpers/nodes2AcceptancePacks.efficiency.ts
++++ b/browser_tests/fixtures/helpers/nodes2AcceptancePacks.efficiency.ts
+@@ -1,7 +1,7 @@
+ import type { NodeId } from '@comfyorg/graph-model/nodeId'
+ import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
+ import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
+-import { UPSTREAM_PATCHES_APPLIED } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
++import type { ClientRect } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
+ 
+ export const KSAMPLER = 'KSampler (Efficient)'
+ 
+@@ -45,33 +45,61 @@ export async function setLoraCount(
+   )
+ }
+ 
+-export const GIF_PREVIEW_NAME = UPSTREAM_PATCHES_APPLIED
+-  ? 'n2a_eff_preview.gif'
+-  : 'n2a_eff_preview.png'
++export const PREVIEW_NAME = 'n2a_eff_preview.png'
+ 
+-/** The pristine pack sends `gifs` for its own floating img; the patched pack sends a standard animated preview. */
+-export function gifPreviewOutput(filename: string) {
+-  if (!UPSTREAM_PATCHES_APPLIED)
+-    return {
+-      gifs: [{ filename, subfolder: '', type: 'input', format: 'image/png' }]
+-    }
+-  return {
+-    images: [{ filename, subfolder: '', type: 'input', format: 'image/gif' }],
+-    animated: [true]
++export async function previewImageBox(
++  comfyPage: ComfyPage,
++  nodeId: NodeId,
++  filename: string
++): Promise<ClientRect> {
++  if (comfyPage.isVueNodes) {
++    const image = comfyPage.vueNodes
++      .getNodeLocator(nodeId)
++      .locator(`img[data-testid="main-image"][src*="${filename}"]`)
++    await expect(image).toBeVisible()
++    await expect
++      .poll(() =>
++        image.evaluate((element: HTMLImageElement) => element.complete)
++      )
++      .toBe(true)
++    const box = await image.boundingBox()
++    if (!box) throw new Error('preview image has no box')
++    return box
+   }
+-}
+-
+-export async function previewImageBox(comfyPage: ComfyPage, filename: string) {
+-  const image = comfyPage.page.locator(
+-    UPSTREAM_PATCHES_APPLIED
+-      ? `[data-testid="dom-widgets"] img[src*="${filename}"], img[data-testid="main-image"][src*="${filename}"]`
+-      : `body > img[src*="${filename}"]`
+-  )
+-  await expect(image).toBeVisible()
+   await expect
+-    .poll(() => image.evaluate((element: HTMLImageElement) => element.complete))
++    .poll(
++      () =>
++        comfyPage.page.evaluate(
++          ({ id, filename }) => {
++            const node = window.app!.graph.getNodeById(id)!
++            const preview = node.widgets?.find(
++              (w) => w.name === '$$canvas-image-preview'
++            )
++            return (
++              !!preview?.computedHeight &&
++              !!node.imgs?.[0]?.complete &&
++              node.imgs[0].src.includes(filename)
++            )
++          },
++          { id: nodeId, filename }
++        ),
++      { message: 'node.imgs[0] is the sent image and its preview is laid out' }
++    )
+     .toBe(true)
+-  const box = await image.boundingBox()
+-  if (!box) throw new Error('preview image has no box')
+-  return box
++  const [left, top, right, bottom] = await comfyPage.page.evaluate((id) => {
++    const node = window.app!.graph.getNodeById(id)!
++    const preview = node.widgets!.find(
++      (w) => w.name === '$$canvas-image-preview'
++    )!
++    const [x0, y0] = window.app!.canvasPosToClientPos([
++      node.pos[0],
++      node.pos[1] + preview.y
++    ])
++    const [x1, y1] = window.app!.canvasPosToClientPos([
++      node.pos[0] + node.size[0],
++      node.pos[1] + preview.y + preview.computedHeight!
++    ])
++    return [x0, y0, x1, y1]
++  }, nodeId)
++  return { x: left, y: top, width: right - left, height: bottom - top }
+ }
+diff --git a/browser_tests/reporters/nodes2Acceptance/requirements.ts b/browser_tests/reporters/nodes2Acceptance/requirements.ts
+index 8c999c0bb0..c4c13ec744 100644
+--- a/browser_tests/reporters/nodes2Acceptance/requirements.ts
++++ b/browser_tests/reporters/nodes2Acceptance/requirements.ts
+@@ -914,17 +914,21 @@ const PACKS: Requirement[] = [
+   },
+   {
+     group: 'efficiency-nodes-comfyui',
+-    text: 'KSampler (Efficient) GIF preview',
+-    causes: ['NC-11'],
+-    ticket: 'FRONT-5118',
+-    punted:
+-      'preview output is unreachable at upstream HEAD (AnimateDiff Script disabled since 81dc375)',
++    text: "KSampler (Efficient) sampler preview image (with the pack's preview extensions loaded)",
+     tests: [
+       t(
+-        'KSampler (Efficient) preview from an `executed` gifs output sits inside the node and follows a pan'
++        'KSampler (Efficient) sampler preview image sits inside the node, follows a pan and adds no page overlay'
+       )
+     ]
+   },
++  {
++    group: 'efficiency-nodes-comfyui',
++    text: 'KSampler (Efficient) AnimateDiff GIF preview',
++    causes: ['NC-11'],
++    ticket: 'FRONT-5118',
++    notTested:
++      'Unreachable at the pinned pack: only the AnimateDiff Script sends `gifs`, and that node is disabled upstream (81dc375). Covered by compat/efficiency-nodes-comfyui/upstream.patch and frontend FRONT-5129.'
++  },
+   {
+     group: 'comfyui-inspire-pack',
+     text: 'Progress badge above node',
+diff --git a/browser_tests/tests/nodes2Acceptance/packs.efficiency.spec.ts b/browser_tests/tests/nodes2Acceptance/packs.efficiency.spec.ts
+index f4af790e9e..1774adcbf1 100644
+--- a/browser_tests/tests/nodes2Acceptance/packs.efficiency.spec.ts
++++ b/browser_tests/tests/nodes2Acceptance/packs.efficiency.spec.ts
+@@ -9,6 +9,7 @@ import {
+   addPackNode,
+   dispatchExecuted,
+   expectPackLoaded,
++  inputImage,
+   keepMixlabOffNodeDrawHooks,
+   legacyWidgetPoint,
+   nodeScreenRect,
+@@ -17,12 +18,14 @@ import {
+   showEmptyGraphAtZoomOne,
+   uploadSolidImage
+ } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
+-import { contains } from '@e2e/fixtures/helpers/nodes2AcceptancePacks.a2'
+ import {
+-  GIF_PREVIEW_NAME,
++  contains,
++  panCanvasBy
++} from '@e2e/fixtures/helpers/nodes2AcceptancePacks.a2'
++import {
+   KSAMPLER,
++  PREVIEW_NAME,
+   SEED_BUTTON,
+-  gifPreviewOutput,
+   visibleLoraNameRows,
+   setLoraCount,
+   previewImageBox
+@@ -95,37 +98,32 @@ for (const renderer of PACK_RENDERERS) {
+           .toBe(-1)
+       })
+ 
+-      test('KSampler (Efficient) preview from an `executed` gifs output sits inside the node and follows a pan', async ({
++      test('KSampler (Efficient) sampler preview image sits inside the node, follows a pan and adds no page overlay', async ({
+         comfyPage,
+         comfyFiles
+       }) => {
+         const filename = await uploadSolidImage(
+           comfyPage,
+           comfyFiles,
+-          GIF_PREVIEW_NAME,
++          PREVIEW_NAME,
+           GREEN,
+           [128, 128]
+         )
+         const id = await addPackNode(comfyPage, KSAMPLER, [100, 80], [360, 500])
+ 
+-        await test.step('deliver the GIF preview output through an `executed` message', () =>
+-          dispatchExecuted(comfyPage, id, gifPreviewOutput(filename)))
++        await test.step('deliver the sampler preview image through an `executed` message', () =>
++          dispatchExecuted(comfyPage, id, { images: [inputImage(filename)] }))
+ 
++        const preview = await previewImageBox(comfyPage, id, filename)
+         const node = await nodeScreenRect(comfyPage, id)
+-        const preview = await previewImageBox(comfyPage, filename)
+         expect(contains(padRect(node, 2), preview), 'preview inside node').toBe(
+           true
+         )
+ 
+-        await comfyPage.page.evaluate(() => {
+-          const canvas = window.app!.canvas
+-          canvas.ds.offset[0] += 250
+-          canvas.ds.offset[1] += 120
+-          canvas.setDirty(true, true)
+-        })
++        await panCanvasBy(comfyPage, 250, 120)
+ 
+         await expect(async () => {
+-          const moved = await previewImageBox(comfyPage, filename)
++          const moved = await previewImageBox(comfyPage, id, filename)
+           expect(
+             contains(padRect(await nodeScreenRect(comfyPage, id), 2), moved),
+             'panned preview inside node'
+@@ -139,6 +137,10 @@ for (const renderer of PACK_RENDERERS) {
+             'preview follows the pan in y'
+           ).toBeCloseTo(120, -1)
+         }).toPass({ timeout: 10_000 })
++        await expect(
++          comfyPage.page.locator(`body > img[src*="${filename}"]`),
++          'no page-level overlay copy of the preview'
++        ).toHaveCount(0)
+       })
+     }
+   )
+-- 
+2.50.1 (Apple Git-155)
+

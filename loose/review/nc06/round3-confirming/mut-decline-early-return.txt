@@ -1,0 +1,55 @@
+
+ RUN  v5.0.5 /Users/ben/popbot/workspaces/comfyui-frontend/dirk-dirk4-rev2-in
+
+ ❯ |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts (112 tests | 2 failed) 613ms
+   ❯ LGraphCanvas pointer gestures (99)
+     ❯ press an extension forwards from DOM over a node (8)
+       × Vue nodes primary: the canvas holds the press: false 8ms
+       × Vue nodes: a hover after a declined drag is not reported as dragging 3ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > press an extension forwards from DOM over a node > Vue nodes primary: the canvas holds the press: false
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ src/lib/litegraph/src/LGraphCanvas.gesture.test.ts:1489:40
+    1487|         expect(canvas.pointer.isDown).toBe(canvasHoldsPress)
+    1488|         expect(canvas.canvas.hasPointerCapture(1)).toBe(canvasHoldsPre…
+    1489|         expect(press.defaultPrevented).toBe(true)
+       |                                        ^
+    1490|         expect(onMouseDown).toHaveBeenCalledOnce()
+    1491|         forwarding.widgetElement.dispatchEvent(
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > press an extension forwards from DOM over a node > Vue nodes: a hover after a declined drag is not reported as dragging
+AssertionError: expected undefined to be false // Object.is equality
+
+- Expected:
+false
+
++ Received:
+undefined
+
+ ❯ src/lib/litegraph/src/LGraphCanvas.gesture.test.ts:1521:30
+    1519|       canvas.processMouseMove(hover)
+    1520|
+    1521|       expect(hover.dragging).toBe(false)
+       |                              ^
+    1522|     })
+    1523|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  2 failed | 117 passed (119)
+   Start at  10:02:28
+   Duration  3.06s (transform 36%, import 26%, setup 19%, tests 12%, environment 7%)
+

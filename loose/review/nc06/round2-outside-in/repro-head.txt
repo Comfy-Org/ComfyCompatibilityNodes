@@ -1,0 +1,12 @@
+       × REVIEW-3 a forwarded press and release leaves no drag bookkeeping 9ms
+       × REVIEW-4 a later hover move is not reported as dragging 4ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > review: Vue-mode press forwarded over a node > REVIEW-3 a forwarded press and release leaves no drag bookkeeping
+AssertionError: expected true to be false // Object.is equality
+- Expected
++ Received
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > review: Vue-mode press forwarded over a node > REVIEW-4 a later hover move is not reported as dragging
+AssertionError: expected true to be false // Object.is equality
+- Expected
++ Received
+      Tests  2 failed | 2 passed | 111 skipped (115)

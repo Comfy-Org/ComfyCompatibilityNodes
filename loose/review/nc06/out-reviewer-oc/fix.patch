@@ -1,0 +1,38 @@
+diff --git a/src/lib/litegraph/src/LGraphCanvas.ts b/src/lib/litegraph/src/LGraphCanvas.ts
+index a2d082846b..d7a135339a 100644
+--- a/src/lib/litegraph/src/LGraphCanvas.ts
++++ b/src/lib/litegraph/src/LGraphCanvas.ts
+@@ -2826,11 +2826,10 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
+ 
+     if (this.onMouse?.(e) == true) return
+ 
++    let declined = false
+     if (e.button === 0 && !pointer.isDouble) {
+-      if (this._processPrimaryButton(e, node) === 'declined') {
+-        pointer.reset()
+-        return
+-      }
++      declined = this._processPrimaryButton(e, node) === 'declined'
++      if (declined) pointer.reset()
+     } else if (isMiddleButtonEvent(e)) {
+       this._processMiddleButton(e, node)
+     } else if (
+@@ -2889,7 +2888,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
+     ) {
+       e.preventDefault()
+     }
+-    e.stopPropagation()
++    if (!declined) e.stopPropagation()
+ 
+     this.onMouseDown?.(e)
+   }
+@@ -4242,8 +4241,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
+     this.adjustMouseEvent(e)
+     if (
+       LiteGraph.vueNodesMode &&
+-      !pointer.isDown &&
+-      graph.getNodeOnPos(e.canvasX, e.canvasY, this.visible_nodes)
++      !pointer.isDown
+     )
+       return
+ 

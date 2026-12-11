@@ -1,0 +1,10 @@
+path: /Users/ben/popbot/workspaces/dirk4/upstream/comfyui-deno-custom-nodes
+HEAD: e5b4fe12eddd114164b74e1898f6d7150ee34762
+branch: HEAD
+origin: /Users/ben/popbot/workspaces/comfyui-frontend/comfyui-frontend-nodes2-acceptance/temp/nodes2-acceptance/packs/custom_nodes/comfyui-deno-custom-nodes
+git-dir: /Users/ben/popbot/workspaces/dirk4/upstream/comfyui-deno-custom-nodes/.git
+subject: Release v0.7.129 with local-only LLM providers and retire SOS reports (Deno2026, 2026-11-18)
+
+recent commits:
+e5b4fe1 2026-11-18 Deno2026 Release v0.7.129 with local-only LLM providers and retire SOS reports
+local commits: 1 (in commits/)

@@ -1,0 +1,44 @@
+From 4d4cc81fd751cc98d2c942739b40a62492f33a21 Mon Sep 17 00:00:00 2001
+From: benjcooley <benjcooley@gmail.com>
+Date: Thu, 10 Dec 2026 04:42:04 -0800
+Subject: [PATCH 29/45] test: count pixels drawn into a widget's bleed as shown
+ when measuring clipping
+
+On a build where a canvas-drawn widget sits in a legacy-widget-hit-area,
+the canvas extends 8 px past the hit area on each side and the hit area's
+overflow-clip-margin shows that margin. The survey's clipping check took
+its band from the hit area but kept a 2 px allowance, so drawing in the
+bleed counted as clipped. The allowance now adds the canvas's offset in
+the hit area; builds without a hit area keep 2 px.
+
+With mtb Curve's geometry (a 300 px plot with end handles of radius 5 at
+its corners), the arithmetic gives 60 pixels outside before and 0 after,
+against a threshold of 25. Not yet confirmed by a survey run.
+---
+ browser_tests/fixtures/helpers/nodes2LayoutSurvey.ts | 10 ++++++----
+ 1 file changed, 6 insertions(+), 4 deletions(-)
+
+diff --git a/browser_tests/fixtures/helpers/nodes2LayoutSurvey.ts b/browser_tests/fixtures/helpers/nodes2LayoutSurvey.ts
+index 7d842298a6..efea2efba1 100644
+--- a/browser_tests/fixtures/helpers/nodes2LayoutSurvey.ts
++++ b/browser_tests/fixtures/helpers/nodes2LayoutSurvey.ts
+@@ -529,10 +529,12 @@ async function clippedPixelsByWidget(comfyPage: ComfyPage, id: NodeId) {
+           probe.height
+         ).data
+         const spill = 2
+-        const left = padding - spill
+-        const right = padding + width + spill
+-        const top = padding - spill
+-        const bottom = padding + band + spill
++        const shownX = spill + (hitArea ? -strip.offsetLeft : 0)
++        const shownY = spill + (hitArea ? -strip.offsetTop : 0)
++        const left = padding - shownX
++        const right = padding + width + shownX
++        const top = padding - shownY
++        const bottom = padding + band + shownY
+         let outside = 0
+         for (let py = 0; py < probe.height; py++) {
+           const rowInBand = py >= top && py < bottom
+-- 
+2.50.1 (Apple Git-155)
+

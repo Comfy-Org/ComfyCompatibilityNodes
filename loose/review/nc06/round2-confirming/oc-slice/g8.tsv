@@ -1,0 +1,6 @@
+G8	oxlint-suppressions.json	same	base 954, head 954
+G8	eslint-suppressions.json	same	base 38, head 38
+G8	tools/expected-failures/baseline.json	same	base 17, head 17
+G8	.fallow-baselines/dead-code.json	same	base 527, head 527
+G8	.fallow-baselines/dupes.json	same	base 21, head 21
+G8	.fallow-baselines/health.json	same	base 1152, head 1152

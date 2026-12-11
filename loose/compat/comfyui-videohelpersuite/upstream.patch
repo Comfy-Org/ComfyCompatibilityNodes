@@ -1,0 +1,1261 @@
+From 565041fdf413a8cb001ae5d23ea33c11f840f1bb Mon Sep 17 00:00:00 2001
+From: Comfy Compatibility <compat@comfy.org>
+Date: Tue, 8 Dec 2026 04:31:48 -0800
+Subject: [PATCH 1/2] Ship node docs as web/docs markdown for the native node
+ help
+
+The frontend's node help (the node Info tab and the node library) reads
+/extensions/<pack>/docs/<node>.md. Render each documentation.py entry
+as markdown with as_markdown(), and generate the files with
+scripts/generate_docs.py, which also deletes files for removed nodes;
+`scripts/generate_docs.py --check` fails when web/docs is stale.
+---
+ scripts/generate_docs.py             | 26 +++++++++++++
+ videohelpersuite/documentation.py    | 36 ++++++++++++++++++
+ web/docs/VHS_AudioToVHSAudio.md      | 13 +++++++
+ web/docs/VHS_BatchManager.md         | 21 +++++++++++
+ web/docs/VHS_DuplicateImages.md      | 16 ++++++++
+ web/docs/VHS_DuplicateLatents.md     | 16 ++++++++
+ web/docs/VHS_DuplicateMasks.md       | 16 ++++++++
+ web/docs/VHS_GetImageCount.md        | 11 ++++++
+ web/docs/VHS_GetLatentCount.md       | 11 ++++++
+ web/docs/VHS_GetMaskCount.md         | 11 ++++++
+ web/docs/VHS_LoadAudio.md            | 19 ++++++++++
+ web/docs/VHS_LoadAudioUpload.md      | 16 ++++++++
+ web/docs/VHS_LoadImagePath.md        | 28 ++++++++++++++
+ web/docs/VHS_LoadImages.md           | 21 +++++++++++
+ web/docs/VHS_LoadImagesPath.md       | 28 ++++++++++++++
+ web/docs/VHS_LoadVideo.md            | 32 ++++++++++++++++
+ web/docs/VHS_LoadVideoFFmpeg.md      | 33 +++++++++++++++++
+ web/docs/VHS_LoadVideoFFmpegPath.md  | 41 +++++++++++++++++++++
+ web/docs/VHS_LoadVideoPath.md        | 39 ++++++++++++++++++++
+ web/docs/VHS_MergeImages.md          | 25 +++++++++++++
+ web/docs/VHS_MergeLatents.md         | 25 +++++++++++++
+ web/docs/VHS_MergeMasks.md           | 25 +++++++++++++
+ web/docs/VHS_PruneOutputs.md         | 16 ++++++++
+ web/docs/VHS_SelectEveryNthImage.md  | 17 +++++++++
+ web/docs/VHS_SelectEveryNthLatent.md | 17 +++++++++
+ web/docs/VHS_SelectEveryNthMask.md   | 17 +++++++++
+ web/docs/VHS_SelectFilename.md       | 17 +++++++++
+ web/docs/VHS_SelectLatest.md         | 14 +++++++
+ web/docs/VHS_SplitImages.md          | 18 +++++++++
+ web/docs/VHS_SplitLatents.md         | 18 +++++++++
+ web/docs/VHS_SplitMasks.md           | 18 +++++++++
+ web/docs/VHS_Unbatch.md              | 15 ++++++++
+ web/docs/VHS_VAEDecodeBatched.md     | 20 ++++++++++
+ web/docs/VHS_VAEEncodeBatched.md     | 20 ++++++++++
+ web/docs/VHS_VHSAudioToAudio.md      | 13 +++++++
+ web/docs/VHS_VideoCombine.md         | 35 ++++++++++++++++++
+ web/docs/VHS_VideoInfo.md            | 20 ++++++++++
+ web/docs/VHS_VideoInfoLoaded.md      | 15 ++++++++
+ web/docs/VHS_VideoInfoSource.md      | 15 ++++++++
+ web/js/VHS.core.js                   | 55 ++++++++++++----------------
+ 40 files changed, 838 insertions(+), 31 deletions(-)
+ create mode 100644 scripts/generate_docs.py
+ create mode 100644 web/docs/VHS_AudioToVHSAudio.md
+ create mode 100644 web/docs/VHS_BatchManager.md
+ create mode 100644 web/docs/VHS_DuplicateImages.md
+ create mode 100644 web/docs/VHS_DuplicateLatents.md
+ create mode 100644 web/docs/VHS_DuplicateMasks.md
+ create mode 100644 web/docs/VHS_GetImageCount.md
+ create mode 100644 web/docs/VHS_GetLatentCount.md
+ create mode 100644 web/docs/VHS_GetMaskCount.md
+ create mode 100644 web/docs/VHS_LoadAudio.md
+ create mode 100644 web/docs/VHS_LoadAudioUpload.md
+ create mode 100644 web/docs/VHS_LoadImagePath.md
+ create mode 100644 web/docs/VHS_LoadImages.md
+ create mode 100644 web/docs/VHS_LoadImagesPath.md
+ create mode 100644 web/docs/VHS_LoadVideo.md
+ create mode 100644 web/docs/VHS_LoadVideoFFmpeg.md
+ create mode 100644 web/docs/VHS_LoadVideoFFmpegPath.md
+ create mode 100644 web/docs/VHS_LoadVideoPath.md
+ create mode 100644 web/docs/VHS_MergeImages.md
+ create mode 100644 web/docs/VHS_MergeLatents.md
+ create mode 100644 web/docs/VHS_MergeMasks.md
+ create mode 100644 web/docs/VHS_PruneOutputs.md
+ create mode 100644 web/docs/VHS_SelectEveryNthImage.md
+ create mode 100644 web/docs/VHS_SelectEveryNthLatent.md
+ create mode 100644 web/docs/VHS_SelectEveryNthMask.md
+ create mode 100644 web/docs/VHS_SelectFilename.md
+ create mode 100644 web/docs/VHS_SelectLatest.md
+ create mode 100644 web/docs/VHS_SplitImages.md
+ create mode 100644 web/docs/VHS_SplitLatents.md
+ create mode 100644 web/docs/VHS_SplitMasks.md
+ create mode 100644 web/docs/VHS_Unbatch.md
+ create mode 100644 web/docs/VHS_VAEDecodeBatched.md
+ create mode 100644 web/docs/VHS_VAEEncodeBatched.md
+ create mode 100644 web/docs/VHS_VHSAudioToAudio.md
+ create mode 100644 web/docs/VHS_VideoCombine.md
+ create mode 100644 web/docs/VHS_VideoInfo.md
+ create mode 100644 web/docs/VHS_VideoInfoLoaded.md
+ create mode 100644 web/docs/VHS_VideoInfoSource.md
+
+diff --git a/scripts/generate_docs.py b/scripts/generate_docs.py
+new file mode 100644
+index 0000000..5ccad6b
+--- /dev/null
++++ b/scripts/generate_docs.py
+@@ -0,0 +1,26 @@
++"""Regenerate web/docs/<node>.md, the frontend's node help, from videohelpersuite/documentation.py. Pass --check to fail when they are stale."""
++import os
++import sys
++
++root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
++sys.path.insert(0, root)
++from videohelpersuite.documentation import as_markdown, descriptions
++
++docs_dir = os.path.join(root, 'web', 'docs')
++expected = {f'{k.removesuffix("_collapsed")}.md': as_markdown(v) for k, v in descriptions.items()}
++existing = {}
++if os.path.isdir(docs_dir):
++    for name in os.listdir(docs_dir):
++        if name.endswith('.md'):
++            with open(os.path.join(docs_dir, name), encoding='utf-8', newline='') as f:
++                existing[name] = f.read()
++
++if '--check' in sys.argv:
++    sys.exit(None if existing == expected else 'web/docs is stale: run python scripts/generate_docs.py')
++
++os.makedirs(docs_dir, exist_ok=True)
++for name in existing.keys() - expected.keys():
++    os.remove(os.path.join(docs_dir, name))
++for name, text in expected.items():
++    with open(os.path.join(docs_dir, name), 'w', encoding='utf-8', newline='\n') as f:
++        f.write(text)
+diff --git a/videohelpersuite/documentation.py b/videohelpersuite/documentation.py
+index 857de6c..f660645 100644
+--- a/videohelpersuite/documentation.py
++++ b/videohelpersuite/documentation.py
+@@ -602,6 +602,42 @@ def as_html(entry, depth=0):
+         return html
+     return str(entry)
+ 
++def _md_lines(entry, indent):
++    pad = '  ' * indent
++    if isinstance(entry, dict):
++        lines = []
++        for k, v in entry.items():
++            if k == "collapsed":
++                continue
++            name = k.removesuffix("_collapsed")
++            if isinstance(v, str):
++                lines.append(f'{pad}- **{name}**: {v}')
++            else:
++                lines.append(f'{pad}- **{name}**')
++                lines += _md_lines(v, indent + 1)
++        return lines
++    if isinstance(entry, list):
++        lines = []
++        for v in entry:
++            lines += _md_lines(v, indent)
++        return lines
++    return [f'{pad}- {entry}']
++
++def as_markdown(entry):
++    """Render a description entry as the markdown the ComfyUI node help panel shows."""
++    title, *body = entry
++    lines = [f'# {title}', '']
++    for part in body:
++        sections = part.items() if isinstance(part, dict) else [(None, part)]
++        for section, content in sections:
++            if section == "collapsed":
++                continue
++            if section is not None:
++                lines += [f'## {section.removesuffix("_collapsed")}', '']
++            lines += [content] if isinstance(content, str) else _md_lines(content, 0)
++            lines.append('')
++    return '\n'.join(line.rstrip() for line in lines).rstrip() + '\n'
++
+ def format_descriptions(nodes):
+     for k in descriptions:
+         if k.endswith("_collapsed"):
+diff --git a/web/docs/VHS_AudioToVHSAudio.md b/web/docs/VHS_AudioToVHSAudio.md
+new file mode 100644
+index 0000000..0c92f22
+--- /dev/null
++++ b/web/docs/VHS_AudioToVHSAudio.md
+@@ -0,0 +1,13 @@
++# Audio to legacy VHS_AUDIO 🎥🅥🅗🅢
++
++<div id=VHS_shortdesc>utility function for compatibility with external nodes</div>
++
++VHS used to use an internal VHS_AUDIO format for routing audio between inputs and outputs. This format was intended to only be used internally and was designed with a focus on performance over ease of use. Since ComfyUI now has an internal AUDIO format, VHS now uses this format. However, some custom node packs were made that are external to both ComfyUI and VHS that use VHS_AUDIO. This node was added so that those external nodes can still function
++
++## Inputs
++
++- **audio**: An input in the standardized AUDIO format
++
++## Outputs
++
++- **vhs_audio**: An output in the legacy VHS_AUDIO format for use with external nodes
+diff --git a/web/docs/VHS_BatchManager.md b/web/docs/VHS_BatchManager.md
+new file mode 100644
+index 0000000..2095680
+--- /dev/null
++++ b/web/docs/VHS_BatchManager.md
+@@ -0,0 +1,21 @@
++# Meta Batch Manager 🎥🅥🅗🅢
++
++<div id=VHS_shortdesc>Split the processing of a very long video into sets of smaller Meta Batches</div>
++
++The Meta Batch Manager allows for extremely long input videos to be processed when all other methods for fitting the content in RAM fail. It does not effect VRAM usage.
++
++It must be connected to at least one Input (a Load Video or Load Images) AND at least one Video Combine
++
++<img src=https://github.com/Kosinkadink/ComfyUI-VideoHelperSuite/assets/4284322/7cb3fb7e-59d8-4cb2-a09f-9c6698de8b1f loading=lazy style="width: 0px; min-width: 100%">
++
++It functions by holding both the inputs and ouputs open between executions, and automatically requeue's the workflow until one of the inputs is unable to provide additional images.
++
++Because each sub execution only contains a subset of the total frames, each sub execution creates a hard window which temporal smoothing can not be applied across. This results in jumps in the output.
++
++## Outputs
++
++- **meta_batch**: Add all connected nodes to this Meta Batch
++
++## Widgets
++
++- **frames_per_batch**: How many frames to process for each sub execution. If loading as image, each frame will use about 50MB of RAM (not VRAM), and this can safely be set in the 100-1000 range, depending on available memory. When loading and combining from latent space (no blue image noodles exist), this value can be much higher, around the 2,000 to 20,000 range
+diff --git a/web/docs/VHS_DuplicateImages.md b/web/docs/VHS_DuplicateImages.md
+new file mode 100644
+index 0000000..57b5958
+--- /dev/null
++++ b/web/docs/VHS_DuplicateImages.md
+@@ -0,0 +1,16 @@
++# Repeat Images 🎥🅥🅗🅢
++
++<div id=VHS_shortdesc>Append copies of a image to itself so it repeats</div>
++
++## Inputs
++
++- **IMAGES**: The image to be repeated
++
++## Outputs
++
++- **IMAGE**: The image with repeats
++- **count**: The number of image in the output. Equal to the length of the input image * multiply_by
++
++## Widgets
++
++- **multiply_by**: Controls the number of times the mask should repeat. 1, the default, means no change.
+diff --git a/web/docs/VHS_DuplicateLatents.md b/web/docs/VHS_DuplicateLatents.md
+new file mode 100644
+index 0000000..ab9169e
+--- /dev/null
++++ b/web/docs/VHS_DuplicateLatents.md
+@@ -0,0 +1,16 @@
++# Repeat Latents 🎥🅥🅗🅢
++
++<div id=VHS_shortdesc>Append copies of a latent to itself so it repeats</div>
++
++## Inputs
++
++- **latents**: The latents to be repeated
++
++## Outputs
++
++- **LATENT**: The latent with repeats
++- **count**: The number of latents in the output. Equal to the length of the input latent * multiply_by
++
++## Widgets
++
++- **multiply_by**: Controls the number of times the latent should repeat. 1, the default, means no change.
+diff --git a/web/docs/VHS_DuplicateMasks.md b/web/docs/VHS_DuplicateMasks.md
+new file mode 100644
+index 0000000..5253e6f
+--- /dev/null
++++ b/web/docs/VHS_DuplicateMasks.md
+@@ -0,0 +1,16 @@
++# Repeat Masks 🎥🅥🅗🅢
++
++<div id=VHS_shortdesc>Append copies of a mask to itself so it repeats</div>
++
++## Inputs
++
++- **masks**: The masks to be repeated
++
++## Outputs
++
++- **LATENT**: The mask with repeats
++- **count**: The number of mask in the output. Equal to the length of the input mask * multiply_by
++
++## Widgets
++
++- **multiply_by**: Controls the number of times the mask should repeat. 1, the default, means no change.
+diff --git a/web/docs/VHS_GetImageCount.md b/web/docs/VHS_GetImageCount.md
+new file mode 100644
+index 0000000..ebd6c69
+--- /dev/null
++++ b/web/docs/VHS_GetImageCount.md
+@@ -0,0 +1,11 @@
++# Get Image Count 🎥🅥🅗🅢
++
++<div id=VHS_shortdesc>Return the number of images in an input as an INT</div>
++
++## Inputs
++
++- **images**: The input image
++
++## Outputs
++
++- **count**: The number of images in the input
+diff --git a/web/docs/VHS_GetLatentCount.md b/web/docs/VHS_GetLatentCount.md
+new file mode 100644
+index 0000000..0216181
+--- /dev/null
++++ b/web/docs/VHS_GetLatentCount.md
+@@ -0,0 +1,11 @@
++# Get Latent Count 🎥🅥🅗🅢
++
++<div id=VHS_shortdesc>Return the number of latents in an input as an INT</div>
++
++## Inputs
++
++- **latents**: The input latent
++
++## Outputs
++
++- **count**: The number of latents in the input
+diff --git a/web/docs/VHS_GetMaskCount.md b/web/docs/VHS_GetMaskCount.md
+new file mode 100644
+index 0000000..bad60b6
+--- /dev/null
++++ b/web/docs/VHS_GetMaskCount.md
+@@ -0,0 +1,11 @@
++# Get Mask Count 🎥🅥🅗🅢
++
++<div id=VHS_shortdesc>Return the number of masks in an input as an INT</div>
++
++## Inputs
++
++- **masks**: The input mask
++
++## Outputs
++
++- **count**: The number of masks in the input
+diff --git a/web/docs/VHS_LoadAudio.md b/web/docs/VHS_LoadAudio.md
+new file mode 100644
+index 0000000..d9af9f8
+--- /dev/null
++++ b/web/docs/VHS_LoadAudio.md
+@@ -0,0 +1,19 @@
++# Load Audio (Path) 🎥🅥🅗🅢
++
++<div id=VHS_shortdesc>Loads an audio file from an arbitrary path</div>
++
++## Outputs
++
++- **audio**: The loaded audio
++
++## Widgets
++
++- **audio_file**
++  - The audio file to be loaded.
++  - This is a VHS_PATH input. When edited, it provides a list of possible valid files or directories
++  - <video preload="none" src=https://github.com/Kosinkadink/ComfyUI-VideoHelperSuite/assets/4284322/729b7185-1fca-41d8-bc8d-a770bb2a5ce6 muted loop controls controlslist="nodownload noremoteplayback noplaybackrate" style="width: 0px; min-width: 100%" class="VHS_loopedvideo">
++  - The current top-most completion may be selected with Tab
++  - You can navigate up a directory by pressing Ctrl+B (or Ctrl+W if supported by browser)
++  - The filter on suggested file types can be disabled by pressing Ctrl+G.
++  - If converted to an input, this functions as a string
++- **seek_seconds**: An offset from the start of the sound file that the audio should start from
+diff --git a/web/docs/VHS_LoadAudioUpload.md b/web/docs/VHS_LoadAudioUpload.md
+new file mode 100644
+index 0000000..a6570db
+--- /dev/null
++++ b/web/docs/VHS_LoadAudioUpload.md
+@@ -0,0 +1,16 @@
++# Load Audio (Upload) 🎥🅥🅗🅢
++
++<div id=VHS_shortdesc>Loads an audio file from the input directory</div>
++
++Very similar in functionality to the built-in LoadAudio. It was originally added before VHS swapped to use Comfy's internal AUDIO format, but provides the additional options for start time and duration
++
++## Outputs
++
++- **audio**: The loaded audio
++
++## Widgets
++
++- **audio**: The audio file to be loaded.
++- **start_time**: An offset from the start of the sound file that the audio should start from
++- **duration**: A maximum limit for the audio. Disabled if 0
++- **choose audio to upload**: An upload button is provided to upload an audio file to the input folder
+diff --git a/web/docs/VHS_LoadImagePath.md b/web/docs/VHS_LoadImagePath.md
+new file mode 100644
+index 0000000..3abdc09
+--- /dev/null
++++ b/web/docs/VHS_LoadImagePath.md
+@@ -0,0 +1,28 @@
++# Load Image (Path) 🎥🅥🅗🅢
++
++<div id=VHS_shortdesc>Load a single image from a given path</div>
++
++## Inputs
++
++- **vae**: (optional) If provided the node will output latents instead of images.
++
++## Outputs
++
++- **IMAGE**: The loaded images
++- **MASK**: The alpha channel of the loaded images.
++
++## Widgets
++
++- **image**
++  - The image file to be loaded.
++  - This is a VHS_PATH input. When edited, it provides a list of possible valid files or directories
++  - <video preload="none" src=https://github.com/Kosinkadink/ComfyUI-VideoHelperSuite/assets/4284322/729b7185-1fca-41d8-bc8d-a770bb2a5ce6 muted loop controls controlslist="nodownload noremoteplayback noplaybackrate" style="width: 0px; min-width: 100%" class="VHS_loopedvideo">
++  - The current top-most completion may be selected with Tab
++  - You can navigate up a directory by pressing Ctrl+B (or Ctrl+W if supported by browser)
++  - The filter on suggested file types can be disabled by pressing Ctrl+G.
++  - If converted to an input, this functions as a string
++- **force_size**
++  - Allows for conveniently scaling the input without requiring an additional node. Provides options to maintain aspect ratio or conveniently target common training formats for Animate Diff
++  - **custom_width**: Allows for an arbitrary width to be entered, cropping to maintain aspect ratio if both are set
++  - **custom_height**: Allows for an arbitrary height to be entered, cropping to maintain aspect ratio if both are set
++- **videopreview**: Displays a preview for the selected video input. Will only be shown if Advanced Previews is enabled. This preview will reflect the image_load_cap, skip_first_images, and select_every_nth values chosen. Additional preview options can be accessed with right click.
+diff --git a/web/docs/VHS_LoadImages.md b/web/docs/VHS_LoadImages.md
+new file mode 100644
+index 0000000..4a723c0
+--- /dev/null
++++ b/web/docs/VHS_LoadImages.md
+@@ -0,0 +1,21 @@
++# Load Images 🎥🅥🅗🅢
++
++<div id=VHS_shortdesc>Loads a sequence of images from a subdirectory of the input folder</div>
++
++## Inputs
++
++- **meta_batch**: (optional) Connect to a Meta Batch manager to divide extremely long sequences into sub batches. See the documentation for Meta Batch Manager
++
++## Outputs
++
++- **IMAGE**: The loaded images
++- **MASK**: The alpha channel of the loaded images.
++- **frame_count**: The length of images just returned
++
++## Widgets
++
++- **directory**: The directory images will be loaded from. Filtered to process jpg, png, ppm, bmp, tif, and webp files
++- **image_load_cap**: The maximum number of images to load. If 0, all images are loaded.
++- **start_time**: A timestamp, in seconds from the start of the video, to start loading frames from.
++- **choose folder to upload**: An upload button is provided to upload a local folder containing images to the input folder
++- **videopreview**: Displays a preview for the selected video input. Will only be shown if Advanced Previews is enabled. This preview will reflect the image_load_cap, skip_first_images, and select_every_nth values chosen. Additional preview options can be accessed with right click.
+diff --git a/web/docs/VHS_LoadImagesPath.md b/web/docs/VHS_LoadImagesPath.md
+new file mode 100644
+index 0000000..6b151be
+--- /dev/null
++++ b/web/docs/VHS_LoadImagesPath.md
+@@ -0,0 +1,28 @@
++# Load Images (Path) 🎥🅥🅗🅢
++
++<div id=VHS_shortdesc>Loads a sequence of images from an arbitrary path</div>
++
++## Inputs
++
++- **meta_batch**: (optional) Connect to a Meta Batch manager to divide extremely long sequences into sub batches. See the documentation for Meta Batch Manager
++
++## Outputs
++
++- **IMAGE**: The loaded images
++- **MASK**: The alpha channel of the loaded images.
++- **frame_count**: The length of images just returned
++
++## Widgets
++
++- **directory**
++  - The directory images will be loaded from. Filtered to process jpg, png, ppm, bmp, tif, and webp files
++  - This is a VHS_PATH input. When edited, it provides a list of possible valid files or directories
++  - <video preload="none" src=https://github.com/Kosinkadink/ComfyUI-VideoHelperSuite/assets/4284322/729b7185-1fca-41d8-bc8d-a770bb2a5ce6 muted loop controls controlslist="nodownload noremoteplayback noplaybackrate" style="width: 0px; min-width: 100%" class="VHS_loopedvideo">
++  - The current top-most completion may be selected with Tab
++  - You can navigate up a directory by pressing Ctrl+B (or Ctrl+W if supported by browser)
++  - The filter on suggested file types can be disabled by pressing Ctrl+G.
++  - If converted to an input, this functions as a string
++- **image_load_cap**: The maximum number of images to load. If 0, all images are loaded.
++- **skip_first_images**: A number of images which are discarded before producing output.
++- **select_every_nth**: Keeps only the first of every n frames and discard the rest.
++- **videopreview**: Displays a preview for the selected video input. Will only be shown if Advanced Previews is enabled. This preview will reflect the image_load_cap, skip_first_images, and select_every_nth values chosen. Additional preview options can be accessed with right click.
+diff --git a/web/docs/VHS_LoadVideo.md b/web/docs/VHS_LoadVideo.md
+new file mode 100644
+index 0000000..e9918ff
+--- /dev/null
++++ b/web/docs/VHS_LoadVideo.md
+@@ -0,0 +1,32 @@
++# Load Video 🎥🅥🅗🅢
++
++<div id=VHS_shortdesc>Loads a video from the input folder</div>
++
++## Inputs
++
++- **meta_batch**: (optional) Connect to a Meta Batch manager to divide extremely long sequences into sub batches. See the documentation for Meta Batch Manager
++- **vae**
++  - (optional) If provided the node will output latents instead of images. This drastically reduces the required RAM (not VRAM) when working with long (100+ frames) sequences
++  - Using this is strongly encouraged unless connecting to a node that requires a blue image connection such as Apply Controllnet
++
++## Outputs
++
++- **IMAGE**: The loaded images
++- **frame_count**: The length of images just returned
++- **audio**: The audio from the loaded video
++- **video_info**: Exposes additional info about the video such as the source frame rate, or the total length
++- **LATENT**: The loaded images pre-converted to latents. Only available when a vae is connected
++
++## Widgets
++
++- **video**: The video file to be loaded. Lists all files with a video extension in the ComfyUI/Input folder
++- **force_rate**: Drops or duplicates frames so that the produced output has the target frame rate. Many motion models are trained on videos of a specific frame rate and will give better results if input matches that frame rate. If set to 0, all frames are returned. May give unusual results with inputs that have a variable frame rate like animated gifs. Reducing this value can also greatly reduce the execution time and memory requirements.
++- **force_size**: Previously was used to provide suggested resolutions. Instead, custom_width and custom_height can be disabled by setting to 0.
++- **custom_width**: Allows for an arbitrary width to be entered, cropping to maintain aspect ratio if both are set
++- **custom_height**: Allows for an arbitrary height to be entered, cropping to maintain aspect ratio if both are set
++- **frame_load_cap**: The maximum number of frames to load. If 0, all frames are loaded.
++- **skip_first_frames**: A number of frames which are discarded before producing output.
++- **select_every_nth**: Similar to frame rate. Keeps only the first of every n frames and discard the rest. Has better compatibility with variable frame rate inputs such as gifs. When combined with force_rate, select_every_nth_applies after force_rate so the resulting output has a frame rate equivalent to force_rate/select_every_nth. select_every_nth does not apply to skip_first_frames
++- **format**: Updates other widgets so that only values supported by the given format can be entered and provides recommended defaults.
++- **choose video to upload**: An upload button is provided to upload local files to the input folder
++- **videopreview**: Displays a preview for the selected video input. If advanced previews is enabled, this preview will reflect the frame_load_cap, force_rate, skip_first_frames, and select_every_nth values chosen. If the video has audio, it will also be previewed when moused over. Additional preview options can be accessed with right click.
+diff --git a/web/docs/VHS_LoadVideoFFmpeg.md b/web/docs/VHS_LoadVideoFFmpeg.md
+new file mode 100644
+index 0000000..45efaae
+--- /dev/null
++++ b/web/docs/VHS_LoadVideoFFmpeg.md
+@@ -0,0 +1,33 @@
++# Load Video FFmpeg 🎥🅥🅗🅢
++
++<div id=VHS_shortdesc>Loads a video from the input folder using ffmpeg instead of opencv</div>
++
++Provides faster execution speed, transparency support, and allows specifying start time in seconds
++
++## Inputs
++
++- **meta_batch**: (optional) Connect to a Meta Batch manager to divide extremely long sequences into sub batches. See the documentation for Meta Batch Manager
++- **vae**
++  - (optional) If provided the node will output latents instead of images. This drastically reduces the required RAM (not VRAM) when working with long (100+ frames) sequences
++  - Using this is strongly encouraged unless connecting to a node that requires a blue image connection such as Apply Controllnet
++
++## Outputs
++
++- **IMAGE**: The loaded images
++- **mask**: Transparency data from the loaded video
++- **audio**: The audio from the loaded video
++- **video_info**: Exposes additional info about the video such as the source frame rate, or the total length
++- **LATENT**: The loaded images pre-converted to latents. Only available when a vae is connected
++
++## Widgets
++
++- **video**: The video file to be loaded. Lists all files with a video extension in the ComfyUI/Input folder
++- **force_rate**: Drops or duplicates frames so that the produced output has the target frame rate. Many motion models are trained on videos of a specific frame rate and will give better results if input matches that frame rate. If set to 0, all frames are returned. May give unusual results with inputs that have a variable frame rate like animated gifs. Reducing this value can also greatly reduce the execution time and memory requirements.
++- **force_size**: Previously was used to provide suggested resolutions. Instead, custom_width and custom_height can be disabled by setting to 0.
++- **custom_width**: Allows for an arbitrary width to be entered, cropping to maintain aspect ratio if both are set
++- **custom_height**: Allows for an arbitrary height to be entered, cropping to maintain aspect ratio if both are set
++- **frame_load_cap**: The maximum number of frames to load. If 0, all frames are loaded.
++- **start_time**: A timestamp, in seconds from the start of the video, to start loading frames from.
++- **format**: Updates other widgets so that only values supported by the given format can be entered and provides recommended defaults.
++- **choose video to upload**: An upload button is provided to upload local files to the input folder
++- **videopreview**: Displays a preview for the selected video input. If advanced previews is enabled, this preview will reflect the frame_load_cap, force_rate, skip_first_frames, and select_every_nth values chosen. If the video has audio, it will also be previewed when moused over. Additional preview options can be accessed with right click.
+diff --git a/web/docs/VHS_LoadVideoFFmpegPath.md b/web/docs/VHS_LoadVideoFFmpegPath.md
+new file mode 100644
+index 0000000..0400897
+--- /dev/null
++++ b/web/docs/VHS_LoadVideoFFmpegPath.md
+@@ -0,0 +1,41 @@
++# Load Video FFmpeg (Path) 🎥🅥🅗🅢
++
++<div id=VHS_shortdesc>Loads a video from an arbitrary path using ffmpeg instead of opencv</div>
++
++Provides faster execution speed, transparency support, and allows specifying start time in seconds
++
++## Inputs
++
++- **meta_batch**: (optional) Connect to a Meta Batch manager to divide extremely long sequences into sub batches. See the documentation for Meta Batch Manager
++- **vae**
++  - (optional) If provided the node will output latents instead of images. This drastically reduces the required RAM (not VRAM) when working with long (100+ frames) sequences
++  - Using this is strongly encouraged unless connecting to a node that requires a blue image connection such as Apply Controllnet
++
++## Outputs
++
++- **IMAGE**: The loaded images
++- **mask**: Transparency data from the loaded video
++- **audio**: The audio from the loaded video
++- **video_info**: Exposes additional info about the video such as the source frame rate, or the total length
++- **LATENT**: The loaded images pre-converted to latents. Only available when a vae is connected
++
++## Widgets
++
++- **video**
++  - The video file to be loaded.
++  - You can also select an image to load it as a single frame
++  - This is a VHS_PATH input. When edited, it provides a list of possible valid files or directories
++  - <video preload="none" src=https://github.com/Kosinkadink/ComfyUI-VideoHelperSuite/assets/4284322/729b7185-1fca-41d8-bc8d-a770bb2a5ce6 muted loop controls controlslist="nodownload noremoteplayback noplaybackrate" style="width: 0px; min-width: 100%" class="VHS_loopedvideo">
++  - The current top-most completion may be selected with Tab
++  - You can navigate up a directory by pressing Ctrl+B (or Ctrl+W if supported by browser)
++  - The filter on suggested file types can be disabled by pressing Ctrl+G.
++  - If converted to an input, this functions as a string
++- **force_rate**: Drops or duplicates frames so that the produced output has the target frame rate. Many motion models are trained on videos of a specific frame rate and will give better results if input matches that frame rate. If set to 0, all frames are returned. May give unusual results with inputs that have a variable frame rate like animated gifs. Reducing this value can also greatly reduce the execution time and memory requirements.
++- **force_size**: Previously was used to provide suggested resolutions. Instead, custom_width and custom_height can be disabled by setting to 0.
++- **custom_width**: Allows for an arbitrary width to be entered, cropping to maintain aspect ratio if both are set
++- **custom_height**: Allows for an arbitrary height to be entered, cropping to maintain aspect ratio if both are set
++- **frame_load_cap**: The maximum number of frames to load. If 0, all frames are loaded.
++- **skip_first_frames**: A number of frames which are discarded before producing output.
++- **select_every_nth**: Similar to frame rate. Keeps only the first of every n frames and discard the rest. Has better compatibility with variable frame rate inputs such as gifs. When combined with force_rate, select_every_nth_applies after force_rate so the resulting output has a frame rate equivalent to force_rate/select_every_nth. select_every_nth does not apply to skip_first_frames
++- **format**: Updates other widgets so that only values supported by the given format can be entered and provides recommended defaults.
++- **videopreview**: Displays a preview for the selected video input. Will only be shown if Advanced Previews is enabled. This preview will reflect the frame_load_cap, force_rate, skip_first_frames, and select_every_nth values chosen. If the video has audio, it will also be previewed when moused over. Additional preview options can be accessed with right click.
+diff --git a/web/docs/VHS_LoadVideoPath.md b/web/docs/VHS_LoadVideoPath.md
+new file mode 100644
+index 0000000..fe3209c
+--- /dev/null
++++ b/web/docs/VHS_LoadVideoPath.md
+@@ -0,0 +1,39 @@
++# Load Video (Path) 🎥🅥🅗🅢
++
++<div id=VHS_shortdesc>Loads a video from an arbitrary path</div>
++
++## Inputs
++
++- **meta_batch**: (optional) Connect to a Meta Batch manager to divide extremely long sequences into sub batches. See the documentation for Meta Batch Manager
++- **vae**
++  - (optional) If provided the node will output latents instead of images. This drastically reduces the required RAM (not VRAM) when working with long (100+ frames) sequences
++  - Using this is strongly encouraged unless connecting to a node that requires a blue image connection such as Apply Controllnet
++
++## Outputs
++
++- **IMAGE**: The loaded images
++- **frame_count**: The length of images just returned
++- **audio**: The audio from the loaded video
++- **video_info**: Exposes additional info about the video such as the source frame rate, or the total length
++- **LATENT**: The loaded images pre-converted to latents. Only available when a vae is connected
++
++## Widgets
++
++- **video**
++  - The video file to be loaded.
++  - You can also select an image to load it as a single frame
++  - This is a VHS_PATH input. When edited, it provides a list of possible valid files or directories
++  - <video preload="none" src=https://github.com/Kosinkadink/ComfyUI-VideoHelperSuite/assets/4284322/729b7185-1fca-41d8-bc8d-a770bb2a5ce6 muted loop controls controlslist="nodownload noremoteplayback noplaybackrate" style="width: 0px; min-width: 100%" class="VHS_loopedvideo">
++  - The current top-most completion may be selected with Tab
++  - You can navigate up a directory by pressing Ctrl+B (or Ctrl+W if supported by browser)
++  - The filter on suggested file types can be disabled by pressing Ctrl+G.
++  - If converted to an input, this functions as a string
++- **force_rate**: Drops or duplicates frames so that the produced output has the target frame rate. Many motion models are trained on videos of a specific frame rate and will give better results if input matches that frame rate. If set to 0, all frames are returned. May give unusual results with inputs that have a variable frame rate like animated gifs. Reducing this value can also greatly reduce the execution time and memory requirements.
++- **force_size**: Previously was used to provide suggested resolutions. Instead, custom_width and custom_height can be disabled by setting to 0.
++- **custom_width**: Allows for an arbitrary width to be entered, cropping to maintain aspect ratio if both are set
++- **custom_height**: Allows for an arbitrary height to be entered, cropping to maintain aspect ratio if both are set
++- **frame_load_cap**: The maximum number of frames to load. If 0, all frames are loaded.
++- **skip_first_frames**: A number of frames which are discarded before producing output.
++- **select_every_nth**: Similar to frame rate. Keeps only the first of every n frames and discard the rest. Has better compatibility with variable frame rate inputs such as gifs. When combined with force_rate, select_every_nth_applies after force_rate so the resulting output has a frame rate equivalent to force_rate/select_every_nth. select_every_nth does not apply to skip_first_frames
++- **format**: Updates other widgets so that only values supported by the given format can be entered and provides recommended defaults.
++- **videopreview**: Displays a preview for the selected video input. Will only be shown if Advanced Previews is enabled. This preview will reflect the frame_load_cap, force_rate, skip_first_frames, and select_every_nth values chosen. If the video has audio, it will also be previewed when moused over. Additional preview options can be accessed with right click.
+diff --git a/web/docs/VHS_MergeImages.md b/web/docs/VHS_MergeImages.md
+new file mode 100644
+index 0000000..2e1ac5c
+--- /dev/null
++++ b/web/docs/VHS_MergeImages.md
+@@ -0,0 +1,25 @@
++# Merge Images 🎥🅥🅗🅢
++
++<div id=VHS_shortdesc>Combine two groups of images into a single group of images</div>
++
++## Inputs
++
++- **images_A**: The first group of images
++- **images_B**: The first group of images
++
++## Outputs
++
++- **IMAGE**: The combined group of images
++- **count**: The length of the combined group
++
++## Widgets
++
++- **merge_strategy**
++  - Determines what the output resolution will be if input resolutions don't match
++  - **match A**: Always use the resolution for A
++  - **match B**: Always use the resolution for B
++  - **match smaller**: Pick the smaller resolution by area
++  - **match larger**: Pick the larger resolution by area
++- **scale_method**
++  - Determines what method to use if scaling is required
++- **crop**: When sizes don't match, should the resized image have it's aspect ratio changed, or be cropped to maintain aspect ratio
+diff --git a/web/docs/VHS_MergeLatents.md b/web/docs/VHS_MergeLatents.md
+new file mode 100644
+index 0000000..056431b
+--- /dev/null
++++ b/web/docs/VHS_MergeLatents.md
+@@ -0,0 +1,25 @@
++# Merge Latents 🎥🅥🅗🅢
++
++<div id=VHS_shortdesc>Combine two groups of latents into a single group of latents</div>
++
++## Inputs
++
++- **latents_A**: The first group of latents
++- **latents_B**: The first group of latents
++
++## Outputs
++
++- **LATENT**: The combined group of latents
++- **count**: The length of the combined group
++
++## Widgets
++
++- **merge_strategy**
++  - Determines what the output resolution will be if input resolutions don't match
++  - **match A**: Always use the resolution for A
++  - **match B**: Always use the resolution for B
++  - **match smaller**: Pick the smaller resolution by area
++  - **match larger**: Pick the larger resolution by area
++- **scale_method**
++  - Determines what method to use if scaling is required
++- **crop**: When sizes don't match, should the resized image have it's aspect ratio changed, or be cropped to maintain aspect ratio
+diff --git a/web/docs/VHS_MergeMasks.md b/web/docs/VHS_MergeMasks.md
+new file mode 100644
+index 0000000..7266d00
+--- /dev/null
++++ b/web/docs/VHS_MergeMasks.md
+@@ -0,0 +1,25 @@
++# Merge Masks 🎥🅥🅗🅢
++
++<div id=VHS_shortdesc>Combine two groups of masks into a single group of masks</div>
++
++## Inputs
++
++- **mask_A**: The first group of masks
++- **mask_B**: The first group of masks
++
++## Outputs
++
++- **MASK**: The combined group of masks
++- **count**: The length of the combined group
++
++## Widgets
++
++- **merge_strategy**
++  - Determines what the output resolution will be if input resolutions don't match
++  - **match A**: Always use the resolution for A
++  - **match B**: Always use the resolution for B
++  - **match smaller**: Pick the smaller resolution by area
++  - **match larger**: Pick the larger resolution by area
++- **scale_method**
++  - Determines what method to use if scaling is required
++- **crop**: When sizes don't match, should the resized image have it's aspect ratio changed, or be cropped to maintain aspect ratio
+diff --git a/web/docs/VHS_PruneOutputs.md b/web/docs/VHS_PruneOutputs.md
+new file mode 100644
+index 0000000..204c383
+--- /dev/null
++++ b/web/docs/VHS_PruneOutputs.md
+@@ -0,0 +1,16 @@
++# Prune Outputs 🎥🅥🅗🅢
++
++<div id=VHS_shortdesc>Automates deletion of undesired outputs from a Video Combine node.</div>
++
++Video Combine produces a number of file outputs in addition to the final output. Some of these, such as a video file without audio included, are implementation limitations and are not feasible to solve. As an alternative, the Prune Outputs node is added to automate the deletion of these file outputs if they are not desired
++
++## Inputs
++
++- **filenames**: A connection from a Video Combine node to indicate which outputs should be pruned
++
++## Widgets
++
++- **options**
++  - Which files should be deleted
++  - **Intermediate**: Delete any files that were required for intermediate processing but are not the final output, like the no-audio output file when audio is included
++  - **Intermediate and Utility**: Delete all produced files that aren't the final output, including the first frame png
+diff --git a/web/docs/VHS_SelectEveryNthImage.md b/web/docs/VHS_SelectEveryNthImage.md
+new file mode 100644
+index 0000000..e5071a9
+--- /dev/null
++++ b/web/docs/VHS_SelectEveryNthImage.md
+@@ -0,0 +1,17 @@
++# Select Every Nth Image 🎥🅥🅗🅢
++
++<div id=VHS_shortdesc>Keep only 1 image for every interval</div>
++
++## Inputs
++
++- **images**: The input image
++
++## Outputs
++
++- **IMAGE**: The output images
++- **count**: The number of images in the input
++
++## Widgets
++
++- **select_every_nth**: The interval from which one frame is kept. 1 means no frames are skipped.
++- **skip_first_images**: A number of frames which that is skipped from the start. This applies before select_every_nth. As a result, multiple copies of the node can each have a different skip_first_frames to divide the image into groups
+diff --git a/web/docs/VHS_SelectEveryNthLatent.md b/web/docs/VHS_SelectEveryNthLatent.md
+new file mode 100644
+index 0000000..3fffa90
+--- /dev/null
++++ b/web/docs/VHS_SelectEveryNthLatent.md
+@@ -0,0 +1,17 @@
++# Select Every Nth Latent 🎥🅥🅗🅢
++
++<div id=VHS_shortdesc>Keep only 1 latent for every interval</div>
++
++## Inputs
++
++- **latents**: The input latent
++
++## Outputs
++
++- **LATENT**: The output latents
++- **count**: The number of latents in the input
++
++## Widgets
++
++- **select_every_nth**: The interval from which one frame is kept. 1 means no frames are skipped.
++- **skip_first_latents**: A number of frames which that is skipped from the start. This applies before select_every_nth. As a result, multiple copies of the node can each have a different skip_first_frames to divide the latent into groups
+diff --git a/web/docs/VHS_SelectEveryNthMask.md b/web/docs/VHS_SelectEveryNthMask.md
+new file mode 100644
+index 0000000..c4b3ad5
+--- /dev/null
++++ b/web/docs/VHS_SelectEveryNthMask.md
+@@ -0,0 +1,17 @@
++# Select Every Nth Mask 🎥🅥🅗🅢
++
++<div id=VHS_shortdesc>Keep only 1 mask for every interval</div>
++
++## Inputs
++
++- **mask**: The input mask
++
++## Outputs
++
++- **MASK**: The output mask
++- **count**: The number of mask in the input
++
++## Widgets
++
++- **select_every_nth**: The interval from which one frame is kept. 1 means no frames are skipped.
++- **skip_first_mask**: A number of frames which that is skipped from the start. This applies before select_every_nth. As a result, multiple copies of the node can each have a different skip_first_frames to divide the mask into groups
+diff --git a/web/docs/VHS_SelectFilename.md b/web/docs/VHS_SelectFilename.md
+new file mode 100644
+index 0000000..e12ecd4
+--- /dev/null
++++ b/web/docs/VHS_SelectFilename.md
+@@ -0,0 +1,17 @@
++# VAE Select Filename 🎥🅥🅗🅢
++
++<div id=VHS_shortdesc>Select a single filename from the VHS_FILENAMES output by a Video Combine and return it as a string</div>
++
++Take care when combining this node with Prune Outputs. The VHS_FILENAMES object is immutable and will always contain the full list of output files, but execution order is undefined behavior (currently, Prune Outputs will generally execute first) and SelectFilename may return a path to a file that no longer exists.
++
++## Inputs
++
++- **filenames**: A VHS_FILENAMES from a Video Combine node
++
++## Outputs
++
++- **filename**: A string representation of the full output path for the chosen file
++
++## Widgets
++
++- **index**: The index of which file should be selected. The default, -1, chooses the most complete output
+diff --git a/web/docs/VHS_SelectLatest.md b/web/docs/VHS_SelectLatest.md
+new file mode 100644
+index 0000000..6cb7d42
+--- /dev/null
++++ b/web/docs/VHS_SelectLatest.md
+@@ -0,0 +1,14 @@
++# Select Latest 🎥🅥🅗🅢
++
++<div id=VHS_shortdesc>Experimental virtual node to select the most recently modified file from a given folder</div>
++
++Assists in the creation of workflows where outputs from one execution are used elsewhere in subsequent executions.
++
++## Inputs
++
++- **filename_prefix**: A path which can consist of a combination of folders and a prefix which candidate files must match
++- **filename_postfix**: A string which chich the selected file must end with. Useful for limiting to a target extension.
++
++## Outputs
++
++- **Filename**: A string representing a file path to the most recently modified file.
+diff --git a/web/docs/VHS_SplitImages.md b/web/docs/VHS_SplitImages.md
+new file mode 100644
+index 0000000..d3b5dee
+--- /dev/null
++++ b/web/docs/VHS_SplitImages.md
+@@ -0,0 +1,18 @@
++# Split Images 🎥🅥🅗🅢
++
++<div id=VHS_shortdesc>Split a set of images into two groups</div>
++
++## Inputs
++
++- **images**: The images to be split.
++
++## Outputs
++
++- **IMAGE_A**: The first group of images
++- **A_count**: The number of images in group A. This will be equal to split_index unless the images input has length less than split_index
++- **IMAGE_B**: The second group of images
++- **B_count**: The number of images in group B
++
++## Widgets
++
++- **split_index**: The index of the first latent that will be in the second output groups.
+diff --git a/web/docs/VHS_SplitLatents.md b/web/docs/VHS_SplitLatents.md
+new file mode 100644
+index 0000000..d6b4c5f
+--- /dev/null
++++ b/web/docs/VHS_SplitLatents.md
+@@ -0,0 +1,18 @@
++# Split Latents 🎥🅥🅗🅢
++
++<div id=VHS_shortdesc>Split a set of latents into two groups</div>
++
++## Inputs
++
++- **latents**: The latents to be split.
++
++## Outputs
++
++- **LATENT_A**: The first group of latents
++- **A_count**: The number of latents in group A. This will be equal to split_index unless the latents input has length less than split_index
++- **LATENT_B**: The second group of latents
++- **B_count**: The number of latents in group B
++
++## Widgets
++
++- **split_index**: The index of the first latent that will be in the second output groups.
+diff --git a/web/docs/VHS_SplitMasks.md b/web/docs/VHS_SplitMasks.md
+new file mode 100644
+index 0000000..40e43d6
+--- /dev/null
++++ b/web/docs/VHS_SplitMasks.md
+@@ -0,0 +1,18 @@
++# Split Masks 🎥🅥🅗🅢
++
++<div id=VHS_shortdesc>Split a set of masks into two groups</div>
++
++## Inputs
++
++- **mask**: The masks to be split.
++
++## Outputs
++
++- **MASK_A**: The first group of masks
++- **A_count**: The number of masks in group A. This will be equal to split_index unless the mask input has length less than split_index
++- **MASK_B**: The second group of masks
++- **B_count**: The number of masks in group B
++
++## Widgets
++
++- **split_index**: The index of the first latent that will be in the second output groups.
+diff --git a/web/docs/VHS_Unbatch.md b/web/docs/VHS_Unbatch.md
+new file mode 100644
+index 0000000..7489b96
+--- /dev/null
++++ b/web/docs/VHS_Unbatch.md
+@@ -0,0 +1,15 @@
++# Unbatch 🎥🅥🅗🅢
++
++<div id=VHS_shortdesc>Unbatch a list of items into a single concatenated item</div>
++
++Useful for when you want a single video output from a complex workflow
++
++Has no relation to the Meta Batch system of VHS
++
++## Inputs
++
++- **batched**: Any input which may or may not be batched
++
++## Outputs
++
++- **unbatched**: A single output element. Torch tensors are concatenated across dim 0, all other types are added which functions as concatenation for strings and arrays, but may give undesired results for other types
+diff --git a/web/docs/VHS_VAEDecodeBatched.md b/web/docs/VHS_VAEDecodeBatched.md
+new file mode 100644
+index 0000000..0bbe460
+--- /dev/null
++++ b/web/docs/VHS_VAEDecodeBatched.md
+@@ -0,0 +1,20 @@
++# VAE Decode Batched 🎥🅥🅗🅢
++
++<div id=VHS_shortdesc>Decode latents to images with a manually specified batch size</div>
++
++Some people have ran into VRAM issues when encoding or decoding large batches of images. As a workaround, this node lets you manually set a batch size when decoding latents.
++
++Unless these issues have been encountered, it is simpler to use the native VAE Decode or to decode from a Video Combine directly
++
++## Inputs
++
++- **samples**: The latents to be decoded.
++- **vae**: The VAE to use when decoding.
++
++## Outputs
++
++- **IMAGE**: The decoded images.
++
++## Widgets
++
++- **per_batch**: The maximum number of images to decode in each batch.
+diff --git a/web/docs/VHS_VAEEncodeBatched.md b/web/docs/VHS_VAEEncodeBatched.md
+new file mode 100644
+index 0000000..608a6d5
+--- /dev/null
++++ b/web/docs/VHS_VAEEncodeBatched.md
+@@ -0,0 +1,20 @@
++# VAE Encode Batched 🎥🅥🅗🅢
++
++<div id=VHS_shortdesc>Encode images as latents with a manually specified batch size.</div>
++
++Some people have ran into VRAM issues when encoding or decoding large batches of images. As a workaround, this node lets you manually set a batch size when encoding images.
++
++Unless these issues have been encountered, it is simpler to use the native VAE Encode or to encode directly from a Load Video
++
++## Inputs
++
++- **pixels**: The images to be encoded.
++- **vae**: The VAE to use when encoding.
++
++## Outputs
++
++- **LATENT**: The encoded latents.
++
++## Widgets
++
++- **per_batch**: The maximum number of images to encode in each batch.
+diff --git a/web/docs/VHS_VHSAudioToAudio.md b/web/docs/VHS_VHSAudioToAudio.md
+new file mode 100644
+index 0000000..9f945a3
+--- /dev/null
++++ b/web/docs/VHS_VHSAudioToAudio.md
+@@ -0,0 +1,13 @@
++# Legacy VHS_AUDIO to Audio 🎥🅥🅗🅢
++
++<div id=VHS_shortdesc>utility function for compatibility with external nodes</div>
++
++VHS used to use an internal VHS_AUDIO format for routing audio between inputs and outputs. This format was intended to only be used internally and was designed with a focus on performance over ease of use. Since ComfyUI now has an internal AUDIO format, VHS now uses this format. However, some custom node packs were made that are external to both ComfyUI and VHS that use VHS_AUDIO. This node was added so that those external nodes can still function
++
++## Inputs
++
++- **vhs_audio**: An input in the legacy VHS_AUDIO format produced by an external node
++
++## Outputs
++
++- **vhs_audio**: An output in the standardized AUDIO format
+diff --git a/web/docs/VHS_VideoCombine.md b/web/docs/VHS_VideoCombine.md
+new file mode 100644
+index 0000000..9554377
+--- /dev/null
++++ b/web/docs/VHS_VideoCombine.md
+@@ -0,0 +1,35 @@
++# Video Combine 🎥🅥🅗🅢
++
++<div id=VHS_shortdesc>Combine an image sequence into a video</div>
++
++## Inputs
++
++- **images**: The images to be turned into a video
++- **audio**: (optional) audio to add to the video
++- **meta_batch**: (optional) Connect to a Meta Batch manager to divide extremely long image sequences into sub batches. See the documentation for Meta Batch Manager
++- **vae**
++  - (optional) If provided, the node will take latents as input instead of images. This drastically reduces the required RAM (not VRAM) when working with long (100+ frames) sequences
++  - Unlike on Load Video, this isn't always a strict upgrade over using a standalone VAE Decode.
++  - If you have multiple Video Combine outputs, then the VAE decode will be performed for each output node increasing execution time
++  - If you make any change to output settings on the Video Combine (such as changing the output format), the VAE decode will be performed again as the decoded result is (by design) not cached
++
++## Widgets
++
++- **frame_rate**: The frame rate which will be used for the output video. Consider converting this to an input and connecting this to a Load Video with Video Info(Loaded)->fps. When including audio, failure to properly set this will result in audio desync
++- **loop_count**: The number of additional times the video should repeat. Can cause performance issues when used with long (100+ frames) sequences
++- **filename_prefix**: A prefix to add to the name of the output filename. This can include subfolders or format strings.
++- **format**: The output format to use. Formats starting with, 'image' are saved with PIL, but formats starting with 'video' utilize the video_formats system. 'video' options require ffmpeg and selecting one frequently adds additional options to the node.
++- **pingpong**: Play the video normally, then repeat the video in reverse so that it 'pingpongs' back and forth. This is frequently used to minimize the appearance of skips on very short animations.
++- **save_output**: Specifies if output files should be saved to the output folder, or the temporary output folder
++- **videopreview**: Displays a preview for the processed result. If advanced previews is enabled, the output is always converted to a format viewable from the browser. If the video has audio, it will also be previewed when moused over. Additional preview options can be accessed with right click.
++
++## Common Format Widgets
++
++- **crf**: Determines how much to prioritize quality over filesize. Numbers vary between formats, but on each format that includes it, the default value provides visually loss less output
++- **pix_fmt**
++  - The pixel format to use for output. Alternative options will often have higher quality at the cost of increased file size and reduced compatibility with external software.
++  - **yuv420p**: The most common and default format
++  - **yuv420p10le**: Use 10 bit color depth. This can improve color quality when combined with 16bit input color depth
++  - **yuva420p**: Include transparency in the output video
++- **input_color_depth**: VHS supports outputting 16bit images. While this produces higher quality output, the difference usually isn't visible without postprocessing and it significantly increases file size and processing time.
++- **save_metadata**: Determines if metadata for the workflow should be included in the output video file
+diff --git a/web/docs/VHS_VideoInfo.md b/web/docs/VHS_VideoInfo.md
+new file mode 100644
+index 0000000..c231c8b
+--- /dev/null
++++ b/web/docs/VHS_VideoInfo.md
+@@ -0,0 +1,20 @@
++# Video Info 🎥🅥🅗🅢
++
++<div id=VHS_shortdesc>Splits information on a video into a numerous outputs</div>
++
++## Inputs
++
++- **video_info**: A connection to a Load Video node
++
++## Outputs
++
++- **source_fps🟨**: The frame rate of the video
++- **source_frame_count🟨**: How many total frames the video contains before accounting for frame rate or select_every_nth
++- **source_duration🟨**: The length of images just returned in seconds
++- **source_width🟨**: The width
++- **source_height🟨**: The height
++- **loaded_fps🟦**: The frame rate after accounting for force_rate and select_every_nth. This output is of particular use as it can be connected to the converted frame_rate input of a Video Combine node to ensure audio remains synchronized.
++- **loaded_frame_count🟦**: The number of frames returned by the current execution. Identical to the frame_count returned by the node itself
++- **loaded_duration🟦**: The duration in seconds of returned images after accounting for frame_load_cap
++- **loaded_width🟦**: The width of the video after scaling. These coordinates are in image space even if loading to latent space
++- **loaded_height🟦**: The height of the video after scaling. These coordinates are in image space even if loading to latent space
+diff --git a/web/docs/VHS_VideoInfoLoaded.md b/web/docs/VHS_VideoInfoLoaded.md
+new file mode 100644
+index 0000000..58e87b8
+--- /dev/null
++++ b/web/docs/VHS_VideoInfoLoaded.md
+@@ -0,0 +1,15 @@
++# Video Info Loaded 🎥🅥🅗🅢
++
++<div id=VHS_shortdesc>Splits information on a video into a numerous outputs describing the file itself after accounting for load options</div>
++
++## Inputs
++
++- **video_info**: A connection to a Load Video node
++
++## Outputs
++
++- **loaded_fps🟦**: The frame rate after accounting for force_rate and select_every_nth. This output is of particular use as it can be connected to the converted frame_rate input of a Video Combine node to ensure audio remains synchronized.
++- **loaded_frame_count🟦**: The number of frames returned by the current execution. Identical to the frame_count returned by the node itself
++- **loaded_duration🟦**: The duration in seconds of returned images after accounting for frame_load_cap
++- **loaded_width🟦**: The width of the video after scaling. This is the dimension of the corresponding image even if loading as a latent directly
++- **loaded_height🟦**: The height of the video after scaling. This is the dimension of the corresponding image even if loading as a latent directly
+diff --git a/web/docs/VHS_VideoInfoSource.md b/web/docs/VHS_VideoInfoSource.md
+new file mode 100644
+index 0000000..489101a
+--- /dev/null
++++ b/web/docs/VHS_VideoInfoSource.md
+@@ -0,0 +1,15 @@
++# Video Info Source 🎥🅥🅗🅢
++
++<div id=VHS_shortdesc>Splits information on a video into a numerous outputs describing the file itself without accounting for load options</div>
++
++## Inputs
++
++- **video_info**: A connection to a Load Video node
++
++## Outputs
++
++- **source_fps🟨**: The frame rate of the video
++- **source_frame_count🟨**: How many total frames the video contains before accounting for frame rate or select_every_nth
++- **source_duration🟨**: The length of images just returned in seconds
++- **source_width🟨**: The original width
++- **source_height🟨**: The original height
+diff --git a/web/js/VHS.core.js b/web/js/VHS.core.js
+index 8d7f2c8..df7676d 100755
+--- a/web/js/VHS.core.js
++++ b/web/js/VHS.core.js
+@@ -338,41 +338,34 @@ function initHelpDOM() {
+         }
+ 
+         node.description = description
+-        chainCallback(node, "onDrawForeground", function (ctx) {
+-            if (this?.flags?.collapsed) {
+-                return
+-            }
+-            //draw question mark
+-            ctx.save()
+-            ctx.font = 'bold 20px Arial'
+-            ctx.fillText("?", this.size[0]-17, -8)
+-            ctx.restore()
++        node.addTitleButton({
++            name: "VHS_help",
++            text: "?",
++            fontSize: 20,
++            xOffset: -6,
++            label: "Show help",
++            iconClass: "icon-[lucide--circle-help]",
+         })
+-        chainCallback(node, "onMouseDown", function (e, pos, canvas) {
+-            if (this?.flags?.collapsed) {
++        chainCallback(node, "onTitleButtonClick", function (button) {
++            if (button.name != "VHS_help") {
+                 return
+             }
+-            //On click would be preferred, but this'll be good enough
+-            if (pos[1] < 0 && pos[0] + LiteGraph.NODE_TITLE_HEIGHT > this.size[0]) {
+-                //corner question mark clicked
+-                if (helpDOM.node == this) {
+-                    helpDOM.node = undefined
+-                } else {
+-                    helpDOM.node = this;
+-                    helpDOM.innerHTML = this.description || "no help provided "
+-                    for (let e of helpDOM.querySelectorAll('.VHS_collapse')) {
+-                        e.children[0].onclick = helpDOM.collapseOnClick
+-                        e.children[0].style.cursor = 'pointer'
+-                    }
+-                    for (let e of helpDOM.querySelectorAll('.VHS_precollapse')) {
+-                        setCollapse(e, true)
+-                    }
+-                    for (let e of helpDOM.querySelectorAll('.VHS_loopedvideo')) {
+-                        e?.play()
+-                    }
+-                    helpDOM.parentElement.scrollTo(0,0)
++            if (helpDOM.node == this) {
++                helpDOM.node = undefined
++            } else {
++                helpDOM.node = this;
++                helpDOM.innerHTML = this.description || "no help provided "
++                for (let e of helpDOM.querySelectorAll('.VHS_collapse')) {
++                    e.children[0].onclick = helpDOM.collapseOnClick
++                    e.children[0].style.cursor = 'pointer'
+                 }
+-                return true
++                for (let e of helpDOM.querySelectorAll('.VHS_precollapse')) {
++                    setCollapse(e, true)
++                }
++                for (let e of helpDOM.querySelectorAll('.VHS_loopedvideo')) {
++                    e?.play()
++                }
++                helpDOM.parentElement.scrollTo(0,0)
+             }
+         })
+         let timeout = null
+
+base-commit: 775ae691ecbab6a6d09a2c186f95d130cf8a10d3
+-- 
+2.50.1 (Apple Git-155)
+
+
+From 778c45439920f1ccb65f65de0ac2dbda13c17601 Mon Sep 17 00:00:00 2001
+From: Comfy Compatibility <compat@comfy.org>
+Date: Tue, 8 Dec 2026 04:31:48 -0800
+Subject: [PATCH 2/2] Open the help panel from a "?" title button
+
+Replace the "?" drawn in onDrawForeground and its onMouseDown title-bar
+hit test with node.addTitleButton() and onTitleButtonClick, and redraw
+the canvas so the panel is placed at once. The classic canvas draws the
+"?" text, with a click target the width of the glyph; Nodes 2.0 renders
+the button in the node header from iconClass (frontend with
+Comfy-Org/ComfyUI_frontend#24644). Frontends without addTitleButton show
+no "?".
+---
+ web/js/VHS.core.js | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/web/js/VHS.core.js b/web/js/VHS.core.js
+index df7676d..905c769 100755
+--- a/web/js/VHS.core.js
++++ b/web/js/VHS.core.js
+@@ -338,7 +338,7 @@ function initHelpDOM() {
+         }
+ 
+         node.description = description
+-        node.addTitleButton({
++        node.addTitleButton?.({
+             name: "VHS_help",
+             text: "?",
+             fontSize: 20,
+@@ -367,6 +367,7 @@ function initHelpDOM() {
+                 }
+                 helpDOM.parentElement.scrollTo(0,0)
+             }
++            app.canvas.setDirty(true)
+         })
+         let timeout = null
+         chainCallback(node, "onMouseMove", function (e, pos, canvas) {
+-- 
+2.50.1 (Apple Git-155)
+

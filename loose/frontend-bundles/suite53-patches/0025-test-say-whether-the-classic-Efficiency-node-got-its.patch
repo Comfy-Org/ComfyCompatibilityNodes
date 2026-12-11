@@ -1,0 +1,40 @@
+From 2e2fb14514bbed8860020abd6209abb4f185c077 Mon Sep 17 00:00:00 2001
+From: benjcooley <benjcooley@gmail.com>
+Date: Thu, 10 Dec 2026 01:07:18 -0800
+Subject: [PATCH 25/45] test: say whether the classic Efficiency node got its
+ output
+
+When the classic node has loaded no image, the failure now also says
+whether the app holds an output for the node and whether the node
+overrides onDrawBackground itself. Classic draws an output only from
+that handler, so this tells a missing output apart from a handler that
+never asks for it.
+---
+ .../fixtures/helpers/nodes2AcceptancePacks.efficiency.ts | 9 +++++++--
+ 1 file changed, 7 insertions(+), 2 deletions(-)
+
+diff --git a/browser_tests/fixtures/helpers/nodes2AcceptancePacks.efficiency.ts b/browser_tests/fixtures/helpers/nodes2AcceptancePacks.efficiency.ts
+index 98efaa53cb..8aeead8725 100644
+--- a/browser_tests/fixtures/helpers/nodes2AcceptancePacks.efficiency.ts
++++ b/browser_tests/fixtures/helpers/nodes2AcceptancePacks.efficiency.ts
+@@ -113,10 +113,15 @@ async function classicPreviewBox(
+       const node = window.app!.graph.getNodeById(id)
+       if (!node) return { missing: 'the node is gone' }
+       const image = node.imgs?.[0]
+-      if (!image)
++      if (!image) {
++        const stored = Object.hasOwn(window.app!.nodeOutputs, String(id))
++        const drawHook = Object.hasOwn(node, 'onDrawBackground')
++          ? 'its own'
++          : "its class's"
+         return {
+-          missing: `the node loaded no image; its images are ${JSON.stringify(node.images ?? null).slice(0, 200)}`
++          missing: `the node loaded no image; its images are ${JSON.stringify(node.images ?? null).slice(0, 200)}; the app holds ${stored ? 'an' : 'no'} output for it; it draws its background with ${drawHook} onDrawBackground`
+         }
++      }
+       if (!image.src.includes(filename))
+         return { missing: `the node shows ${image.src}` }
+       if (!image.complete) return { missing: 'the image is still loading' }
+-- 
+2.50.1 (Apple Git-155)
+

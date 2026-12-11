@@ -1,0 +1,37 @@
+
+ RUN  v5.0.5 /Users/ben/popbot/workspaces/comfyui-frontend/dirk-dirk4-rev2-in
+
+ ❯ |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts (116 tests | 1 failed) 2053ms
+   ❯ LGraphCanvas pointer gestures (103)
+     ❯ press an extension forwards from DOM over a node (9)
+       × classic: a release the canvas holds no press for is still stopped 63ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > press an extension forwards from DOM over a node > classic: a release the canvas holds no press for is still stopped
+AssertionError: expected [ 'pointerup' ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "pointerup",
++ ]
+
+ ❯ src/lib/litegraph/src/LGraphCanvas.gesture.test.ts:1540:38
+    1538|       )
+    1539|
+    1540|       expect(forwarding.reachedNode).toEqual([])
+       |                                      ^
+    1541|     })
+    1542|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  1 failed | 122 passed (123)
+   Start at  10:25:47
+   Duration  14.34s (import 32%, transform 24%, setup 23%, environment 12%, tests 9%)
+

@@ -1,0 +1,88 @@
+From 07ffa9027244753355c5b12e55ffac83b0c99cb5 Mon Sep 17 00:00:00 2001
+From: benjcooley <benjcooley@gmail.com>
+Date: Wed, 9 Dec 2026 22:07:37 -0800
+Subject: [PATCH 05/15] test: prove the Efficiency preview is drawn where the
+ classic row looks
+
+On classic the preview box comes from the node's preview widget, so it
+sits inside the node and follows a pan by construction. The row now also
+finds the sent green image's pixels in that box, before and after the
+pan. The page-overlay check is dropped: the pack's gif_preview.js only
+adds its overlay for `gifs`, so it could not fail for `images`. The
+requirement no longer says the preview extensions are loaded, which is
+not true in Run B, where the upstream patch deletes gif_preview.js.
+---
+ .../fixtures/helpers/nodes2AcceptancePacks.efficiency.ts | 9 ++++++++-
+ browser_tests/reporters/nodes2Acceptance/requirements.ts | 4 ++--
+ .../tests/nodes2Acceptance/packs.efficiency.spec.ts      | 6 +-----
+ 3 files changed, 11 insertions(+), 8 deletions(-)
+
+diff --git a/browser_tests/fixtures/helpers/nodes2AcceptancePacks.efficiency.ts b/browser_tests/fixtures/helpers/nodes2AcceptancePacks.efficiency.ts
+index 5c6dc25934..06a16de296 100644
+--- a/browser_tests/fixtures/helpers/nodes2AcceptancePacks.efficiency.ts
++++ b/browser_tests/fixtures/helpers/nodes2AcceptancePacks.efficiency.ts
+@@ -2,6 +2,7 @@ import type { NodeId } from '@comfyorg/graph-model/nodeId'
+ import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
+ import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
+ import type { ClientRect } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
++import { GREEN, countColour } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
+ 
+ export const KSAMPLER = 'KSampler (Efficient)'
+ 
+@@ -101,5 +102,11 @@ export async function previewImageBox(
+     ])
+     return [x0, y0, x1, y1]
+   }, nodeId)
+-  return { x: left, y: top, width: right - left, height: bottom - top }
++  const box = { x: left, y: top, width: right - left, height: bottom - top }
++  await expect
++    .poll(() => countColour(comfyPage, box, GREEN), {
++      message: 'the sent green image is drawn in the preview area'
++    })
++    .toBeGreaterThan(400)
++  return box
+ }
+diff --git a/browser_tests/reporters/nodes2Acceptance/requirements.ts b/browser_tests/reporters/nodes2Acceptance/requirements.ts
+index c4c13ec744..a0200c3ee5 100644
+--- a/browser_tests/reporters/nodes2Acceptance/requirements.ts
++++ b/browser_tests/reporters/nodes2Acceptance/requirements.ts
+@@ -914,10 +914,10 @@ const PACKS: Requirement[] = [
+   },
+   {
+     group: 'efficiency-nodes-comfyui',
+-    text: "KSampler (Efficient) sampler preview image (with the pack's preview extensions loaded)",
++    text: 'KSampler (Efficient) sampler preview image',
+     tests: [
+       t(
+-        'KSampler (Efficient) sampler preview image sits inside the node, follows a pan and adds no page overlay'
++        'KSampler (Efficient) sampler preview image sits inside the node and follows a pan'
+       )
+     ]
+   },
+diff --git a/browser_tests/tests/nodes2Acceptance/packs.efficiency.spec.ts b/browser_tests/tests/nodes2Acceptance/packs.efficiency.spec.ts
+index 1774adcbf1..31e437513d 100644
+--- a/browser_tests/tests/nodes2Acceptance/packs.efficiency.spec.ts
++++ b/browser_tests/tests/nodes2Acceptance/packs.efficiency.spec.ts
+@@ -98,7 +98,7 @@ for (const renderer of PACK_RENDERERS) {
+           .toBe(-1)
+       })
+ 
+-      test('KSampler (Efficient) sampler preview image sits inside the node, follows a pan and adds no page overlay', async ({
++      test('KSampler (Efficient) sampler preview image sits inside the node and follows a pan', async ({
+         comfyPage,
+         comfyFiles
+       }) => {
+@@ -137,10 +137,6 @@ for (const renderer of PACK_RENDERERS) {
+             'preview follows the pan in y'
+           ).toBeCloseTo(120, -1)
+         }).toPass({ timeout: 10_000 })
+-        await expect(
+-          comfyPage.page.locator(`body > img[src*="${filename}"]`),
+-          'no page-level overlay copy of the preview'
+-        ).toHaveCount(0)
+       })
+     }
+   )
+-- 
+2.50.1 (Apple Git-155)
+

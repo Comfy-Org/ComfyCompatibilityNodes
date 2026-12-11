@@ -1,0 +1,11 @@
+path: /Users/ben/popbot/workspaces/dirk4/work/deno-full
+HEAD: cd74f1ed51545cd8bde5e8ae2d73043158cb2694
+branch: HEAD
+origin: /Users/ben/popbot/workspaces/comfyui-frontend/comfyui-frontend-nodes2-acceptance/temp/nodes2-acceptance/packs/custom_nodes/comfyui-deno-custom-nodes
+git-dir: /Users/ben/popbot/workspaces/dirk4/upstream/comfyui-deno-custom-nodes/.git
+subject: Give Resize Box's collapsed size widgets no row, fit LTX Sequencer to its rows on Nodes 2.0, keep the loaders, the H3 audio panel and Video Compare in sync without drawing, record loader edits as undo steps, take an image paste only for the one selected loader, and recognise the H3 reference loader by its interface (Comfy Compatibility, 2026-12-10)
+
+recent commits:
+cd74f1e 2026-12-10 Comfy Compatibility Give Resize Box's collapsed size widgets no row, fit LTX Sequencer to its rows on Nodes 2.0, keep the loaders, the H3 audio panel and Video Compare in sync without drawing, record loader edits as undo steps, take an image paste only for the one selected loader, and recognise the H3 reference loader by its interface
+e5b4fe1 2026-11-18 Deno2026 Release v0.7.129 with local-only LLM providers and retire SOS reports
+local commits: 2 (in commits/)

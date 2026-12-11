@@ -1,0 +1,31 @@
+diff --git a/src/lib/litegraph/src/LGraphCanvas.ts b/src/lib/litegraph/src/LGraphCanvas.ts
+index 732fa5d5b2..875f766fe6 100644
+--- a/src/lib/litegraph/src/LGraphCanvas.ts
++++ b/src/lib/litegraph/src/LGraphCanvas.ts
+@@ -2877,7 +2877,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
+ 
+     this.last_mouse = [x, y]
+     this.last_mouseclick = LiteGraph.getTime()
+-    this.last_mouse_dragging = !declined
++    this.last_mouse_dragging = true
+ 
+     graph.change()
+ 
+@@ -4235,7 +4235,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
+     if (!graph) return
+ 
+     this._finishDragZoom()
+-    if (LiteGraph.vueNodesMode && !pointer.isDown) return
++    const holdsPress = pointer.isDown || !LiteGraph.vueNodesMode
+ 
+     this.adjustMouseEvent(e)
+ 
+@@ -4303,7 +4303,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
+ 
+     graph.change()
+ 
+-    e.stopPropagation()
++    if (holdsPress) e.stopPropagation()
+     e.preventDefault()
+     return
+   }

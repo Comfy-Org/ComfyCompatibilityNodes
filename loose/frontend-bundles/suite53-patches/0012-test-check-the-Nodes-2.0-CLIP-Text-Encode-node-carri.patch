@@ -1,0 +1,30 @@
+From bd83d1db2baf8ac824bdb5d87f9ce29fa025292e Mon Sep 17 00:00:00 2001
+From: benjcooley <benjcooley@gmail.com>
+Date: Wed, 9 Dec 2026 23:48:55 -0800
+Subject: [PATCH 12/45] test: check the Nodes 2.0 CLIP Text Encode node carries
+ no error
+
+The classic branch checks that the node without an error has no error
+ring; the Nodes 2.0 branch had no negative control. It now checks that
+the CLIP Text Encode node is not marked as an error.
+---
+ .../tests/nodes2Acceptance/packs.customScripts.spec.ts         | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/browser_tests/tests/nodes2Acceptance/packs.customScripts.spec.ts b/browser_tests/tests/nodes2Acceptance/packs.customScripts.spec.ts
+index 4db80a6ef3..98aa6f2843 100644
+--- a/browser_tests/tests/nodes2Acceptance/packs.customScripts.spec.ts
++++ b/browser_tests/tests/nodes2Acceptance/packs.customScripts.spec.ts
+@@ -153,6 +153,9 @@ for (const renderer of PACK_RENDERERS) {
+           await expect(
+             comfyPage.vueNodes.getNodeLocator(String(presetId))
+           ).toHaveAttribute('data-error', 'error')
++          await expect(
++            comfyPage.vueNodes.getNodeLocator(String(encodeId))
++          ).not.toHaveAttribute('data-error', 'error')
+           return
+         }
+         expect(ringBefore, 'no error ring before queueing').toBeLessThan(200)
+-- 
+2.50.1 (Apple Git-155)
+

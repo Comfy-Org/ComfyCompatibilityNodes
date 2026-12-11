@@ -1,0 +1,83 @@
+
+ RUN  v5.0.5 /Users/ben/popbot/workspaces/comfyui-frontend/dirk-dirk4-rev2-in
+
+ ❯ |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts (111 tests | 4 failed) 1232ms
+   ❯ LGraphCanvas pointer gestures (98)
+     ❯ press an extension forwards from DOM over a node (7)
+       × Vue nodes middle: the canvas holds the press: true 66ms
+       × classic primary: the canvas holds the press: true 17ms
+       × Vue nodes: a press the canvas takes keeps its release over a node 13ms
+       × Vue nodes contextmenu forward still selects the node and stops there 11ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > press an extension forwards from DOM over a node > Vue nodes middle: the canvas holds the press: true
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > press an extension forwards from DOM over a node > classic primary: the canvas holds the press: true
+AssertionError: expected [ 'pointerdown' ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "pointerdown",
++ ]
+
+ ❯ src/lib/litegraph/src/LGraphCanvas.gesture.test.ts:1495:40
+    1493|         )
+    1494|
+    1495|         expect(forwarding.reachedNode).toEqual(reachedNode)
+       |                                        ^
+    1496|         expect(selectedTitles(canvas)).toEqual(selected)
+    1497|       }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > press an extension forwards from DOM over a node > Vue nodes: a press the canvas takes keeps its release over a node
+AssertionError: expected [ 'pointerdown' ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "pointerdown",
++ ]
+
+ ❯ src/lib/litegraph/src/LGraphCanvas.gesture.test.ts:1535:38
+    1533|       )
+    1534|
+    1535|       expect(forwarding.reachedNode).toEqual([])
+       |                                      ^
+    1536|       expect(canvas.pointer.isDown).toBe(false)
+    1537|     })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > press an extension forwards from DOM over a node > Vue nodes contextmenu forward still selects the node and stops there
+AssertionError: expected [ 'contextmenu' ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "contextmenu",
++ ]
+
+ ❯ src/lib/litegraph/src/LGraphCanvas.gesture.test.ts:1552:38
+    1550|       )
+    1551|
+    1552|       expect(forwarding.reachedNode).toEqual([])
+       |                                      ^
+    1553|       expect(selectedTitles(canvas)).toEqual(['A'])
+    1554|     })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  4 failed | 114 passed (118)
+   Start at  08:51:09
+   Duration  7.78s (transform 43%, import 24%, setup 18%, tests 10%, environment 5%)
+

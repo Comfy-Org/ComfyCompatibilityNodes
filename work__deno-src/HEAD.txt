@@ -1,0 +1,11 @@
+path: /Users/ben/popbot/workspaces/dirk4/work/deno-src
+HEAD: a97bbfa7392456c9012ea885c4af9ae20518cfd2
+branch: main
+origin: none
+git-dir: /Users/ben/popbot/workspaces/dirk4/work/deno-src/.git
+subject: Give Resize Box's collapsed size widgets no row, fit LTX Sequencer to its rows on Nodes 2.0, keep the loaders, the H3 audio panel and Video Compare in sync without drawing, and take an image paste only for the one selected loader (Comfy Compatibility, 2026-12-10)
+
+recent commits:
+a97bbfa 2026-12-10 Comfy Compatibility Give Resize Box's collapsed size widgets no row, fit LTX Sequencer to its rows on Nodes 2.0, keep the loaders, the H3 audio panel and Video Compare in sync without drawing, and take an image paste only for the one selected loader
+c938679 2026-12-10 x pristine
+local commits: 2 (in commits/)

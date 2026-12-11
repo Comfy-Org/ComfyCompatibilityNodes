@@ -1,0 +1,10 @@
+path: /Users/ben/popbot/workspaces/dirk4/patched/ComfyUI-Easy-Use
+HEAD: d08ce763bc28e952566ecda91235709aa3fc6bbb
+branch: HEAD
+origin: /Users/ben/popbot/workspaces/comfyui-frontend/comfyui-frontend-nodes2-acceptance/temp/nodes2-acceptance/packs/custom_nodes/ComfyUI-Easy-Use
+git-dir: /Users/ben/popbot/workspaces/dirk4/patched/ComfyUI-Easy-Use/.git
+subject: chore: release v1.4.2 (yolain, 2026-11-14)
+
+recent commits:
+d08ce76 2026-11-14 yolain chore: release v1.4.2
+local commits: 1 (in commits/)

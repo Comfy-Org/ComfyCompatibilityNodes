@@ -1,0 +1,40 @@
+From f0c59ad96bb4585352305a712028e02e1e1bb371 Mon Sep 17 00:00:00 2001
+From: benjcooley <benjcooley@gmail.com>
+Date: Thu, 10 Dec 2026 05:07:48 -0800
+Subject: [PATCH 38/45] test: read the committed layout baseline in a unit test
+
+The reporter reads the baseline only at the end of a browser run, so a
+skip without the WON'T FIX prefix was found only then, and the run's
+report was lost. A reporter test now reads the committed baseline and
+expects every entry back.
+---
+ .../reporters/nodes2Acceptance/layoutGallery.test.ts       | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/browser_tests/reporters/nodes2Acceptance/layoutGallery.test.ts b/browser_tests/reporters/nodes2Acceptance/layoutGallery.test.ts
+index 159d028996..6630ea09bb 100644
+--- a/browser_tests/reporters/nodes2Acceptance/layoutGallery.test.ts
++++ b/browser_tests/reporters/nodes2Acceptance/layoutGallery.test.ts
+@@ -1,5 +1,6 @@
+ import { describe, expect, it } from 'vitest'
+ 
++import layoutBaseline from '@e2e/fixtures/data/nodes2LayoutBaseline.json' with { type: 'json' }
+ import type {
+   LayoutData,
+   SurveyedNode
+@@ -182,6 +183,12 @@ describe('triageNode', () => {
+ })
+ 
+ describe('readBaseline', () => {
++  it('accepts every entry of the committed baseline', () => {
++    expect(readBaseline(layoutBaseline)).toHaveLength(
++      layoutBaseline.entries.length
++    )
++  })
++
+   it('accepts valid triage records', () => {
+     expect(readBaseline({ entries: [entry()] })).toEqual([entry()])
+   })
+-- 
+2.50.1 (Apple Git-155)
+

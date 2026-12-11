@@ -1,0 +1,174 @@
+From bbba5b60b70e9ac7b4f2e7711e426e66b94e8378 Mon Sep 17 00:00:00 2001
+From: benjcooley <benjcooley@gmail.com>
+Date: Thu, 10 Dec 2026 00:31:54 -0800
+Subject: [PATCH 20/45] test: measure LiteGraph's error outline in the shared
+ pack helpers
+
+The outline is drawn by LiteGraph, not by Custom-Scripts, so its colour
+and the ring measurement move from the Preset Text test into
+errorOutlinePixels beside countColour.
+
+The Run A helper and the Preset Text test close the properties panel
+through comfyPage.menu.propertiesPanel, and the Nodes 2.0 locators take
+the node ids without String().
+---
+ .../helpers/nodes2AcceptanceCompat.ts         |  3 +-
+ .../fixtures/helpers/nodes2AcceptancePacks.ts | 11 ++++
+ .../packs.customScripts.spec.ts               | 54 +++++++------------
+ 3 files changed, 32 insertions(+), 36 deletions(-)
+
+diff --git a/browser_tests/fixtures/helpers/nodes2AcceptanceCompat.ts b/browser_tests/fixtures/helpers/nodes2AcceptanceCompat.ts
+index 1ca11a3945..95bf034179 100644
+--- a/browser_tests/fixtures/helpers/nodes2AcceptanceCompat.ts
++++ b/browser_tests/fixtures/helpers/nodes2AcceptanceCompat.ts
+@@ -2,7 +2,6 @@ import type { NodeId } from '@comfyorg/graph-model/nodeId'
+ 
+ import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
+ import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
+-import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
+ import { openErrorsTab } from '@e2e/fixtures/helpers/ErrorsTabHelper'
+ 
+ /** Run A: the ComfyCompatibilityNodes pack is installed beside the packs. */
+@@ -85,7 +84,7 @@ export async function acceptCompatibilityOffer(comfyPage: ComfyPage) {
+     .click()
+   await expect(offer).toBeHidden()
+   await expectStandIns(comfyPage, ids)
+-  await new PropertiesPanel(comfyPage.page).close()
++  await comfyPage.menu.propertiesPanel.close()
+ }
+ 
+ /** Run A: swaps a node added after the workflow loaded through its Repair menu. */
+diff --git a/browser_tests/fixtures/helpers/nodes2AcceptancePacks.ts b/browser_tests/fixtures/helpers/nodes2AcceptancePacks.ts
+index 97b8a69df9..9e5be59d96 100644
+--- a/browser_tests/fixtures/helpers/nodes2AcceptancePacks.ts
++++ b/browser_tests/fixtures/helpers/nodes2AcceptancePacks.ts
+@@ -234,6 +234,17 @@ export async function countColour(
+   ).length
+ }
+ 
++const NODE_ERROR_OUTLINE_RED: Rgb = [196, 6, 6]
++
++/** Pixels of LiteGraph's error outline in the band just outside the node. */
++export async function errorOutlinePixels(comfyPage: ComfyPage, nodeId: NodeId) {
++  const node = padRect(await nodeScreenRect(comfyPage, nodeId), 4)
++  return (
++    (await countColour(comfyPage, padRect(node, 16), NODE_ERROR_OUTLINE_RED)) -
++    (await countColour(comfyPage, node, NODE_ERROR_OUTLINE_RED))
++  )
++}
++
+ export async function colourCentre(
+   comfyPage: ComfyPage,
+   rect: ClientRect,
+diff --git a/browser_tests/tests/nodes2Acceptance/packs.customScripts.spec.ts b/browser_tests/tests/nodes2Acceptance/packs.customScripts.spec.ts
+index 3992d15f92..0e8608718a 100644
+--- a/browser_tests/tests/nodes2Acceptance/packs.customScripts.spec.ts
++++ b/browser_tests/tests/nodes2Acceptance/packs.customScripts.spec.ts
+@@ -1,9 +1,7 @@
+-import type { NodeId } from '@comfyorg/graph-model/nodeId'
+ import {
+   comfyExpect as expect,
+   comfyPageFixture as test
+ } from '@e2e/fixtures/ComfyPage'
+-import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
+ import {
+   MAGENTA,
+   PACK_RENDERERS,
+@@ -12,6 +10,7 @@ import {
+   addPackNode,
+   countColour,
+   dispatchExecuted,
++  errorOutlinePixels,
+   expectPackLoaded,
+   keepMixlabOffNodeDrawHooks,
+   nodeScreenRect,
+@@ -31,7 +30,6 @@ import {
+ const MATH_EXPRESSION = 'MathExpression|pysssss'
+ const MISSING_PRESET_MESSAGE = `Preset text '${MISSING_PRESET}' not found. Please fix this and queue again.`
+ const PREPARE_FAILED = 'failed while the workflow was being prepared'
+-const NODE_ERROR_OUTLINE_RED = [196, 6, 6] as const
+ const DODGER_BLUE = [30, 144, 255] as const
+ const MATH_RESULT = 987654321
+ 
+@@ -130,59 +128,47 @@ for (const renderer of PACK_RENDERERS) {
+         )
+         const { presetId, encodeId } =
+           await addPresetTextWithMissingPreset(comfyPage)
+-        async function nodeArea(nodeId: NodeId) {
+-          return padRect(await nodeScreenRect(comfyPage, nodeId), 4)
++        async function presetRed() {
++          const area = padRect(await nodeScreenRect(comfyPage, presetId), 4)
++          return countColour(comfyPage, area, RED)
+         }
+-        async function ringPixels(nodeId: NodeId) {
+-          const node = await nodeArea(nodeId)
+-          return (
+-            (await countColour(
+-              comfyPage,
+-              padRect(node, 16),
+-              NODE_ERROR_OUTLINE_RED
+-            )) - (await countColour(comfyPage, node, NODE_ERROR_OUTLINE_RED))
+-          )
+-        }
+-        const ringBefore = await ringPixels(presetId)
+-        const redBefore = await countColour(
+-          comfyPage,
+-          await nodeArea(presetId),
+-          RED
+-        )
++        const ringBefore = await errorOutlinePixels(comfyPage, presetId)
++        const redBefore = await presetRed()
+ 
+         const errorsPanel = await queueAndOpenErrors(comfyPage)
+         await expect(
+           errorsPanel,
+           'the Errors panel lists the failed Preset Text'
+         ).toContainText(PREPARE_FAILED)
+-        await new PropertiesPanel(comfyPage.page).close()
++        await comfyPage.menu.propertiesPanel.close()
+ 
+         if (comfyPage.isVueNodes) {
+           await expect(
+-            comfyPage.vueNodes.getNodeLocator(String(presetId))
++            comfyPage.vueNodes.getNodeLocator(presetId)
+           ).toHaveAttribute('data-error', 'error')
+           await expect(
+-            comfyPage.vueNodes.getNodeLocator(String(encodeId))
++            comfyPage.vueNodes.getNodeLocator(encodeId)
+           ).not.toHaveAttribute('data-error', 'error')
+           return
+         }
+         expect(ringBefore, 'no error ring before queueing').toBeLessThan(200)
+         await expect
+-          .poll(async () => (await ringPixels(presetId)) - ringBefore, {
+-            message: 'error ring around the Preset Text node'
+-          })
++          .poll(
++            async () =>
++              (await errorOutlinePixels(comfyPage, presetId)) - ringBefore,
++            {
++              message: 'error ring around the Preset Text node'
++            }
++          )
+           .toBeGreaterThan(2_000)
+         expect(
+-          await ringPixels(encodeId),
++          await errorOutlinePixels(comfyPage, encodeId),
+           'no error ring around the CLIP Text Encode node without an error'
+         ).toBeLessThan(200)
+         await expect
+-          .poll(
+-            async () =>
+-              (await countColour(comfyPage, await nodeArea(presetId), RED)) -
+-              redBefore,
+-            { message: "the pack's red mark on the Preset Text node" }
+-          )
++          .poll(async () => (await presetRed()) - redBefore, {
++            message: "the pack's red mark on the Preset Text node"
++          })
+           .toBeGreaterThan(2_400)
+       })
+ 
+-- 
+2.50.1 (Apple Git-155)
+

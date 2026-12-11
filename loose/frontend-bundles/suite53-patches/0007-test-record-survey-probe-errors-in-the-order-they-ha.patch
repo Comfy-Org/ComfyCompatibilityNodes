@@ -1,0 +1,65 @@
+From 999a174e5bf0432ddab4d5ddbcf8acbd77f7acef Mon Sep 17 00:00:00 2001
+From: benjcooley <benjcooley@gmail.com>
+Date: Wed, 9 Dec 2026 23:06:49 -0800
+Subject: [PATCH 07/45] test: record survey probe errors in the order they
+ happen
+
+probeEachTarget collected its errors and collectSurveyType appended them
+after the loop, so page errors raised while probing came before every
+probe error in the report. It now pushes each probe error to the node's
+errors as it happens, as before the refactor, at the cost of five lines
+in collectSurveyType (52).
+---
+ .../fixtures/helpers/nodes2LayoutSurvey.ts    | 19 ++++++++++++-------
+ 1 file changed, 12 insertions(+), 7 deletions(-)
+
+diff --git a/browser_tests/fixtures/helpers/nodes2LayoutSurvey.ts b/browser_tests/fixtures/helpers/nodes2LayoutSurvey.ts
+index 1ff7956615..a927362c73 100644
+--- a/browser_tests/fixtures/helpers/nodes2LayoutSurvey.ts
++++ b/browser_tests/fixtures/helpers/nodes2LayoutSurvey.ts
+@@ -985,10 +985,10 @@ async function probeEachTarget(
+   type: string,
+   targets: ProbeTarget[],
+   imagePath: string,
+-  notes: PlacementNotes
++  notes: PlacementNotes,
++  errors: string[]
+ ) {
+   const probes: ProbeOutcome[] = []
+-  const errors: string[] = []
+   for (const [index, target] of targets.entries()) {
+     try {
+       probes.push(
+@@ -1012,7 +1012,7 @@ async function probeEachTarget(
+       })
+     }
+   }
+-  return { probes, errors }
++  return probes
+ }
+ 
+ async function collectSurveyType(
+@@ -1042,11 +1042,16 @@ async function collectSurveyType(
+       measure = await timed(elapsedMs, 'measure', () =>
+         measureSurveyNode(comfyPage, id, imagePath, [], classic)
+       )
+-    const probed = await timed(elapsedMs, 'probes', () =>
+-      probeEachTarget(comfyPage, type, targetsFor(measure), imagePath, notes)
++    probes = await timed(elapsedMs, 'probes', () =>
++      probeEachTarget(
++        comfyPage,
++        type,
++        targetsFor(measure),
++        imagePath,
++        notes,
++        errors
++      )
+     )
+-    probes = probed.probes
+-    errors.push(...probed.errors)
+   } catch (error) {
+     errors.push(String(error))
+   } finally {
+-- 
+2.50.1 (Apple Git-155)
+

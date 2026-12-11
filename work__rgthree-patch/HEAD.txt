@@ -1,0 +1,12 @@
+path: /Users/ben/popbot/workspaces/dirk4/work/rgthree-patch
+HEAD: fbaa7af64dfbbecada0b037486881162e80a173a
+branch: HEAD
+origin: /Users/ben/popbot/workspaces/dirk4/work/rgthree-pristine
+git-dir: /Users/ben/popbot/workspaces/dirk4/work/rgthree-src/.git
+subject: Let Power Puter read loras from the Power Lora Loader's compatibility stand-in (Comfy Compatibility, 2026-12-10)
+
+recent commits:
+fbaa7af 2026-12-10 Comfy Compatibility Let Power Puter read loras from the Power Lora Loader's compatibility stand-in
+e77796b 2026-12-10 Comfy Compatibility List each Power Lora Loader row in the node menu
+bc48c6a 2026-10-30 rgthree Add regex fuctionality to disallowed attribute access and block access to undercore-prefixed attributes.
+local commits: 3 (in commits/)

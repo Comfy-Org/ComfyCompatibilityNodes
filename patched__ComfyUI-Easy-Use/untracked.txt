@@ -1,0 +1,6 @@
+web_version/v2/assets/extensions-5zlUtcJh.js
+web_version/v2/assets/lodash-iD3tQv0q.js
+web_version/v2/assets/primevue-T5_8x1yp.js
+web_version/v2/assets/vendor-CWWyMOM7.js
+web_version/v2/assets/vue-c1H4fuLv.js
+web_version/v2/assets/vueuse-DZMjofbu.js

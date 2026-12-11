@@ -1,0 +1,300 @@
+From 29608cb1d2529920bc51f86163f2e6c5e5da79e6 Mon Sep 17 00:00:00 2001
+From: benjcooley <benjcooley@gmail.com>
+Date: Wed, 9 Dec 2026 23:52:08 -0800
+Subject: [PATCH 15/15] test: unit-test the survey's phase timing and probe
+ error order
+
+timed and the probe loop move into nodes2SurveySteps, which has no page
+dependency, so vitest checks that a phase's time is kept when it throws
+and that a failed probe's error lands before page errors raised by later
+probes. The probe loop takes the probe as a function, and the page error
+listener and the placement notes get small helpers, so collectSurveyType
+is down to 45 lines and passes no parameters through just to forward
+them.
+---
+ .../fixtures/helpers/nodes2LayoutSurvey.ts    | 94 ++++++-------------
+ .../helpers/nodes2SurveySteps.test.ts         | 74 +++++++++++++++
+ .../fixtures/helpers/nodes2SurveySteps.ts     | 48 ++++++++++
+ 3 files changed, 153 insertions(+), 63 deletions(-)
+ create mode 100644 browser_tests/fixtures/helpers/nodes2SurveySteps.test.ts
+ create mode 100644 browser_tests/fixtures/helpers/nodes2SurveySteps.ts
+
+diff --git a/browser_tests/fixtures/helpers/nodes2LayoutSurvey.ts b/browser_tests/fixtures/helpers/nodes2LayoutSurvey.ts
+index a927362c73..1672b105f8 100644
+--- a/browser_tests/fixtures/helpers/nodes2LayoutSurvey.ts
++++ b/browser_tests/fixtures/helpers/nodes2LayoutSurvey.ts
+@@ -11,6 +11,7 @@ import { z } from 'zod'
+ import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
+ import { decodePngBuffer } from '@e2e/fixtures/helpers/decodedImage'
+ import { drawingFound, hookDrawing } from '@e2e/fixtures/helpers/hookDrawing'
++import { probeEachTarget, timed } from '@e2e/fixtures/helpers/nodes2SurveySteps'
+ import type {
+   ClientBox,
+   ElapsedMs,
+@@ -188,19 +189,6 @@ interface PlacementNotes {
+   elapsedMs?: ElapsedMs
+ }
+ 
+-async function timed<T>(
+-  elapsedMs: ElapsedMs | undefined,
+-  phase: keyof ElapsedMs,
+-  run: () => Promise<T>
+-): Promise<T> {
+-  const started = performance.now()
+-  try {
+-    return await run()
+-  } finally {
+-    if (elapsedMs) elapsedMs[phase] += performance.now() - started
+-  }
+-}
+-
+ async function clearBeforePlacement(comfyPage: ComfyPage) {
+   for (const page of comfyPage.page.context().pages())
+     if (page !== comfyPage.page) await page.close()
+@@ -980,41 +968,28 @@ export async function probeNode(
+   }
+ }
+ 
+-async function probeEachTarget(
+-  comfyPage: ComfyPage,
+-  type: string,
+-  targets: ProbeTarget[],
+-  imagePath: string,
+-  notes: PlacementNotes,
+-  errors: string[]
+-) {
+-  const probes: ProbeOutcome[] = []
+-  for (const [index, target] of targets.entries()) {
+-    try {
+-      probes.push(
+-        await probeNode(
+-          comfyPage,
+-          type,
+-          target,
+-          imagePath.replace(/\.png$/, `.probe${index}.popup.png`),
+-          notes
+-        )
+-      )
+-    } catch (error) {
+-      const reason = String(error)
+-      errors.push(reason)
+-      probes.push({
+-        ...target,
+-        changed: [],
+-        popup: false,
+-        pixels: 0,
+-        unavailable: reason
+-      })
++function collectPageErrors(page: Page, errors: string[]) {
++  const collect = (error: Error) =>
++    errors.push(error.message.split('\n')[0].slice(0, 200))
++  page.on('pageerror', collect)
++  return () => page.off('pageerror', collect)
++}
++
++function recordingNotes() {
++  const settleCapped = new Set<string>()
++  const elapsedMs: ElapsedMs = { create: 0, settle: 0, measure: 0, probes: 0 }
++  return {
++    settleCapped,
++    elapsedMs,
++    onSettleCapped(urls: string[]) {
++      for (const url of urls) settleCapped.add(url)
+     }
+   }
+-  return probes
+ }
+ 
++const probeImagePath = (imagePath: string, index: number) =>
++  imagePath.replace(/\.png$/, `.probe${index}.popup.png`)
++
+ async function collectSurveyType(
+   comfyPage: ComfyPage,
+   type: string,
+@@ -1023,17 +998,9 @@ async function collectSurveyType(
+   classic?: NodeMeasure
+ ) {
+   const errors: string[] = []
+-  const collect = (error: Error) =>
+-    errors.push(error.message.split('\n')[0].slice(0, 200))
+-  comfyPage.page.on('pageerror', collect)
+-  const settleCapped = new Set<string>()
+-  const elapsedMs: ElapsedMs = { create: 0, settle: 0, measure: 0, probes: 0 }
+-  const notes: PlacementNotes = {
+-    onSettleCapped(urls) {
+-      for (const url of urls) settleCapped.add(url)
+-    },
+-    elapsedMs
+-  }
++  const stopCollecting = collectPageErrors(comfyPage.page, errors)
++  const notes = recordingNotes()
++  const { elapsedMs, settleCapped } = notes
+   let measure: NodeMeasure = { ...NOT_RENDERED }
+   let probes: ProbeOutcome[] = []
+   try {
+@@ -1043,19 +1010,20 @@ async function collectSurveyType(
+         measureSurveyNode(comfyPage, id, imagePath, [], classic)
+       )
+     probes = await timed(elapsedMs, 'probes', () =>
+-      probeEachTarget(
+-        comfyPage,
+-        type,
+-        targetsFor(measure),
+-        imagePath,
+-        notes,
+-        errors
++      probeEachTarget(targetsFor(measure), errors, (target, index) =>
++        probeNode(
++          comfyPage,
++          type,
++          target,
++          probeImagePath(imagePath, index),
++          notes
++        )
+       )
+     )
+   } catch (error) {
+     errors.push(String(error))
+   } finally {
+-    comfyPage.page.off('pageerror', collect)
++    stopCollecting()
+   }
+   return {
+     measure: {
+diff --git a/browser_tests/fixtures/helpers/nodes2SurveySteps.test.ts b/browser_tests/fixtures/helpers/nodes2SurveySteps.test.ts
+new file mode 100644
+index 0000000000..09d692c2a0
+--- /dev/null
++++ b/browser_tests/fixtures/helpers/nodes2SurveySteps.test.ts
+@@ -0,0 +1,74 @@
++import { describe, expect, it, vi } from 'vitest'
++
++import { probeEachTarget, timed } from '@e2e/fixtures/helpers/nodes2SurveySteps'
++import type {
++  ElapsedMs,
++  ProbeTarget
++} from '@e2e/reporters/nodes2Acceptance/layout'
++
++function elapsed(): ElapsedMs {
++  return { create: 0, settle: 0, measure: 0, probes: 0 }
++}
++
++function clockTicking(byMs: number) {
++  let now = 0
++  vi.spyOn(performance, 'now').mockImplementation(() => (now += byMs))
++}
++
++describe('timed', () => {
++  it('adds the time of a phase that returns', async () => {
++    clockTicking(5)
++    const elapsedMs = elapsed()
++
++    await expect(timed(elapsedMs, 'measure', async () => 'done')).resolves.toBe(
++      'done'
++    )
++
++    expect(elapsedMs).toEqual({ ...elapsed(), measure: 5 })
++  })
++
++  it('adds the time of a phase that throws, and rethrows', async () => {
++    clockTicking(7)
++    const elapsedMs = elapsed()
++
++    await expect(
++      timed(elapsedMs, 'create', async () => {
++        throw new Error('placement failed')
++      })
++    ).rejects.toThrow('placement failed')
++
++    expect(elapsedMs).toEqual({ ...elapsed(), create: 7 })
++  })
++})
++
++describe('probeEachTarget', () => {
++  const targets: ProbeTarget[] = [
++    { target: 'first', x: 0.5, y: 0.5 },
++    { target: 'second', x: 0.2, y: 0.2 }
++  ]
++
++  it('keeps a failed probe as unavailable and records its error before later page errors', async () => {
++    const errors: string[] = []
++
++    const probes = await probeEachTarget(targets, errors, async (target) => {
++      if (target.target === 'first') throw new Error('first probe crashed')
++      errors.push('page error during the second probe')
++      return { ...target, changed: ['widget value'], popup: false, pixels: 9 }
++    })
++
++    expect(errors).toEqual([
++      'Error: first probe crashed',
++      'page error during the second probe'
++    ])
++    expect(probes).toEqual([
++      {
++        ...targets[0],
++        changed: [],
++        popup: false,
++        pixels: 0,
++        unavailable: 'Error: first probe crashed'
++      },
++      { ...targets[1], changed: ['widget value'], popup: false, pixels: 9 }
++    ])
++  })
++})
+diff --git a/browser_tests/fixtures/helpers/nodes2SurveySteps.ts b/browser_tests/fixtures/helpers/nodes2SurveySteps.ts
+new file mode 100644
+index 0000000000..58274c57b6
+--- /dev/null
++++ b/browser_tests/fixtures/helpers/nodes2SurveySteps.ts
+@@ -0,0 +1,48 @@
++import type {
++  ElapsedMs,
++  ProbeOutcome,
++  ProbeTarget
++} from '@e2e/reporters/nodes2Acceptance/layout'
++
++/** Runs one survey phase and adds its time to `elapsedMs`, even if it throws. */
++export async function timed<T>(
++  elapsedMs: ElapsedMs | undefined,
++  phase: keyof ElapsedMs,
++  run: () => Promise<T>
++): Promise<T> {
++  const started = performance.now()
++  try {
++    return await run()
++  } finally {
++    if (elapsedMs) elapsedMs[phase] += performance.now() - started
++  }
++}
++
++/**
++ * Probes each target in turn. A probe that throws becomes an unavailable
++ * outcome, and its error joins `errors` when it happens, in order with the
++ * page errors collected into the same list.
++ */
++export async function probeEachTarget(
++  targets: ProbeTarget[],
++  errors: string[],
++  probe: (target: ProbeTarget, index: number) => Promise<ProbeOutcome>
++): Promise<ProbeOutcome[]> {
++  const probes: ProbeOutcome[] = []
++  for (const [index, target] of targets.entries()) {
++    try {
++      probes.push(await probe(target, index))
++    } catch (error) {
++      const reason = String(error)
++      errors.push(reason)
++      probes.push({
++        ...target,
++        changed: [],
++        popup: false,
++        pixels: 0,
++        unavailable: reason
++      })
++    }
++  }
++  return probes
++}
+-- 
+2.50.1 (Apple Git-155)
+

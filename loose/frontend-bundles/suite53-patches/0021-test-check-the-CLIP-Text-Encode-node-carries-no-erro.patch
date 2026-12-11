@@ -1,0 +1,30 @@
+From cef4660dbf78be46c9516971a7444b7fe6969c0a Mon Sep 17 00:00:00 2001
+From: benjcooley <benjcooley@gmail.com>
+Date: Thu, 10 Dec 2026 00:32:24 -0800
+Subject: [PATCH 21/45] test: check the CLIP Text Encode node carries no error
+ of any severity
+
+Nodes 2.0 sets data-error only while a node has an error, to `missing`
+or `error`. The negative control checked only for `error`, so a
+`missing` warning on the CLIP Text Encode node would have passed. It
+now checks the attribute is absent.
+---
+ .../tests/nodes2Acceptance/packs.customScripts.spec.ts          | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/browser_tests/tests/nodes2Acceptance/packs.customScripts.spec.ts b/browser_tests/tests/nodes2Acceptance/packs.customScripts.spec.ts
+index 0e8608718a..d4affa6be9 100644
+--- a/browser_tests/tests/nodes2Acceptance/packs.customScripts.spec.ts
++++ b/browser_tests/tests/nodes2Acceptance/packs.customScripts.spec.ts
+@@ -148,7 +148,7 @@ for (const renderer of PACK_RENDERERS) {
+           ).toHaveAttribute('data-error', 'error')
+           await expect(
+             comfyPage.vueNodes.getNodeLocator(encodeId)
+-          ).not.toHaveAttribute('data-error', 'error')
++          ).not.toHaveAttribute('data-error')
+           return
+         }
+         expect(ringBefore, 'no error ring before queueing').toBeLessThan(200)
+-- 
+2.50.1 (Apple Git-155)
+

@@ -1,0 +1,13 @@
+diff --git a/src/lib/litegraph/src/LGraphCanvas.ts b/src/lib/litegraph/src/LGraphCanvas.ts
+index 875f766fe6..e8c82d4b07 100644
+--- a/src/lib/litegraph/src/LGraphCanvas.ts
++++ b/src/lib/litegraph/src/LGraphCanvas.ts
+@@ -4303,7 +4303,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
+ 
+     graph.change()
+ 
+-    if (holdsPress) e.stopPropagation()
++    if (pointer.isDown || !LiteGraph.vueNodesMode) e.stopPropagation()
+     e.preventDefault()
+     return
+   }

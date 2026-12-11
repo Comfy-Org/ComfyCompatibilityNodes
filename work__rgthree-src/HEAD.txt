@@ -1,0 +1,10 @@
+path: /Users/ben/popbot/workspaces/dirk4/work/rgthree-src
+HEAD: bc48c6aaeca87bedbc14245d89f9bc6be37a630e
+branch: HEAD
+origin: /Users/ben/popbot/workspaces/dirk4/work/rgthree-pristine
+git-dir: /Users/ben/popbot/workspaces/dirk4/work/rgthree-src/.git
+subject: Add regex fuctionality to disallowed attribute access and block access to undercore-prefixed attributes. (rgthree, 2026-10-30)
+
+recent commits:
+bc48c6a 2026-10-30 rgthree Add regex fuctionality to disallowed attribute access and block access to undercore-prefixed attributes.
+local commits: 1 (in commits/)

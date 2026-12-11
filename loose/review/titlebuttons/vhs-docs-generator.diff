@@ -1,0 +1,89 @@
+diff --git a/scripts/generate_docs.py b/scripts/generate_docs.py
+new file mode 100644
+index 0000000..9dc8767
+--- /dev/null
++++ b/scripts/generate_docs.py
+@@ -0,0 +1,23 @@
++"""Regenerate web/docs/*.md from videohelpersuite/documentation.py.
++
++The ComfyUI frontend shows /extensions/<pack>/docs/<node>.md in its node help
++panel (Node Library and the node Info tab), which also works with Nodes 2.0.
++Run from the repository root after editing documentation.py:
++
++    python scripts/generate_docs.py
++"""
++import importlib.util
++import os
++import sys
++import types
++
++root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
++package = types.ModuleType('videohelpersuite')
++package.__path__ = [os.path.join(root, 'videohelpersuite')]
++sys.modules['videohelpersuite'] = package
++spec = importlib.util.spec_from_file_location(
++    'videohelpersuite.documentation',
++    os.path.join(root, 'videohelpersuite', 'documentation.py'))
++documentation = importlib.util.module_from_spec(spec)
++spec.loader.exec_module(documentation)
++documentation.write_markdown_docs(os.path.join(root, 'web', 'docs'))
+diff --git a/videohelpersuite/documentation.py b/videohelpersuite/documentation.py
+index 857de6c..6290320 100644
+--- a/videohelpersuite/documentation.py
++++ b/videohelpersuite/documentation.py
+@@ -602,6 +602,55 @@ def as_html(entry, depth=0):
+         return html
+     return str(entry)
+ 
++def _md_lines(entry, indent):
++    pad = '  ' * indent
++    if isinstance(entry, dict):
++        lines = []
++        for k, v in entry.items():
++            if k == "collapsed":
++                continue
++            name = k[:-len("_collapsed")] if k.endswith("_collapsed") else k
++            if isinstance(v, str):
++                lines.append(f'{pad}- **{name}**: {v}')
++            else:
++                lines.append(f'{pad}- **{name}**')
++                lines += _md_lines(v, indent + 1)
++        return lines
++    if isinstance(entry, list):
++        lines = []
++        for v in entry:
++            lines += _md_lines(v, indent) if not isinstance(v, str) else [f'{pad}- {v}']
++        return lines
++    return [f'{pad}- {entry}']
++
++def as_markdown(entry):
++    """Render a description entry as the markdown the ComfyUI node help panel shows."""
++    title, *body = entry
++    lines = [f'# {title}', '']
++    for part in body:
++        if isinstance(part, dict):
++            for section, content in part.items():
++                if section == "collapsed":
++                    continue
++                if section.endswith("_collapsed"):
++                    section = section[:-len("_collapsed")]
++                lines += [f'## {section}', '']
++                lines += _md_lines(content, 0) if not isinstance(content, str) else [content]
++                lines.append('')
++        else:
++            lines += _md_lines(part, 0) if not isinstance(part, str) else [part]
++            lines.append('')
++    return '\n'.join(line.rstrip() for line in lines).rstrip() + '\n'
++
++def write_markdown_docs(directory):
++    """Write web/docs/<node>.md, which the frontend serves as node help."""
++    import os
++    os.makedirs(directory, exist_ok=True)
++    for k in descriptions:
++        name = k[:-len("_collapsed")] if k.endswith("_collapsed") else k
++        with open(os.path.join(directory, f'{name}.md'), 'w', encoding='utf-8') as f:
++            f.write(as_markdown(descriptions[k]))
++
+ def format_descriptions(nodes):
+     for k in descriptions:
+         if k.endswith("_collapsed"):

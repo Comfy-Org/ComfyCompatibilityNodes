@@ -1,0 +1,62 @@
+
+ RUN  v5.0.5 /Users/ben/popbot/workspaces/comfyui-frontend/dirk-dirk4-rev2-in
+
+ ❯ |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts (116 tests | 3 failed) 856ms
+   ❯ LGraphCanvas pointer gestures (103)
+     ❯ press an extension forwards from DOM over a node (9)
+       × Vue nodes: a release the canvas holds no press for still reaches the node capturing input 8ms
+     ❯ round3 review: Vue-mode release with no canvas press (3)
+       × R3-1 a node capturing input (mxToolkit slider) gets onMouseUp for a release over empty canvas 3ms
+       × R3-2 a canvas press reset by a pinch leaves no drag flag after its release 7ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > press an extension forwards from DOM over a node > Vue nodes: a release the canvas holds no press for still reaches the node capturing input
+AssertionError: Target cannot be null or undefined.
+ ❯ src/lib/litegraph/src/LGraphCanvas.gesture.test.ts:1530:50
+    1528|       gesture.release(EMPTY)
+    1529|
+    1530|       expect(callbackArgs.get('node.onMouseUp')).toHaveLength(1)
+       |                                                  ^
+    1531|     })
+    1532|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > round3 review: Vue-mode release with no canvas press > R3-1 a node capturing input (mxToolkit slider) gets onMouseUp for a release over empty canvas
+AssertionError: Target cannot be null or undefined.
+ ❯ src/lib/litegraph/src/LGraphCanvas.gesture.test.ts:1584:50
+    1582|       gesture.release(EMPTY)
+    1583|
+    1584|       expect(callbackArgs.get('node.onMouseUp')).toHaveLength(1)
+       |                                                  ^
+    1585|     })
+    1586|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > round3 review: Vue-mode release with no canvas press > R3-2 a canvas press reset by a pinch leaves no drag flag after its release
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ src/lib/litegraph/src/LGraphCanvas.gesture.test.ts:1596:30
+    1594|       canvas.processMouseMove(hover)
+    1595|
+    1596|       expect(hover.dragging).toBe(false)
+       |                              ^
+    1597|     })
+    1598|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  3 failed | 120 passed (123)
+   Start at  10:27:08
+   Duration  8.98s (import 34%, setup 25%, transform 22%, environment 14%, tests 6%)
+

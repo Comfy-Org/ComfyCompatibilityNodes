@@ -1,0 +1,92 @@
+From 246339b3d8d2cacb17e59fa771119f78d28e6d27 Mon Sep 17 00:00:00 2001
+From: benjcooley <benjcooley@gmail.com>
+Date: Thu, 10 Dec 2026 02:50:41 -0800
+Subject: [PATCH 28/45] test: remove the Run-A-only layout skip
+
+No baseline entry uses puntedInRunA any more, and a skip must be an explicit
+won't-fix decision, so the field, its reporter test and its README line go.
+---
+ .../reporters/nodes2Acceptance/layoutBaseline.ts | 16 ++++------------
+ .../nodes2Acceptance/layoutGallery.test.ts       |  9 ---------
+ browser_tests/tests/nodes2Acceptance/README.md   |  2 +-
+ 3 files changed, 5 insertions(+), 22 deletions(-)
+
+diff --git a/browser_tests/reporters/nodes2Acceptance/layoutBaseline.ts b/browser_tests/reporters/nodes2Acceptance/layoutBaseline.ts
+index 7db1db9303..7d2f8e87f6 100644
+--- a/browser_tests/reporters/nodes2Acceptance/layoutBaseline.ts
++++ b/browser_tests/reporters/nodes2Acceptance/layoutBaseline.ts
+@@ -16,7 +16,6 @@ export interface BaselineEntry {
+   summary: string
+   ticket?: string | null
+   punted?: string
+-  puntedInRunA?: string
+   causes?: string[]
+ }
+ 
+@@ -64,26 +63,19 @@ function isBaselineEntry(value: unknown): value is BaselineEntry {
+     (entry.status === 'broken' || entry.status === 'by-design') &&
+     typeof entry.summary === 'string' &&
+     (entry.punted === undefined || typeof entry.punted === 'string') &&
+-    (entry.puntedInRunA === undefined ||
+-      typeof entry.puntedInRunA === 'string') &&
+     (entry.causes === undefined ||
+       (Array.isArray(entry.causes) &&
+         entry.causes.every((code) => typeof code === 'string')))
+   )
+ }
+ 
+-export function readBaseline(
+-  json: { entries: readonly unknown[] },
+-  runA = !!process.env.NODES2_ACCEPTANCE_COMPAT_PACK
+-): BaselineEntry[] {
++export function readBaseline(json: {
++  entries: readonly unknown[]
++}): BaselineEntry[] {
+   const invalid = json.entries.filter((entry) => !isBaselineEntry(entry))
+   if (invalid.length > 0)
+     throw new Error(`Invalid baseline entries: ${JSON.stringify(invalid)}`)
+-  return json.entries
+-    .filter(isBaselineEntry)
+-    .map(({ puntedInRunA, ...entry }) =>
+-      runA && puntedInRunA ? { ...entry, punted: puntedInRunA } : entry
+-    )
++  return json.entries.filter(isBaselineEntry)
+ }
+ 
+ const matches = (
+diff --git a/browser_tests/reporters/nodes2Acceptance/layoutGallery.test.ts b/browser_tests/reporters/nodes2Acceptance/layoutGallery.test.ts
+index 7bf72b5eb8..3d7e8d2f43 100644
+--- a/browser_tests/reporters/nodes2Acceptance/layoutGallery.test.ts
++++ b/browser_tests/reporters/nodes2Acceptance/layoutGallery.test.ts
+@@ -186,15 +186,6 @@ describe('readBaseline', () => {
+     expect(readBaseline({ entries: [entry()] })).toEqual([entry()])
+   })
+ 
+-  it('punts a patch-only entry in Run A and leaves it open in Run B', () => {
+-    const patchOnly = entry({ puntedInRunA: 'fixed by the upstream patch' })
+-
+-    expect(readBaseline({ entries: [patchOnly] }, true)).toEqual([
+-      entry({ punted: 'fixed by the upstream patch' })
+-    ])
+-    expect(readBaseline({ entries: [patchOnly] }, false)).toEqual([entry()])
+-  })
+-
+   it('rejects an entry with an unknown kind or status', () => {
+     expect(() =>
+       readBaseline({ entries: [{ ...entry(), kind: 'wobbly' }] })
+diff --git a/browser_tests/tests/nodes2Acceptance/README.md b/browser_tests/tests/nodes2Acceptance/README.md
+index e9c0cd88ef..692c64f22e 100644
+--- a/browser_tests/tests/nodes2Acceptance/README.md
++++ b/browser_tests/tests/nodes2Acceptance/README.md
+@@ -130,7 +130,7 @@ nodes2-acceptance-report/
+ - **Broken custom nodes (layout survey):** every node the baseline records as broken, always surveyed and always listed. FAIL while broken, PASS once fixed, SKIP once the team accepts the difference, NO RESULT if this run could not measure it. New differences appear as NO RESULT, needing triage, until they are added to the baseline.
+ - **Node inputs, Performance:** every required (MUST or SHOULD) criterion, passing or not, and any other test that fails.
+ 
+-A row blocks shipping, and is red, when a required criterion fails or has no result, or a popular custom node has a bug. Failing custom node rows show the node's Litegraph and Nodes 2.0 screenshots. Criteria the review removed, and items the GTM gate exempts, are not listed. A skip is a decision not to fix: to skip a custom node difference (SKIP), add `"punted": "WON'T FIX: <reason> (<who decided>, <date>)"` to its `broken` baseline entry, or the same text as `punted` on its criterion in `requirements.ts`. Any other skip is work still to do. When a pack's upstream patch fixes the difference, use `"puntedInRunA"` in the baseline entry instead: the row is skipped in Run A and stays open in Run B, where the patch must fix it.
++A row blocks shipping, and is red, when a required criterion fails or has no result, or a popular custom node has a bug. Failing custom node rows show the node's Litegraph and Nodes 2.0 screenshots. Criteria the review removed, and items the GTM gate exempts, are not listed. A skip is a decision not to fix: to skip a custom node difference (SKIP), add `"punted": "WON'T FIX: <reason> (<who decided>, <date>)"` to its `broken` baseline entry, or the same text as `punted` on its criterion in `requirements.ts`. Any other skip is work still to do.
+ 
+ In `report.html`:
+ 
+-- 
+2.50.1 (Apple Git-155)
+

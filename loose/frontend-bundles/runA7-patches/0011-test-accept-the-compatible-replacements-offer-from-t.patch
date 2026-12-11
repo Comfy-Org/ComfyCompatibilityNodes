@@ -1,0 +1,54 @@
+From b969b0851a63e53557e2837eb074cd5e80f34132 Mon Sep 17 00:00:00 2001
+From: benjcooley <benjcooley@gmail.com>
+Date: Wed, 9 Dec 2026 23:21:27 -0800
+Subject: [PATCH 11/15] test: accept the compatible replacements offer from the
+ Issues tab
+
+Nothing opens the properties panel on load any more, so Run A opens it
+from the action bar, picks the Issues tab, accepts the offer and closes
+the panel, as a user would.
+---
+ .../fixtures/helpers/nodes2AcceptanceCompat.ts         | 10 ++++++++--
+ 1 file changed, 8 insertions(+), 2 deletions(-)
+
+diff --git a/browser_tests/fixtures/helpers/nodes2AcceptanceCompat.ts b/browser_tests/fixtures/helpers/nodes2AcceptanceCompat.ts
+index 2710516908..1ca11a3945 100644
+--- a/browser_tests/fixtures/helpers/nodes2AcceptanceCompat.ts
++++ b/browser_tests/fixtures/helpers/nodes2AcceptanceCompat.ts
+@@ -2,6 +2,8 @@ import type { NodeId } from '@comfyorg/graph-model/nodeId'
+ 
+ import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
+ import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
++import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
++import { openErrorsTab } from '@e2e/fixtures/helpers/ErrorsTabHelper'
+ 
+ /** Run A: the ComfyCompatibilityNodes pack is installed beside the packs. */
+ export const COMPAT_PACK_INSTALLED = !!process.env.NODES2_ACCEPTANCE_COMPAT_PACK
+@@ -68,18 +70,22 @@ export async function typesOnNodes2(
+   return types.map((type) => standInFor.get(type) ?? type)
+ }
+ 
+-/** Run A: accepts the load-time offer, as a user would, when the loaded workflow has nodes with stand-ins. */
++/**
++ * Run A on Nodes 2.0: accepts the offer the way a user would, by opening the
++ * Issues tab, when the loaded workflow has nodes with stand-ins.
++ */
+ export async function acceptCompatibilityOffer(comfyPage: ComfyPage) {
+   if (!swapsInThisRun(comfyPage)) return
+   const ids = await nodesWithStandIns(comfyPage)
+   if (!ids.length) return
++  await openErrorsTab(comfyPage)
+   const offer = comfyPage.page.getByTestId('compatibility-offer-group')
+   await offer
+     .getByRole('button', { name: /^Use Compatible Replacement/ })
+     .click()
+   await expect(offer).toBeHidden()
+   await expectStandIns(comfyPage, ids)
+-  await comfyPage.settings.setSetting('Comfy.RightSidePanel.IsOpen', false)
++  await new PropertiesPanel(comfyPage.page).close()
+ }
+ 
+ /** Run A: swaps a node added after the workflow loaded through its Repair menu. */
+-- 
+2.50.1 (Apple Git-155)
+

@@ -1,0 +1,10 @@
+path: /Users/ben/popbot/workspaces/dirk4/work/eu-makepatch-pin
+HEAD: d08ce763bc28e952566ecda91235709aa3fc6bbb
+branch: HEAD
+origin: /Users/ben/popbot/workspaces/dirk4/work/eu-makepatch
+git-dir: /Users/ben/popbot/workspaces/dirk4/work/eu-makepatch-pin/.git
+subject: chore: release v1.4.2 (yolain, 2026-11-14)
+
+recent commits:
+d08ce76 2026-11-14 yolain chore: release v1.4.2
+local commits: 1 (in commits/)

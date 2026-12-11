@@ -1,0 +1,220 @@
+From a709fdaccf2b2d2fe25ad308de846efbf4918544 Mon Sep 17 00:00:00 2001
+From: benjcooley <benjcooley@gmail.com>
+Date: Thu, 10 Dec 2026 04:48:07 -0800
+Subject: [PATCH 35/45] test: share the padded node rectangle the colour checks
+ measure
+
+Ten acceptance checks padded a node's screen rectangle by 4 pixels with
+the same expression, so the margin had ten owners. nodeArea now returns
+that rectangle and each check uses it.
+---
+ .../fixtures/helpers/nodes2AcceptancePacks.impact.ts  | 11 +++--------
+ .../fixtures/helpers/nodes2AcceptancePacks.mixlab.ts  |  9 +++------
+ .../fixtures/helpers/nodes2AcceptancePacks.rgthree.ts |  5 ++---
+ .../fixtures/helpers/nodes2AcceptancePacks.ts         |  6 +++++-
+ .../tests/nodes2Acceptance/packs.alekpet.spec.ts      |  5 ++---
+ .../nodes2Acceptance/packs.customScripts.spec.ts      |  7 +++----
+ .../tests/nodes2Acceptance/packs.rgthree.spec.ts      |  6 +++---
+ 7 files changed, 21 insertions(+), 28 deletions(-)
+
+diff --git a/browser_tests/fixtures/helpers/nodes2AcceptancePacks.impact.ts b/browser_tests/fixtures/helpers/nodes2AcceptancePacks.impact.ts
+index 509bb4b64d..7fc4a93d54 100644
+--- a/browser_tests/fixtures/helpers/nodes2AcceptancePacks.impact.ts
++++ b/browser_tests/fixtures/helpers/nodes2AcceptancePacks.impact.ts
+@@ -2,8 +2,8 @@ import type { NodeId } from '@comfyorg/graph-model/nodeId'
+ import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
+ import {
+   countColour,
+-  nodeScreenRect,
+-  padRect
++  nodeArea,
++  nodeScreenRect
+ } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
+ 
+ const ZONE_RED = [162, 58, 58] as const
+@@ -13,12 +13,7 @@ export const PROGRESS_GREEN = [0, 128, 0] as const
+ export const STATUS_TEXT = 'n2a upscaling'
+ 
+ export async function zonePixels(comfyPage: ComfyPage, nodeId: NodeId) {
+-  return countColour(
+-    comfyPage,
+-    padRect(await nodeScreenRect(comfyPage, nodeId), 4),
+-    ZONE_RED,
+-    6
+-  )
++  return countColour(comfyPage, await nodeArea(comfyPage, nodeId), ZONE_RED, 6)
+ }
+ 
+ export async function areaAboveNode(comfyPage: ComfyPage, nodeId: NodeId) {
+diff --git a/browser_tests/fixtures/helpers/nodes2AcceptancePacks.mixlab.ts b/browser_tests/fixtures/helpers/nodes2AcceptancePacks.mixlab.ts
+index b645d5a555..a5851fbb24 100644
+--- a/browser_tests/fixtures/helpers/nodes2AcceptancePacks.mixlab.ts
++++ b/browser_tests/fixtures/helpers/nodes2AcceptancePacks.mixlab.ts
+@@ -2,10 +2,7 @@ import type { NodeId } from '@comfyorg/graph-model/nodeId'
+ import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
+ import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
+ import type { Locator } from '@playwright/test'
+-import {
+-  nodeScreenRect,
+-  padRect
+-} from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
++import { nodeArea } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
+ import {
+   contains,
+   panCanvasBy
+@@ -25,7 +22,7 @@ export async function expectOverlayInsideNodeAndFollowingPan(
+     const box = await overlay.boundingBox()
+     expect(box, 'overlay has a box').not.toBeNull()
+     expect(
+-      contains(padRect(await nodeScreenRect(comfyPage, nodeId), 4), box!),
++      contains(await nodeArea(comfyPage, nodeId), box!),
+       'overlay inside the node'
+     ).toBe(true)
+   }).toPass({ timeout: 10_000 })
+@@ -44,7 +41,7 @@ export async function expectOverlayInsideNodeAndFollowingPan(
+       -1
+     )
+     expect(
+-      contains(padRect(await nodeScreenRect(comfyPage, nodeId), 4), after),
++      contains(await nodeArea(comfyPage, nodeId), after),
+       'overlay inside the node after panning'
+     ).toBe(true)
+   }).toPass({ timeout: 10_000 })
+diff --git a/browser_tests/fixtures/helpers/nodes2AcceptancePacks.rgthree.ts b/browser_tests/fixtures/helpers/nodes2AcceptancePacks.rgthree.ts
+index 7dd9543047..9ef497b668 100644
+--- a/browser_tests/fixtures/helpers/nodes2AcceptancePacks.rgthree.ts
++++ b/browser_tests/fixtures/helpers/nodes2AcceptancePacks.rgthree.ts
+@@ -8,8 +8,7 @@ import {
+   countColour,
+   dispatchExecuted,
+   inputImage,
+-  nodeScreenRect,
+-  padRect,
++  nodeArea,
+   uploadSolidImage
+ } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
+ 
+@@ -63,7 +62,7 @@ export async function deliverComparerImages(
+ export async function greyLabelPixels(comfyPage: ComfyPage, id: NodeId) {
+   return countColour(
+     comfyPage,
+-    padRect(await nodeScreenRect(comfyPage, id), 4),
++    await nodeArea(comfyPage, id),
+     REROUTE_LABEL_GREY,
+     10
+   )
+diff --git a/browser_tests/fixtures/helpers/nodes2AcceptancePacks.ts b/browser_tests/fixtures/helpers/nodes2AcceptancePacks.ts
+index d033111294..e8d11296ba 100644
+--- a/browser_tests/fixtures/helpers/nodes2AcceptancePacks.ts
++++ b/browser_tests/fixtures/helpers/nodes2AcceptancePacks.ts
+@@ -203,6 +203,10 @@ export function padRect(rect: ClientRect, pad: number): ClientRect {
+   }
+ }
+ 
++export async function nodeArea(comfyPage: ComfyPage, nodeId: NodeId) {
++  return padRect(await nodeScreenRect(comfyPage, nodeId), 4)
++}
++
+ export async function redrawCanvas(comfyPage: ComfyPage) {
+   await comfyPage.page.evaluate(() => window.app!.canvas.setDirty(true, true))
+   await comfyPage.nextFrame()
+@@ -239,7 +243,7 @@ const NODE_ERROR_OUTLINE_RED: Rgb = [196, 6, 6]
+ 
+ /** Pixels of LiteGraph's error outline in the band just outside the node. */
+ export async function errorOutlinePixels(comfyPage: ComfyPage, nodeId: NodeId) {
+-  const node = padRect(await nodeScreenRect(comfyPage, nodeId), 4)
++  const node = await nodeArea(comfyPage, nodeId)
+   return (
+     (await countColour(comfyPage, padRect(node, 16), NODE_ERROR_OUTLINE_RED)) -
+     (await countColour(comfyPage, node, NODE_ERROR_OUTLINE_RED))
+diff --git a/browser_tests/tests/nodes2Acceptance/packs.alekpet.spec.ts b/browser_tests/tests/nodes2Acceptance/packs.alekpet.spec.ts
+index 56a559c7fe..9c02acb191 100644
+--- a/browser_tests/tests/nodes2Acceptance/packs.alekpet.spec.ts
++++ b/browser_tests/tests/nodes2Acceptance/packs.alekpet.spec.ts
+@@ -9,9 +9,8 @@ import {
+   expectPackLoaded,
+   keepMixlabOffNodeDrawHooks,
+   graphToClient,
+-  nodeScreenRect,
+   nodeValue,
+-  padRect,
++  nodeArea,
+   showEmptyGraphAtZoomOne
+ } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
+ import {
+@@ -108,7 +107,7 @@ for (const renderer of PACK_RENDERERS) {
+             const box = await overlay.boundingBox()
+             expect(box, 'overlay has a box').not.toBeNull()
+             expect(
+-              contains(padRect(await nodeScreenRect(comfyPage, id), 4), box!),
++              contains(await nodeArea(comfyPage, id), box!),
+               'overlay inside the node'
+             ).toBe(true)
+           }).toPass({ timeout: 10_000 })
+diff --git a/browser_tests/tests/nodes2Acceptance/packs.customScripts.spec.ts b/browser_tests/tests/nodes2Acceptance/packs.customScripts.spec.ts
+index d4affa6be9..14645402fb 100644
+--- a/browser_tests/tests/nodes2Acceptance/packs.customScripts.spec.ts
++++ b/browser_tests/tests/nodes2Acceptance/packs.customScripts.spec.ts
+@@ -13,9 +13,8 @@ import {
+   errorOutlinePixels,
+   expectPackLoaded,
+   keepMixlabOffNodeDrawHooks,
+-  nodeScreenRect,
+   UPSTREAM_PATCHES_APPLIED,
+-  padRect,
++  nodeArea,
+   showEmptyGraphAtZoomOne
+ } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
+ import { countColourInImage } from '@e2e/fixtures/helpers/nodes2AcceptancePacks.a2'
+@@ -80,7 +79,7 @@ for (const renderer of PACK_RENDERERS) {
+           [200, 200],
+           [400, 200]
+         )
+-        const area = padRect(await nodeScreenRect(comfyPage, id), 4)
++        const area = await nodeArea(comfyPage, id)
+         const blueBefore = await countColour(comfyPage, area, DODGER_BLUE)
+ 
+         await dispatchExecuted(comfyPage, id, { value: [MATH_RESULT] })
+@@ -129,7 +128,7 @@ for (const renderer of PACK_RENDERERS) {
+         const { presetId, encodeId } =
+           await addPresetTextWithMissingPreset(comfyPage)
+         async function presetRed() {
+-          const area = padRect(await nodeScreenRect(comfyPage, presetId), 4)
++          const area = await nodeArea(comfyPage, presetId)
+           return countColour(comfyPage, area, RED)
+         }
+         const ringBefore = await errorOutlinePixels(comfyPage, presetId)
+diff --git a/browser_tests/tests/nodes2Acceptance/packs.rgthree.spec.ts b/browser_tests/tests/nodes2Acceptance/packs.rgthree.spec.ts
+index ff01a7d5d0..9627522416 100644
+--- a/browser_tests/tests/nodes2Acceptance/packs.rgthree.spec.ts
++++ b/browser_tests/tests/nodes2Acceptance/packs.rgthree.spec.ts
+@@ -18,7 +18,7 @@ import {
+   nodeScreenRect,
+   nodeValue,
+   nodeGeometry,
+-  padRect,
++  nodeArea,
+   redrawCanvas,
+   showEmptyGraphAtZoomOne,
+   widgetState
+@@ -179,7 +179,7 @@ for (const renderer of PACK_RENDERERS) {
+           window.LiteGraph!.WIDGET_SECONDARY_TEXT_COLOR = '#ff00ff'
+           return [255, 0, 255] as const
+         })
+-        const area = padRect(await nodeScreenRect(comfyPage, id), 4)
++        const area = await nodeArea(comfyPage, id)
+         const defaultMapping = await countColour(
+           comfyPage,
+           area,
+@@ -197,7 +197,7 @@ for (const renderer of PACK_RENDERERS) {
+             async () =>
+               (await countColour(
+                 comfyPage,
+-                padRect(await nodeScreenRect(comfyPage, id), 4),
++                await nodeArea(comfyPage, id),
+                 statusColour,
+                 30
+               )) - defaultMapping,
+-- 
+2.50.1 (Apple Git-155)
+

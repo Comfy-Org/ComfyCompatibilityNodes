@@ -1,0 +1,66 @@
+From 6443e923a4e862e0b7ab7adeac7f22e59250dcb5 Mon Sep 17 00:00:00 2001
+From: benjcooley <benjcooley@gmail.com>
+Date: Thu, 10 Dec 2026 02:37:21 -0800
+Subject: [PATCH 26/45] test: end the job after the Efficiency sampler preview
+ arrives, as the server does
+
+The app marks the classic canvas dirty on an `executing` event; its
+`executed` handler stores the output but does not. The test sent only
+`executed`, so on the classic canvas nothing redrew the KSampler (Efficient)
+node, and the node never read the output the app held: its images stayed
+null. A server follows every `executed` with an `executing` event, for the
+next node or, at the end of the job, for none. The test now sends the end.
+---
+ browser_tests/fixtures/helpers/nodes2AcceptancePacks.ts  | 8 ++++++++
+ .../tests/nodes2Acceptance/packs.efficiency.spec.ts      | 9 +++++++--
+ 2 files changed, 15 insertions(+), 2 deletions(-)
+
+diff --git a/browser_tests/fixtures/helpers/nodes2AcceptancePacks.ts b/browser_tests/fixtures/helpers/nodes2AcceptancePacks.ts
+index 9c3b9d7784..d033111294 100644
+--- a/browser_tests/fixtures/helpers/nodes2AcceptancePacks.ts
++++ b/browser_tests/fixtures/helpers/nodes2AcceptancePacks.ts
+@@ -344,6 +344,14 @@ export async function dispatchExecuted(
+   await comfyPage.nextFrame()
+ }
+ 
++/** Sends the `executing` event the app gets when the server finishes a job. */
++export async function dispatchJobEnd(comfyPage: ComfyPage) {
++  await comfyPage.page.evaluate(() =>
++    window.app!.api.dispatchCustomEvent('executing', null)
++  )
++  await comfyPage.nextFrame()
++}
++
+ export async function dispatchPackEvent(
+   comfyPage: ComfyPage,
+   type: string,
+diff --git a/browser_tests/tests/nodes2Acceptance/packs.efficiency.spec.ts b/browser_tests/tests/nodes2Acceptance/packs.efficiency.spec.ts
+index 65212e8cd3..26ddf6cf77 100644
+--- a/browser_tests/tests/nodes2Acceptance/packs.efficiency.spec.ts
++++ b/browser_tests/tests/nodes2Acceptance/packs.efficiency.spec.ts
+@@ -7,6 +7,7 @@ import {
+   PACK_TAGS,
+   addPackNode,
+   dispatchExecuted,
++  dispatchJobEnd,
+   expectPackLoaded,
+   inputImage,
+   keepMixlabOffNodeDrawHooks,
+@@ -104,8 +105,12 @@ for (const renderer of PACK_RENDERERS) {
+         const filename = await uploadPreviewImage(comfyPage, comfyFiles)
+         const id = await addPackNode(comfyPage, KSAMPLER, [100, 80], [360, 500])
+ 
+-        await test.step('deliver the sampler preview image through an `executed` message', () =>
+-          dispatchExecuted(comfyPage, id, { images: [inputImage(filename)] }))
++        await test.step('deliver the sampler preview image through an `executed` message, then end the job as the server does', async () => {
++          await dispatchExecuted(comfyPage, id, {
++            images: [inputImage(filename)]
++          })
++          await dispatchJobEnd(comfyPage)
++        })
+ 
+         const preview = await waitForDrawnPreview(comfyPage, id, filename)
+         const node = await nodeScreenRect(comfyPage, id)
+-- 
+2.50.1 (Apple Git-155)
+

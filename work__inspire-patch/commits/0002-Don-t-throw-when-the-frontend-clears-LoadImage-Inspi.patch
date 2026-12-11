@@ -1,0 +1,35 @@
+From 8cb9f852fb810e5a9148b13dc7976b34a188705d Mon Sep 17 00:00:00 2001
+From: Comfy Compatibility <compat@comfy.org>
+Date: Thu, 10 Dec 2026 12:39:10 -0800
+Subject: [PATCH] Don't throw when the frontend clears LoadImage //Inspire's
+ image
+
+ComfyUI's frontend sets node.imgs to undefined when a node's preview
+fails to load. The imgs setter then read v[0] and threw "Cannot read
+properties of undefined (reading '0')". An empty value is now stored
+as it is, without converting it to the widget's base64 value.
+---
+ js/image_util.js | 7 ++++++-
+ 1 file changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/js/image_util.js b/js/image_util.js
+index 9730dc6..fca580f 100644
+--- a/js/image_util.js
++++ b/js/image_util.js
+@@ -44,7 +44,12 @@ app.registerExtension({
+ 
+ 			Object.defineProperty(node, 'imgs', {
+ 				set(v) {
+-					if (v && !v[0].complete) {
++					if (!v?.length) {
++						node._img = v;
++						return;
++					}
++
++					if (!v[0].complete) {
+ 						let orig_onload = v[0].onload;
+ 						v[0].onload = function(v2) {
+ 							if(orig_onload)
+-- 
+2.50.1 (Apple Git-155)
+

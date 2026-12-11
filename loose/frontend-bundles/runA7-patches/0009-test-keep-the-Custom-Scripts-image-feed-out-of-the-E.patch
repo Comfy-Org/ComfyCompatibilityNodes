@@ -1,0 +1,44 @@
+From 949045be65ed4a54665f490b37d857e84ed3c0a8 Mon Sep 17 00:00:00 2001
+From: benjcooley <benjcooley@gmail.com>
+Date: Wed, 9 Dec 2026 23:46:02 -0800
+Subject: [PATCH 09/15] test: keep the Custom-Scripts image feed out of the
+ Efficiency rows
+
+All packs share one backend, and the Custom-Scripts image feed adds
+every executed image to a panel docked under the canvas. That panel can
+show the sampler's green preview image inside the measured box, and it
+shrinks the canvas. The Efficiency rows start with the feed keeping only
+SaveImage outputs, so it stays empty.
+---
+ .../tests/nodes2Acceptance/packs.efficiency.spec.ts       | 8 ++++++++
+ 1 file changed, 8 insertions(+)
+
+diff --git a/browser_tests/tests/nodes2Acceptance/packs.efficiency.spec.ts b/browser_tests/tests/nodes2Acceptance/packs.efficiency.spec.ts
+index 31e437513d..1b54284a21 100644
+--- a/browser_tests/tests/nodes2Acceptance/packs.efficiency.spec.ts
++++ b/browser_tests/tests/nodes2Acceptance/packs.efficiency.spec.ts
+@@ -2,6 +2,7 @@ import {
+   comfyExpect as expect,
+   comfyPageFixture as test
+ } from '@e2e/fixtures/ComfyPage'
++import { NODES2_ACCEPTANCE_SETTINGS } from '@e2e/fixtures/data/nodes2AcceptanceSettings'
+ import {
+   GREEN,
+   PACK_RENDERERS,
+@@ -36,6 +37,13 @@ for (const renderer of PACK_RENDERERS) {
+     `efficiency-nodes-comfyui on ${renderer.name}`,
+     { tag: [...PACK_TAGS, '@node', ...renderer.tags] },
+     () => {
++      test.use({
++        initialSettings: {
++          ...NODES2_ACCEPTANCE_SETTINGS,
++          'pysssss.ImageFeed.SaveNodeOnly': true
++        }
++      })
++
+       test.beforeEach(async ({ comfyPage }) => {
+         await expectPackLoaded(comfyPage, 'efficiency-nodes-comfyui')
+         await keepMixlabOffNodeDrawHooks(comfyPage)
+-- 
+2.50.1 (Apple Git-155)
+

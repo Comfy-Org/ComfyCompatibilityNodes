@@ -1,0 +1,336 @@
+diff --git a/tests/js/resize_box_display_harness.mjs b/tests/js/resize_box_display_harness.mjs
+index 1177ab7..3cfc767 100644
+--- a/tests/js/resize_box_display_harness.mjs
++++ b/tests/js/resize_box_display_harness.mjs
+@@ -315,10 +315,13 @@ interactionNode.__denoCropPreview = {
+   targetSize: { width: 1, height: 1 },
+ };
+ assert.equal(interactionNode.onMouseDown({ button: 1 }, [20, 20]), "delegated");
+-assert.deepEqual(interactionNode.delegatedButtons, [1], "middle-button pan event is forwarded over crop controls");
+-assert.equal(interactionNode.onMouseDown({ button: 0 }, [20, 20]), true);
+-assert.deepEqual(interactionNode.delegatedButtons, [1], "primary crop gesture is owned by Resize Box");
+-assert.equal(interactionNode.onMouseUp({ button: 0 }, [20, 20]), true);
++assert.equal(interactionNode.onMouseDown({ button: 0 }, [20, 20]), "delegated");
++assert.deepEqual(
++  interactionNode.delegatedButtons,
++  [1, 0],
++  "crop gestures belong to the preview canvas widget, so node mouse hooks are left alone"
++);
++assert.equal(typeof interactionNode.onDrawForeground, "undefined", "nothing is drawn through node draw hooks");
+ 
+ const cropInteractionNode = {
+   widgets: [
+diff --git a/web/js/deno_res_helper.js b/web/js/deno_res_helper.js
+index dff623c..f9f8f35 100644
+--- a/web/js/deno_res_helper.js
++++ b/web/js/deno_res_helper.js
+@@ -69,11 +69,6 @@ function enhanceResolutionNode(node) {
+     if (!node.__denoResDragPatched) {
+         node.__denoResDragPatched = true;
+         node.__denoOriginalComputeSize = node.computeSize;
+-        node.__denoOriginalDrawForeground = node.onDrawForeground;
+-        node.__denoOriginalMouseDown = node.onMouseDown;
+-        node.__denoOriginalMouseMove = node.onMouseMove;
+-        node.__denoOriginalMouseUp = node.onMouseUp;
+-        node.__denoOriginalMouseLeave = node.onMouseLeave;
+         node.__denoOriginalRemoved = node.onRemoved;
+ 
+         node.computeSize = function () {
+@@ -82,87 +77,10 @@ function enhanceResolutionNode(node) {
+                 : [MIN_NODE_WIDTH, 300];
+             return [
+                 Math.max(size[0], MIN_NODE_WIDTH),
+-                Math.max(size[1] + SUMMARY_HEIGHT, MIN_NODE_HEIGHT),
++                Math.max(size[1], MIN_NODE_HEIGHT),
+             ];
+         };
+ 
+-        node.onDrawForeground = function (ctx) {
+-            if (node.__denoOriginalDrawForeground) {
+-                node.__denoOriginalDrawForeground.call(node, ctx);
+-            }
+-            drawResolutionSummary(node, ctx);
+-        };
+-
+-        node.onMouseDown = function (event, pos) {
+-            const local = getNodeLocalPos(node, pos);
+-            if (isPrimaryPointerStart(event)) {
+-                const hit = getPreviewAnchorHit(node, local.x, local.y);
+-                if (hit) {
+-                    startAnchorDrag(node, hit.name);
+-                    requestNodeRedraw(node);
+-                    return true;
+-                }
+-                if (getCropPreviewHit(node, local.x, local.y)) {
+-                    startCropDrag(node, local.x, local.y);
+-                    requestNodeRedraw(node);
+-                    return true;
+-                }
+-            }
+-            return node.__denoOriginalMouseDown?.call(node, event, pos);
+-        };
+-
+-        node.onMouseMove = function (event, pos) {
+-            if (node.__denoAnchorDrag?.active) {
+-                if (!isPrimaryPointerPressed(event)) {
+-                    endAnchorDrag(node);
+-                    requestNodeRedraw(node);
+-                    return true;
+-                }
+-                const local = getNodeLocalPos(node, pos);
+-                updateAnchorDrag(node, local.x, local.y);
+-                requestNodeRedraw(node);
+-                return true;
+-            }
+-            if (node.__denoCropDrag?.active) {
+-                if (!isPrimaryPointerPressed(event)) {
+-                    endCropDrag(node);
+-                    requestNodeRedraw(node);
+-                    return true;
+-                }
+-                const local = getNodeLocalPos(node, pos);
+-                updateCropDrag(node, local.x, local.y);
+-                requestNodeRedraw(node);
+-                return true;
+-            }
+-            return node.__denoOriginalMouseMove?.call(node, event, pos);
+-        };
+-
+-        node.onMouseUp = function (event, pos) {
+-            if (node.__denoAnchorDrag?.active) {
+-                endAnchorDrag(node);
+-                requestNodeRedraw(node);
+-                return true;
+-            }
+-            if (node.__denoCropDrag?.active) {
+-                endCropDrag(node);
+-                requestNodeRedraw(node);
+-                return true;
+-            }
+-            return node.__denoOriginalMouseUp?.call(node, event, pos);
+-        };
+-
+-        node.onMouseLeave = function (event, pos) {
+-            if (node.__denoAnchorDrag?.active) {
+-                endAnchorDrag(node);
+-                requestNodeRedraw(node);
+-            }
+-            if (node.__denoCropDrag?.active) {
+-                endCropDrag(node);
+-                requestNodeRedraw(node);
+-            }
+-            return node.__denoOriginalMouseLeave?.call(node, event, pos);
+-        };
+-
+         node.onRemoved = function () {
+             if (node.__denoAnchorDrag?.active) {
+                 endAnchorDrag(node);
+@@ -172,8 +90,11 @@ function enhanceResolutionNode(node) {
+             }
+             unbindGlobalDragGuards(node);
+             clearSourcePreviewImage(node);
++            clearInterval(node.__denoPreviewPoll);
+             return node.__denoOriginalRemoved?.apply(node, arguments);
+         };
++
++        addResolutionPreviewWidget(node);
+     }
+ 
+     if (!node.__denoInitialSizeApplied) {
+@@ -189,18 +110,6 @@ function enhanceResolutionNode(node) {
+     requestNodeRedraw(node);
+ }
+ 
+-function getNodeLocalPos(node, pos) {
+-    if (Array.isArray(pos) && Number.isFinite(pos[0]) && Number.isFinite(pos[1])) {
+-        return { x: pos[0], y: pos[1] };
+-    }
+-
+-    const graphMouse = app.canvas?.graph_mouse || [node.pos?.[0] ?? 0, node.pos?.[1] ?? 0];
+-    return {
+-        x: graphMouse[0] - (node.pos?.[0] ?? 0),
+-        y: graphMouse[1] - (node.pos?.[1] ?? 0),
+-    };
+-}
+-
+ function wrapWidgetCallbacks(node) {
+     for (const widget of node.widgets || []) {
+         if (widget.__denoWrapped) {
+@@ -292,42 +201,142 @@ function toggleWidget(node, widget, show, hardHide = false) {
+     }
+ }
+ 
+-function drawResolutionSummary(node, ctx) {
+-    if (!ctx || node.flags?.collapsed) {
++// The summary card is a DOM widget holding its own canvas, so it renders and
++// takes pointer input the same way on the classic canvas and on Nodes 2.0,
++// which never calls node draw hooks or forwards onMouseUp.
++function addResolutionPreviewWidget(node) {
++    if (typeof node.addDOMWidget !== "function" || typeof document === "undefined") {
+         return;
+     }
++    const card = document.createElement("div");
++    card.style.cssText = [
++        "display:flex", "flex-direction:column", "box-sizing:border-box",
++        "width:100%", "height:100%", `min-height:${SUMMARY_HEIGHT}px`,
++        `background:${THEME.cardFill}`, `border:1px solid ${THEME.cardStroke}`,
++        "border-radius:12px", "overflow:hidden",
++    ].join(";");
++    const canvas = document.createElement("canvas");
++    canvas.style.cssText = "flex:1 1 auto;min-height:0;width:100%;display:block;touch-action:none;cursor:default";
++    const summary = document.createElement("div");
++    summary.style.cssText = `flex:0 0 auto;padding:0 10px 10px;font:12px sans-serif;color:${THEME.summaryText};white-space:pre;overflow:hidden;text-overflow:ellipsis`;
++    card.append(canvas, summary);
++
++    const widget = node.addDOMWidget("resolution_preview", "deno_resolution_preview", card, {
++        serialize: false,
++        hideOnZoom: false,
++        getMinHeight: () => SUMMARY_HEIGHT,
++    });
++    widget.serialize = false;
++    node.__denoPreview = { widget, card, canvas, summary, signature: null };
++
++    canvas.addEventListener("pointerdown", (event) => onPreviewPointerDown(node, event));
++    canvas.addEventListener("pointermove", (event) => onPreviewPointerMove(node, event));
++    canvas.addEventListener("pointerup", (event) => onPreviewPointerUp(node, event));
++    canvas.addEventListener("pointercancel", (event) => onPreviewPointerUp(node, event));
++    new ResizeObserver(() => renderResolutionPreview(node, true)).observe(card);
++    // Upstream nodes (the linked image, its size widgets) change without
++    // notifying this node; poll a cheap signature and repaint only on change.
++    node.__denoPreviewPoll = setInterval(() => renderResolutionPreview(node), 250);
++}
++
++function previewLocalPos(node, event) {
++    const canvas = node.__denoPreview.canvas;
++    const rect = canvas.getBoundingClientRect();
++    const scale = canvas.clientWidth / Math.max(1, rect.width);
++    return {
++        x: (event.clientX - rect.left) * scale,
++        y: (event.clientY - rect.top) * scale,
++    };
++}
++
++function onPreviewPointerDown(node, event) {
++    if (!isPrimaryPointerStart(event)) {
++        return;
++    }
++    const local = previewLocalPos(node, event);
++    const hit = getPreviewAnchorHit(node, local.x, local.y);
++    if (hit) {
++        startAnchorDrag(node, hit.name);
++    } else if (getCropPreviewHit(node, local.x, local.y)) {
++        startCropDrag(node, local.x, local.y);
++    } else {
++        return;
++    }
++    node.__denoPreview.canvas.setPointerCapture(event.pointerId);
++    event.preventDefault();
++    event.stopPropagation();
++    requestNodeRedraw(node);
++}
++
++function onPreviewPointerMove(node, event) {
++    const local = previewLocalPos(node, event);
++    if (node.__denoAnchorDrag?.active) {
++        updateAnchorDrag(node, local.x, local.y);
++        requestNodeRedraw(node);
++    } else if (node.__denoCropDrag?.active) {
++        updateCropDrag(node, local.x, local.y);
++        requestNodeRedraw(node);
++    } else {
++        const over = getPreviewAnchorHit(node, local.x, local.y) || getCropPreviewHit(node, local.x, local.y);
++        node.__denoPreview.canvas.style.cursor = over ? "move" : "default";
++    }
++}
++
++function onPreviewPointerUp(node, event) {
++    if (node.__denoAnchorDrag?.active) {
++        endAnchorDrag(node);
++    }
++    if (node.__denoCropDrag?.active) {
++        endCropDrag(node);
++    }
++    if (node.__denoPreview.canvas.hasPointerCapture?.(event.pointerId)) {
++        node.__denoPreview.canvas.releasePointerCapture(event.pointerId);
++    }
++    requestNodeRedraw(node);
++}
+ 
++function previewSignature(node, info, width, height) {
++    const source = info.sourceState;
++    return JSON.stringify([
++        width, height, info.text,
++        (node.widgets || []).map((widget) => widget.value),
++        source.connected, source.size, source.previewUrl, Boolean(source.previewImage),
++        node.__denoAnchorDrag?.active ? node.__denoAnchorDrag.anchor : null,
++        Boolean(node.__denoCropDrag?.active),
++    ]);
++}
++
++function renderResolutionPreview(node, force = false) {
++    const preview = node.__denoPreview;
++    if (!preview || !preview.card.isConnected || node.flags?.collapsed) {
++        return;
++    }
++    const { canvas, summary } = preview;
++    const width = canvas.clientWidth;
++    const height = canvas.clientHeight;
++    if (width <= 0 || height <= 0) {
++        return;
++    }
+     const info = calculateDisplayInfo(node);
+-    const lastWidget = (node.widgets || [])
+-        .filter((widget) => widget.type !== "converted-widget" && widget.type !== "hidden")
+-        .at(-1);
+-    const widgetBottom = lastWidget
+-        ? (lastWidget.last_y ?? (LiteGraph.NODE_WIDGET_HEIGHT * (node.widgets.indexOf(lastWidget) + 1))) + 12
+-        : 170;
+-    const cardWidth = node.size[0] - 20;
+-    const x = 10;
+-    const y = Math.max(widgetBottom, 180);
+-    const availableHeight = Math.max(120, node.size[1] - y - 12);
+-    const previewHeight = Math.max(96, availableHeight - 42);
++    const signature = previewSignature(node, info, width, height);
++    if (!force && signature === preview.signature) {
++        return;
++    }
++    preview.signature = signature;
+ 
+-    ctx.save();
+-    ctx.fillStyle = THEME.cardFill;
+-    ctx.strokeStyle = THEME.cardStroke;
+-    ctx.lineWidth = 1;
+-    roundRect(ctx, x, y, cardWidth, availableHeight, 12);
+-    ctx.fill();
+-    ctx.stroke();
++    const screenScale = canvas.getBoundingClientRect().width / width;
++    const pixelRatio = Math.max(1, (window.devicePixelRatio || 1) * screenScale);
++    canvas.width = Math.round(width * pixelRatio);
++    canvas.height = Math.round(height * pixelRatio);
++    const ctx = canvas.getContext("2d");
++    ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
++    ctx.clearRect(0, 0, width, height);
+ 
+-    const previewMeta = drawAspectPreview(ctx, node, x, y, cardWidth, previewHeight, info);
++    const previewMeta = drawAspectPreview(ctx, node, 0, 0, width, height, info);
+     node.__denoPreviewRect = previewMeta.previewRect;
+     node.__denoPreviewAnchors = previewMeta.anchors;
+     node.__denoCropPreview = previewMeta.cropPreview;
+-
+-    ctx.fillStyle = THEME.summaryText;
+-    ctx.font = "12px sans-serif";
+-    ctx.textBaseline = "middle";
+-    ctx.fillText(info.text, x + 10, y + previewHeight + 24);
+-    ctx.restore();
++    summary.textContent = info.text;
+ }
+ 
+ function drawAspectPreview(ctx, node, x, y, width, height, info) {
+@@ -1033,6 +1042,7 @@ function getWidget(node, name) {
+ }
+ 
+ function requestNodeRedraw(node) {
++    renderResolutionPreview(node, true);
+     node?.setDirtyCanvas?.(true, true);
+     app.graph?.setDirtyCanvas?.(true, true);
+ }

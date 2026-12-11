@@ -1,0 +1,30 @@
+From e13666359ccb275d233b3e87ed3c47859f33ad4a Mon Sep 17 00:00:00 2001
+From: benjcooley <benjcooley@gmail.com>
+Date: Thu, 10 Dec 2026 04:46:42 -0800
+Subject: [PATCH 34/45] test: narrow the widget.last_y skip reason to Vue
+ widgets
+
+The reason said Nodes 2.0 has no last_y emulation, but canvas-drawn
+widgets do set last_y there. Only Vue widgets such as cfg, which the row
+checks, set none. The decision and its attribution (Ben and Alex, 8 Dec)
+are unchanged; an earlier commit reworded the reason and kept them.
+---
+ browser_tests/reporters/nodes2Acceptance/requirements.ts | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/browser_tests/reporters/nodes2Acceptance/requirements.ts b/browser_tests/reporters/nodes2Acceptance/requirements.ts
+index ea509dede7..c14be9b6dc 100644
+--- a/browser_tests/reporters/nodes2Acceptance/requirements.ts
++++ b/browser_tests/reporters/nodes2Acceptance/requirements.ts
+@@ -145,7 +145,7 @@ const INPUTS: Requirement[] = [
+     group: 'Size and layout',
+     text: 'widget.last_y is the top of the drawn row',
+     punted:
+-      "WON'T FIX: Nodes 2.0 has no last_y emulation; packs that rely on it move to canvas or Vue widgets (FRONT-4471) (Ben and Alex, 8 Dec)",
++      "WON'T FIX: Nodes 2.0 sets no last_y on Vue widgets such as cfg; packs that rely on it move to canvas or Vue widgets (FRONT-4471) (Ben and Alex, 8 Dec)",
+     tests: [againstConstant('widget.last_y is the top of the drawn widget row')]
+   },
+   {
+-- 
+2.50.1 (Apple Git-155)
+

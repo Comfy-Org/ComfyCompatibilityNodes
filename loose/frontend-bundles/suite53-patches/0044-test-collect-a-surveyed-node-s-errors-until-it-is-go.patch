@@ -1,0 +1,243 @@
+From 9def83c5380fe5cf25485622e464db1836dd8aa8 Mon Sep 17 00:00:00 2001
+From: benjcooley <benjcooley@gmail.com>
+Date: Thu, 10 Dec 2026 13:32:56 -0800
+Subject: [PATCH 44/45] test: collect a surveyed node's errors until it is gone
+
+A node stayed in the graph after its survey and was cleared only by
+the next node's placement, inside the next node's error window. So
+errors from its teardown or late callbacks were charged to the next
+node: Inspire's LoadImage error showed on LoraLoaderBlockWeight. Each
+survey now removes its node and waits until the graph is empty and no
+node or DOM widget element is left on the page, then stops
+collecting. The instrumentation test that expected the surveyed Note
+to remain now expects it gone.
+---
+ .../fixtures/helpers/nodes2LayoutSurvey.ts    | 59 ++++++++++++-------
+ .../helpers/nodes2SurveySteps.test.ts         | 56 ++++++++++++++++++
+ .../fixtures/helpers/nodes2SurveySteps.ts     | 25 ++++++++
+ .../tests/nodes2Acceptance/README.md          |  1 +
+ .../nodes2Acceptance/layout.survey.spec.ts    |  2 +-
+ 5 files changed, 121 insertions(+), 22 deletions(-)
+
+diff --git a/browser_tests/fixtures/helpers/nodes2LayoutSurvey.ts b/browser_tests/fixtures/helpers/nodes2LayoutSurvey.ts
+index 87656c4347..39294cf46f 100644
+--- a/browser_tests/fixtures/helpers/nodes2LayoutSurvey.ts
++++ b/browser_tests/fixtures/helpers/nodes2LayoutSurvey.ts
+@@ -17,6 +17,7 @@ import {
+   differingPixels,
+   probeEachTarget,
+   responseClip,
++  surveyUntilRemoved,
+   timed,
+   unavailableProbe,
+   viewportClip
+@@ -952,6 +953,22 @@ export async function probeNode(
+   }
+ }
+ 
++async function removeSurveyNodes(comfyPage: ComfyPage) {
++  await comfyPage.page.evaluate(() => {
++    const graph = window.app!.graph
++    const lastNodeId = graph.state.lastNodeId
++    graph.clear()
++    graph.state.lastNodeId = lastNodeId
++  })
++  await comfyPage.page.waitForFunction(
++    () =>
++      window.app!.graph.nodes.length === 0 &&
++      !document.querySelector('[data-node-id], .dom-widget'),
++    undefined,
++    { timeout: SETTLE_TIMEOUT_MS }
++  )
++}
++
+ function collectPageErrors(page: Page, errors: string[]) {
+   function collect(error: Error) {
+     errors.push(error.message.split('\n')[0].slice(0, 200))
+@@ -984,33 +1001,33 @@ async function collectSurveyType(
+   classic?: NodeMeasure
+ ) {
+   const errors: string[] = []
+-  const stopCollecting = collectPageErrors(comfyPage.page, errors)
+   const notes = recordingNotes()
+   const { elapsedMs, settleCapped } = notes
+   let measure: NodeMeasure = { ...NOT_RENDERED }
+   let probes: ProbeOutcome[] = []
+-  try {
+-    const id = await placeSurveyNode(comfyPage, type, notes)
+-    if (id !== null)
+-      measure = await timed(elapsedMs, 'measure', () =>
+-        measureSurveyNode(comfyPage, id, imagePath, [], classic)
+-      )
+-    probes = await timed(elapsedMs, 'probes', () =>
+-      probeEachTarget(targetsFor(measure), errors, (target, index) =>
+-        probeNode(
+-          comfyPage,
+-          type,
+-          target,
+-          probeImagePath(imagePath, index),
+-          notes
++  await surveyUntilRemoved(
++    errors,
++    () => collectPageErrors(comfyPage.page, errors),
++    async () => {
++      const id = await placeSurveyNode(comfyPage, type, notes)
++      if (id !== null)
++        measure = await timed(elapsedMs, 'measure', () =>
++          measureSurveyNode(comfyPage, id, imagePath, [], classic)
++        )
++      probes = await timed(elapsedMs, 'probes', () =>
++        probeEachTarget(targetsFor(measure), errors, (target, index) =>
++          probeNode(
++            comfyPage,
++            type,
++            target,
++            probeImagePath(imagePath, index),
++            notes
++          )
+         )
+       )
+-    )
+-  } catch (error) {
+-    errors.push(String(error))
+-  } finally {
+-    stopCollecting()
+-  }
++    },
++    () => removeSurveyNodes(comfyPage)
++  )
+   return {
+     measure: {
+       ...measure,
+diff --git a/browser_tests/fixtures/helpers/nodes2SurveySteps.test.ts b/browser_tests/fixtures/helpers/nodes2SurveySteps.test.ts
+index a6c94e096d..43bd27e478 100644
+--- a/browser_tests/fixtures/helpers/nodes2SurveySteps.test.ts
++++ b/browser_tests/fixtures/helpers/nodes2SurveySteps.test.ts
+@@ -5,6 +5,7 @@ import {
+   differingPixels,
+   probeEachTarget,
+   responseClip,
++  surveyUntilRemoved,
+   timed
+ } from '@e2e/fixtures/helpers/nodes2SurveySteps'
+ import type {
+@@ -160,3 +161,58 @@ describe('responseClip', () => {
+     ).toEqual({ x: 0, y: 140, width: 80, height: 20 })
+   })
+ })
++
++describe('surveyUntilRemoved', () => {
++  function page() {
++    const listeners = new Set<(message: string) => void>()
++    return {
++      raise: (message: string) => {
++        for (const listener of listeners) listener(message)
++      },
++      collectInto: (errors: string[]) => () => {
++        const collect = (message: string) => errors.push(message)
++        listeners.add(collect)
++        return () => listeners.delete(collect)
++      }
++    }
++  }
++
++  it('keeps the errors a node raises while it is removed, and none raised for the next node', async () => {
++    const { raise, collectInto } = page()
++    const first: string[] = []
++    const second: string[] = []
++
++    await surveyUntilRemoved(
++      first,
++      collectInto(first),
++      async () => raise('first node measured'),
++      async () => raise('first node torn down')
++    )
++    await surveyUntilRemoved(
++      second,
++      collectInto(second),
++      async () => raise('second node measured'),
++      async () => {}
++    )
++
++    expect(first).toEqual(['first node measured', 'first node torn down'])
++    expect(second).toEqual(['second node measured'])
++  })
++
++  it('removes the node and records the error when the survey throws', async () => {
++    const errors: string[] = []
++    const removeNode = vi.fn(async () => {})
++
++    await surveyUntilRemoved(
++      errors,
++      () => () => {},
++      async () => {
++        throw new Error('placement failed')
++      },
++      removeNode
++    )
++
++    expect(removeNode).toHaveBeenCalledOnce()
++    expect(errors).toEqual(['Error: placement failed'])
++  })
++})
+diff --git a/browser_tests/fixtures/helpers/nodes2SurveySteps.ts b/browser_tests/fixtures/helpers/nodes2SurveySteps.ts
+index ca2af2ed1a..c92924f0b9 100644
+--- a/browser_tests/fixtures/helpers/nodes2SurveySteps.ts
++++ b/browser_tests/fixtures/helpers/nodes2SurveySteps.ts
+@@ -94,3 +94,28 @@ export async function probeEachTarget(
+   }
+   return probes
+ }
++
++/**
++ * Surveys one node with page errors collected, and stops collecting only
++ * once the node is removed: errors its teardown raises are its own, and the
++ * next node starts collecting with no earlier node left on the page.
++ */
++export async function surveyUntilRemoved(
++  errors: string[],
++  startCollecting: () => () => void,
++  survey: () => Promise<void>,
++  removeNode: () => Promise<void>
++) {
++  const stopCollecting = startCollecting()
++  try {
++    try {
++      await survey()
++    } finally {
++      await removeNode()
++    }
++  } catch (error) {
++    errors.push(String(error))
++  } finally {
++    stopCollecting()
++  }
++}
+diff --git a/browser_tests/tests/nodes2Acceptance/README.md b/browser_tests/tests/nodes2Acceptance/README.md
+index 916d0ab698..3af1e79c84 100644
+--- a/browser_tests/tests/nodes2Acceptance/README.md
++++ b/browser_tests/tests/nodes2Acceptance/README.md
+@@ -160,6 +160,7 @@ Each flag is a measurement against Litegraph:
+ - **Drawing clipped**: a canvas widget draws outside the strip Nodes 2.0 gives it.
+ - **Content cut off**: a widget row extends past the node's edge.
+ - **Node drawing missing**: the pack's node draw hook paints on Litegraph, and Nodes 2.0 never calls it and shows nothing similar there. A hook shared by most node types (the app's preview background, or a pack wrapper such as WD14-Tagger's status tag on every type) counts as the node's own only if calling it draws something, as it does when it wraps the node's own hook.
++- **Error**: a page error Nodes 2.0 raises that Litegraph does not, while the node is placed, measured, probed or removed. Each node is removed, and the survey waits until it is gone from the graph and the page, before the next node's errors are collected.
+ - **Control does nothing, Control behaves differently**: the same click changes something on Litegraph and nothing, or something else, on Nodes 2.0. A click counts as changing something when it changes the node's widget values, properties, mode, title or slots, opens a popup, menu, dialog or page, or repaints at least 20 pixels of the node itself. Pixels outside the node are not compared, so a live display just outside the node, such as the Crystools CPU and RAM bars, cannot count as a response; the saved screenshots keep a 16 px margin.
+ 
+ ## Changing the tests
+diff --git a/browser_tests/tests/nodes2Acceptance/layout.survey.spec.ts b/browser_tests/tests/nodes2Acceptance/layout.survey.spec.ts
+index f8150a178f..b8cbe862bc 100644
+--- a/browser_tests/tests/nodes2Acceptance/layout.survey.spec.ts
++++ b/browser_tests/tests/nodes2Acceptance/layout.survey.spec.ts
+@@ -172,7 +172,7 @@ test.describe(
+         () => []
+       )
+ 
+-      await expect(comfyPage.vueNodes.nodes).toHaveCount(1)
++      await expect(comfyPage.vueNodes.nodes).toHaveCount(0)
+       expect([classic[0].measure.rendered, nodes2[0].measure.rendered]).toEqual(
+         [true, true]
+       )
+-- 
+2.50.1 (Apple Git-155)
+

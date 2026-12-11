@@ -1,0 +1,382 @@
+From 63642c2d6eee0582bc618e3443440e7035d55e1c Mon Sep 17 00:00:00 2001
+From: Comfy Compatibility <compat@comfy.org>
+Date: Tue, 8 Dec 2026 04:14:08 -0800
+Subject: [PATCH] Show the help "?" as a title button on both renderers
+
+Replace the "?" drawn in onDrawForeground with its onMouseDown hit test,
+and the Vue-node header injection through a MutationObserver, with one
+node.addTitleButton() and onTitleButtonClick. The classic canvas draws
+the "?" text; Nodes 2.0 renders the button in the node header from
+iconClass (frontend with Comfy-Org/ComfyUI_frontend#24644), above the
+resize handle that covered the injected "?".
+
+The popup follows the node through the canvas transform on both
+renderers instead of reading the frontend's node markup.
+---
+ web/js/help_popup.js | 299 +++++++++----------------------------------
+ 1 file changed, 63 insertions(+), 236 deletions(-)
+
+diff --git a/web/js/help_popup.js b/web/js/help_popup.js
+index 527432d..e45e8d9 100644
+--- a/web/js/help_popup.js
++++ b/web/js/help_popup.js
+@@ -49,7 +49,6 @@ if (!app.extensionManager?.renderMarkdownToHtml) {
+ }
+ 
+ const categories = ["KJNodes", "SUPIR", "VoiceCraft", "Marigold", "IC-Light", "WanVideoWrapper"];
+-const nodeDescriptions = new Map();
+ 
+ function isHelpPopupEnabled() {
+   return app.ui.settings.getSettingValue("KJNodes.helpPopup") !== false;
+@@ -62,9 +61,6 @@ app.registerExtension({
+ 		try {
+ 			categories.forEach(category => {
+         if (nodeData?.category?.startsWith(category)) {
+-            if (nodeData.description) {
+-              nodeDescriptions.set(nodeData.name, nodeData.description);
+-            }
+             addDocumentation(nodeData, nodeType);
+         }
+         else return
+@@ -73,16 +69,6 @@ app.registerExtension({
+ 			console.error("Error in registering KJNodes.HelpPopup", error);
+ 		}
+ 	},
+-	nodeCreated(node) {
+-    if (!isHelpPopupEnabled()) return;
+-    const description = nodeDescriptions.get(node.type) || nodeDescriptions.get(node.comfyClass);
+-    if (!description) return;
+-    node._kjHelpDescription = description;
+-  },
+-  setup() {
+-    if (!isHelpPopupEnabled()) return;
+-    setupHelpObserver();
+-  },
+ });
+ 
+ const create_documentation_stylesheet = () => {
+@@ -149,9 +135,8 @@ const create_documentation_stylesheet = () => {
+  * @param {string} description - Markdown description text
+  * @param {AbortSignal} signal - Signal to clean up event listeners
+  * @param {() => void} onClose - Called when the close button is clicked
+- * @param {{ scaleResize: boolean }} opts - If scaleResize is true, resize deltas are divided by canvas scale
+  */
+-function createDocPopup(description, signal, onClose, opts = {}) {
++function createDocPopup(description, signal, onClose) {
+   create_documentation_stylesheet()
+ 
+   const docElement = document.createElement('div')
+@@ -204,9 +189,8 @@ function createDocPopup(description, signal, onClose, opts = {}) {
+ 
+   document.addEventListener('mousemove', (e) => {
+     if (!isResizing) return
+-    const scaleFactor = opts.scaleResize ? app.canvas.ds.scale : 1
+-    const newWidth = startWidth + (e.clientX - startX) / scaleFactor
+-    const newHeight = startHeight + (e.clientY - startY) / scaleFactor
++    const newWidth = startWidth + e.clientX - startX
++    const newHeight = startHeight + e.clientY - startY
+     docElement.style.width = `${newWidth}px`
+     docElement.style.height = `${newHeight}px`
+   }, { signal })
+@@ -236,236 +220,79 @@ function createDocPopup(description, signal, onClose, opts = {}) {
+   return { docElement, contentWrapper }
+ }
+ 
+-// ─── Legacy canvas mode (onDrawForeground) ───
+-
+-/** Add documentation widget to the selected node (legacy canvas rendering) */
+-export const addDocumentation = (
+-  nodeData,
+-  nodeType,
+-  opts = { icon_size: 14, icon_margin: 4 },) => {
++const HELP_BUTTON = 'kj-help'
+ 
+-  opts = opts || {}
+-  const iconSize = opts.icon_size ? opts.icon_size : 14
+-  const iconMargin = opts.icon_margin ? opts.icon_margin : 4
+-  let docElement = null
+-  let contentWrapper = null
++const popups = new Map()
+ 
+-  if (!nodeData.description) {
+-    return
+-  }
++function closeHelp(node) {
++  const popup = popups.get(node)
++  if (!popup) return
++  popup.docElement.remove()
++  popup.abortCtrl.abort()
++  cancelAnimationFrame(popup.animFrame)
++  popups.delete(node)
++}
+ 
+-  const drawFg = nodeType.prototype.onDrawForeground
+-  nodeType.prototype.onDrawForeground = function (ctx) {
+-    const r = drawFg ? drawFg.apply(this, arguments) : undefined
+-    if (this.flags.collapsed) return r
+-
+-    const x = this.size[0] - iconSize - iconMargin
+-
+-    // create the popup
+-    if (this.show_doc && docElement === null) {
+-      const popup = createDocPopup(
+-        nodeData.description,
+-        this.docCtrl.signal,
+-        () => {
+-          this.show_doc = !this.show_doc
+-          docElement.parentNode.removeChild(docElement)
+-          docElement = null
+-          contentWrapper = null
+-        },
+-        { scaleResize: true }
+-      )
+-      docElement = popup.docElement
+-      contentWrapper = popup.contentWrapper
+-    }
+-    // close the popup
+-    else if (!this.show_doc && docElement !== null) {
+-      docElement.parentNode.removeChild(docElement)
+-      docElement = null
+-    }
+-    // update position of the popup
+-    if (this.show_doc && docElement !== null) {
+-      const rect = ctx.canvas.getBoundingClientRect()
+-      const scaleX = rect.width / ctx.canvas.width
+-      const scaleY = rect.height / ctx.canvas.height
+-
+-      const transform = new DOMMatrix()
+-      .scaleSelf(scaleX, scaleY)
+-      .multiplySelf(ctx.getTransform())
+-      .translateSelf(this.size[0] * scaleX * Math.max(1.0,window.devicePixelRatio) , 0)
+-      .translateSelf(10, -32)
+-
+-      const scale = new DOMMatrix()
+-      .scaleSelf(transform.a, transform.d);
+-      const bcr = app.canvas.canvas.getBoundingClientRect()
+-
+-      const styleObject = {
+-        transformOrigin: '0 0',
+-        transform: scale,
+-        left: `${transform.a + bcr.x + transform.e}px`,
+-        top: `${transform.d + bcr.y + transform.f}px`,
+-       };
+-      Object.assign(docElement.style, styleObject);
+-    }
++function openHelp(node, description) {
++  const abortCtrl = new AbortController()
++  const { docElement } = createDocPopup(
++    description,
++    abortCtrl.signal,
++    () => closeHelp(node)
++  )
++  const popup = { docElement, abortCtrl, animFrame: 0 }
++  popups.set(node, popup)
+ 
+-    ctx.save()
+-    ctx.translate(x - 2, iconSize - 34)
+-    ctx.scale(iconSize / 32, iconSize / 32)
+-    ctx.strokeStyle = 'rgba(255,255,255,0.3)'
+-    ctx.lineCap = 'round'
+-    ctx.lineJoin = 'round'
+-    ctx.lineWidth = 2.4
+-    ctx.font = 'bold 36px monospace'
+-    ctx.fillStyle = 'orange';
+-    ctx.fillText('?', 0, 24)
+-    ctx.restore()
+-    return r
++  function updatePosition() {
++    const canvasRect = app.canvas.canvas.getBoundingClientRect()
++    const [x, y] = app.canvas.ds.convertCanvasToOffset([
++      node.pos[0] + node.size[0],
++      node.pos[1] - LiteGraph.NODE_TITLE_HEIGHT,
++    ])
++    docElement.style.left = `${canvasRect.left + x + 10}px`
++    docElement.style.top = `${canvasRect.top + y}px`
++    popup.animFrame = requestAnimationFrame(updatePosition)
+   }
++  updatePosition()
++}
+ 
+-  // handle clicking of the icon
+-  const mouseDown = nodeType.prototype.onMouseDown
+-  nodeType.prototype.onMouseDown = function (e, localPos, canvas) {
+-    const r = mouseDown ? mouseDown.apply(this, arguments) : undefined
+-    const iconX = this.size[0] - iconSize - iconMargin
+-    const iconY = iconSize - 34
+-    if (
+-      localPos[0] > iconX &&
+-      localPos[0] < iconX + iconSize &&
+-      localPos[1] > iconY &&
+-      localPos[1] < iconY + iconSize
+-    ) {
+-      if (this.show_doc === undefined) {
+-        this.show_doc = true
+-      } else {
+-        this.show_doc = !this.show_doc
+-      }
+-      if (this.show_doc) {
+-        this.docCtrl = new AbortController()
+-      } else {
+-        this.docCtrl.abort()
+-      }
+-      return true;
+-    }
+-    return r;
++/** Add a help "?" title button that toggles the node's description popup */
++export const addDocumentation = (nodeData, nodeType) => {
++  const description = nodeData.description
++  if (!description) {
++    return
+   }
+ 
+-  const onRem = nodeType.prototype.onRemoved
+-  nodeType.prototype.onRemoved = function () {
+-    const r = onRem ? onRem.apply(this, []) : undefined
+-    if (docElement) {
+-      docElement.remove()
+-      docElement = null
+-      contentWrapper = null
+-    }
++  const onNodeCreated = nodeType.prototype.onNodeCreated
++  nodeType.prototype.onNodeCreated = function () {
++    const r = onNodeCreated?.apply(this, arguments)
++    this.addTitleButton({
++      name: HELP_BUTTON,
++      text: '?',
++      fontSize: 16,
++      xOffset: -6,
++      label: 'Show help',
++      iconClass: 'icon-[lucide--circle-help]',
++    })
+     return r
+   }
+-}
+-
+-// ─── Vue nodes mode (DOM injection via MutationObserver) ───
+-
+-/** Per-node popup state, keyed by node ID */
+-const popupState = new Map()
+-
+-function getNodeById(nodeId) {
+-  return (app.canvas?.graph ?? app.graph)?.getNodeById(nodeId)
+-}
+-
+-function closeNodePopup(nodeId) {
+-  const state = popupState.get(nodeId)
+-  if (!state) return
+-  if (state.docElement) {
+-    state.docElement.remove()
+-  }
+-  if (state.abortCtrl) {
+-    state.abortCtrl.abort()
+-  }
+-  if (state.animFrame) {
+-    cancelAnimationFrame(state.animFrame)
+-  }
+-  popupState.delete(nodeId)
+-}
+-
+-function openNodePopup(nodeId, description) {
+-  closeNodePopup(nodeId)
+-  const state = popupState.get(nodeId) || {}
+-  popupState.set(nodeId, state)
+-
+-  state.abortCtrl = new AbortController()
+-  const popup = createDocPopup(
+-    description,
+-    state.abortCtrl.signal,
+-    () => closeNodePopup(nodeId),
+-    { scaleResize: false }
+-  )
+-  state.docElement = popup.docElement
+ 
+-  function updatePosition() {
+-    if (!state.docElement || !state.docElement.parentNode) return
+-    const nodeEl = document.querySelector(`[data-node-id="${nodeId}"]`)
+-    if (nodeEl) {
+-      const rect = nodeEl.getBoundingClientRect()
+-      state.docElement.style.left = `${rect.right + 10}px`
+-      state.docElement.style.top = `${rect.top}px`
++  const onTitleButtonClick = nodeType.prototype.onTitleButtonClick
++  nodeType.prototype.onTitleButtonClick = function (button) {
++    if (button.name !== HELP_BUTTON) {
++      return onTitleButtonClick?.apply(this, arguments)
+     }
+-    state.animFrame = requestAnimationFrame(updatePosition)
+-  }
+-  state.animFrame = requestAnimationFrame(updatePosition)
+-}
+-
+-/** Try to inject a "?" button into a Vue node header */
+-function tryInjectHelpButton(header) {
+-  if (header.querySelector('.kj-help-btn')) return
+-
+-  const nodeEl = header.closest('[data-node-id]')
+-  if (!nodeEl) return
+-  const nodeId = nodeEl.dataset.nodeId
+-  const node = getNodeById(nodeId)
+-  if (!node) return
+-
+-  const description = node._kjHelpDescription
+-  if (!description) return
+-
+-  const flexContainer = header.querySelector(':scope > div')
+-  if (!flexContainer) return
+-
+-  const helpBtn = document.createElement('span')
+-  helpBtn.className = 'kj-help-btn'
+-  helpBtn.textContent = '?'
+-  helpBtn.style.cssText = `
+-    color: orange;
+-    font-weight: bold;
+-    font-size: 14px;
+-    cursor: pointer;
+-    flex-shrink: 0;
+-    padding: 0 4px;
+-    line-height: 1;
+-    user-select: none;
+-  `
+-  helpBtn.title = 'Show help'
+-  helpBtn.addEventListener('click', (e) => {
+-    e.stopPropagation()
+-    const state = popupState.get(nodeId)
+-    if (state?.docElement) {
+-      closeNodePopup(nodeId)
++    if (popups.has(this)) {
++      closeHelp(this)
+     } else {
+-      openNodePopup(nodeId, description)
++      openHelp(this, description)
+     }
+-  })
+-  flexContainer.appendChild(helpBtn)
+-}
++  }
+ 
+-/** Observe the DOM for Vue node headers appearing and inject help buttons */
+-function setupHelpObserver() {
+-  // Inject into any headers already in the DOM
+-  document.querySelectorAll('.lg-node-header').forEach(tryInjectHelpButton)
+-
+-  let pending = false
+-  const observer = new MutationObserver(() => {
+-    if (pending) return
+-    pending = true
+-    requestAnimationFrame(() => {
+-      pending = false
+-      document.querySelectorAll('.lg-node-header:not(:has(.kj-help-btn))').forEach(tryInjectHelpButton)
+-    })
+-  })
+-  observer.observe(document.body, { childList: true, subtree: true })
++  const onRemoved = nodeType.prototype.onRemoved
++  nodeType.prototype.onRemoved = function () {
++    const r = onRemoved?.apply(this, arguments)
++    closeHelp(this)
++    return r
++  }
+ }
+
+base-commit: 7e3db9e2f50d5ac05dfe1d317fdd8baaf10c6365
+-- 
+2.50.1 (Apple Git-155)
+

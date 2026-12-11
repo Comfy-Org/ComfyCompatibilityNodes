@@ -1,0 +1,17 @@
+path: /Users/ben/popbot/workspaces/dirk4/src-untrusted/easyuse-frontend
+HEAD: 78258dab3be927e2e1395acb0e5c3886e2a1a897
+branch: HEAD
+origin: https://github.com/yolain/ComfyUI-Easy-Use-Frontend.git
+git-dir: /Users/ben/popbot/workspaces/dirk4/src-untrusted/easyuse-frontend/.git
+subject: fix: improve widget state management using WeakMap for better memory efficiency (yolain, 2026-10-21)
+
+recent commits:
+78258da 2026-10-21 yolain fix: improve widget state management using WeakMap for better memory efficiency
+b64a571 2026-10-12 altoiddealer Fix ImageChooser selection state restoration (#29)
+656ae09 2026-09-29 yolain fix: prevent model notes XSS (yolain/ComfyUI-Easy-Use#1045)
+0264100 2026-09-28 Daniel Ruggeri Fix app mode rendering race condition (#28)
+788c4da 2026-09-21 yolain Fix:a conflict between the easyuse and the new frontend that affecting ComfyUI-Easy-Media
+16e70be 2026-09-20 yolain fix: ensure hotkeys prevent default behavior for better user experience
+9e34002 2026-09-03 yolain fix: prevent EasyUse from preempting prompt errors
+f33b8ab 2026-08-14 yolain fix: enhance widget value validation for number and slider types
+local commits: 0

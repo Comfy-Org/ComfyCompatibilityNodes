@@ -1,0 +1,49 @@
+diff --git a/src/lib/litegraph/src/LGraphCanvas.gesture.test.ts b/src/lib/litegraph/src/LGraphCanvas.gesture.test.ts
+index 2319844802..5a4426ba37 100644
+--- a/src/lib/litegraph/src/LGraphCanvas.gesture.test.ts
++++ b/src/lib/litegraph/src/LGraphCanvas.gesture.test.ts
+@@ -1503,5 +1503,44 @@ describe('LGraphCanvas pointer gestures', () => {
+       expect(forwarding.reachedNode).toEqual([])
+       expect(selectedTitles(canvas)).toEqual(['A'])
+     })
++
++    it('R1 forwarded release just outside the node bounds still reaches the node', () => {
++      LiteGraph.vueNodesMode = true
++      const forwarding = forwardingNodeElement()
++      forwarding.widgetElement.dispatchEvent(
++        pointerEvent('pointerdown', ...A_BODY, { bubbles: true, buttons: 1 })
++      )
++      forwarding.widgetElement.dispatchEvent(
++        pointerEvent('pointerup', 125, 70, { bubbles: true })
++      )
++      expect(forwarding.reachedNode).toEqual(['pointerdown', 'pointerup'])
++    })
++
++    it('R2 canvas.onMouseDown hook still runs for a declined press', () => {
++      LiteGraph.vueNodesMode = true
++      const onMouseDown = vi.fn()
++      canvas.onMouseDown = onMouseDown
++      const forwarding = forwardingNodeElement()
++      forwarding.widgetElement.dispatchEvent(
++        pointerEvent('pointerdown', ...A_BODY, { bubbles: true, buttons: 1 })
++      )
++      expect(onMouseDown).toHaveBeenCalledTimes(1)
++    })
++
++    it('R3 declined press is still default-prevented', () => {
++      LiteGraph.vueNodesMode = true
++      canvas.visible_nodes = [...graph.nodes]
++      const down = new PointerEvent('pointerdown', {
++        button: 0,
++        buttons: 1,
++        clientX: A_BODY[0],
++        clientY: A_BODY[1],
++        isPrimary: true,
++        pointerId: 1,
++        cancelable: true
++      })
++      canvas.processMouseDown(down)
++      expect(down.defaultPrevented).toBe(true)
++    })
+   })
+ })

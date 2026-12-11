@@ -1,0 +1,105 @@
+ 1 file changed, 1 deletion(-)
+== no-up-guard exit=1
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > press an extension forwards from DOM over a node > Vue nodes primary: the canvas holds the press: false
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > press an extension forwards from DOM over a node > Vue nodes: the release of a declined press reaches the node off its bounds
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  2 failed | 117 passed (119)
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+== up-guard-all-modes exit=1
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > press an extension forwards from DOM over a node > classic: a release the canvas holds no press for is still stopped
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 118 passed (119)
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+== up-guard-getNodeOnPos exit=1
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > press an extension forwards from DOM over a node > Vue nodes: the release of a declined press reaches the node off its bounds
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 118 passed (119)
+ 1 file changed, 1 deletion(-)
+== no-reset exit=1
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > press an extension forwards from DOM over a node > Vue nodes primary: the canvas holds the press: false
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > press an extension forwards from DOM over a node > Vue nodes: the release of a declined press reaches the node off its bounds
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  2 failed | 117 passed (119)
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+== isDown-false-not-reset exit=1
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > press an extension forwards from DOM over a node > Vue nodes primary: the canvas holds the press: false
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 118 passed (119)
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+== always-stop exit=1
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > press an extension forwards from DOM over a node > Vue nodes primary: the canvas holds the press: false
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > press an extension forwards from DOM over a node > Vue nodes: the release of a declined press reaches the node off its bounds
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  2 failed | 117 passed (119)
+ 1 file changed, 1 deletion(-)
+== never-stop exit=1
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > press an extension forwards from DOM over a node > Vue nodes contextmenu forward still selects the node and stops there
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > press an extension forwards from DOM over a node > Vue nodes middle: the canvas holds the press: true
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > press an extension forwards from DOM over a node > Vue nodes: a press the canvas takes keeps its release over a node
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > press an extension forwards from DOM over a node > classic primary: the canvas holds the press: true
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  4 failed | 115 passed (119)
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+== no-decline exit=1
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > press an extension forwards from DOM over a node > Vue nodes primary: the canvas holds the press: false
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > press an extension forwards from DOM over a node > Vue nodes: the release of a declined press reaches the node off its bounds
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  2 failed | 117 passed (119)
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+== decline-early-return exit=1
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > press an extension forwards from DOM over a node > Vue nodes primary: the canvas holds the press: false
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > press an extension forwards from DOM over a node > Vue nodes: a hover after a declined drag is not reported as dragging
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  2 failed | 117 passed (119)
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+== decline-all-modes exit=1
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > drag zoom > a plain press after an unreleased drag zoom interacts normally
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > empty canvas > drag pans the canvas and keeps the selection
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > group > node click leaves selected_group untouched
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > interrupted gestures > finishes cleanup when interrupted drag finalization throws
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > interrupted gestures > lost pointer capture does not snap the interrupted drag
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > interrupted gestures > lost pointer capture finalizes an interrupted resize transaction
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > interrupted gestures > lost pointer capture while dragging ends the drag where it was
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > interrupted gestures > unbinding still unbinds when drag finalization throws
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > node > a plain click replacing the selection reports these onSelectionChange payloads
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > node > a shift click adding a node reports these onSelectionChange payloads
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > node > cancel while dragging keeps and finalizes the moved position
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > node > click selects on release without moving in panning mode
+⎯⎯⎯⎯⎯⎯ Failed Tests 28 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  28 failed | 91 passed (119)
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+== dragging-always-true exit=1
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > press an extension forwards from DOM over a node > Vue nodes: a hover after a declined drag is not reported as dragging
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 118 passed (119)
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+== dragging-always-false exit=0
+      Tests  119 passed (119)
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+== widget-always-stop exit=1
+ FAIL  |frontend| src/renderer/extensions/vueNodes/widgets/components/WidgetDOM.test.ts > WidgetDOM > passes pointer events on to the node wh…
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 118 passed (119)
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+== widget-never-stop exit=1
+ FAIL  |frontend| src/renderer/extensions/vueNodes/widgets/components/WidgetDOM.test.ts > WidgetDOM > keeps pointer events inside a widget wi…
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 118 passed (119)
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+== widget-down-always-stop exit=1
+ FAIL  |frontend| src/renderer/extensions/vueNodes/widgets/components/WidgetDOM.test.ts > WidgetDOM > passes pointer events on to the node wh…
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 118 passed (119)
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+== widget-move-always-stop exit=1
+ FAIL  |frontend| src/renderer/extensions/vueNodes/widgets/components/WidgetDOM.test.ts > WidgetDOM > passes pointer events on to the node wh…
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 118 passed (119)
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+== widget-up-always-stop exit=1
+ FAIL  |frontend| src/renderer/extensions/vueNodes/widgets/components/WidgetDOM.test.ts > WidgetDOM > passes pointer events on to the node wh…
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 118 passed (119)
+status after:
+ M pnpm-lock.yaml
+DONE

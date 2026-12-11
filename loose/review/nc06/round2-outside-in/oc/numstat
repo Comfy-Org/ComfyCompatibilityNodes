@@ -1,0 +1,6 @@
+77	0	browser_tests/tests/vueNodes/interactions/node/domWidgetDrag.spec.ts
+146	0	src/lib/litegraph/src/LGraphCanvas.gesture.test.ts
+7	9	src/lib/litegraph/src/LGraphCanvas.ts
+2	0	src/lib/litegraph/src/__fixtures__/canvasHarness.ts
+43	5	src/renderer/extensions/vueNodes/widgets/components/WidgetDOM.test.ts
+7	3	src/renderer/extensions/vueNodes/widgets/components/WidgetDOM.vue

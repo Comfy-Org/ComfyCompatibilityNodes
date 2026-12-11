@@ -1,0 +1,10 @@
+path: /Users/ben/popbot/workspaces/dirk4/work/pristine-ComfyUI-VideoHelperSuite
+HEAD: 4d907bee61e92c2e65af3bd6383a4e4d356126d1
+branch: HEAD
+origin: /Users/ben/popbot/workspaces/comfyui-frontend/comfyui-frontend-nodes2-acceptance/temp/nodes2-acceptance/packs/custom_nodes/ComfyUI-VideoHelperSuite
+git-dir: /Users/ben/popbot/workspaces/dirk4/upstream/ComfyUI-VideoHelperSuite/.git
+subject: Add fallback value for step (Austin Mroz, 2026-09-01)
+
+recent commits:
+4d907be 2026-09-01 Austin Mroz Add fallback value for step
+local commits: 1 (in commits/)

@@ -1,0 +1,330 @@
+From a97bbfa7392456c9012ea885c4af9ae20518cfd2 Mon Sep 17 00:00:00 2001
+From: Comfy Compatibility <compat@comfy.org>
+Date: Thu, 10 Dec 2026 02:45:05 -0800
+Subject: [PATCH] Give Resize Box's collapsed size widgets no row, fit LTX
+ Sequencer to its rows on Nodes 2.0, keep the loaders, the H3 audio panel and
+ Video Compare in sync without drawing, and take an image paste only for the
+ one selected loader
+
+---
+ web/js/deno_extra_nodes.js      | 111 ++++++++++++++++++++++++++++++--
+ web/js/deno_minimax_h3_audio.js |  30 ++++++++-
+ web/js/deno_res_helper.js       |   6 +-
+ web/js/deno_video_compare.js    |  28 +++++---
+ 4 files changed, 157 insertions(+), 18 deletions(-)
+
+diff --git a/web/js/deno_extra_nodes.js b/web/js/deno_extra_nodes.js
+index 83fa39d..0db6d80 100644
+--- a/web/js/deno_extra_nodes.js
++++ b/web/js/deno_extra_nodes.js
+@@ -1924,7 +1924,7 @@ function setupMultiImageLoader(node, options = {}) {
+     });
+ 
+     const pasteHandler = (event) => {
+-        if (!app.canvas.selected_nodes?.[node.id]) {
++        if (!isOnlySelectedNode(node)) {
+             return;
+         }
+         const files = Array.from(event.clipboardData?.items || [])
+@@ -1939,13 +1939,32 @@ function setupMultiImageLoader(node, options = {}) {
+         uploadFiles(files);
+     };
+ 
+-    document.addEventListener("paste", pasteHandler, { capture: true });
++    let pasteListening = false;
++    const listenForPaste = (listen) => {
++        if (listen === pasteListening) {
++            return;
++        }
++        pasteListening = listen;
++        if (listen) {
++            document.addEventListener("paste", pasteHandler, { capture: true });
++        } else {
++            document.removeEventListener("paste", pasteHandler, { capture: true });
++        }
++    };
++    const originalAdded = node.onAdded;
++    node.onAdded = function () {
++        listenForPaste(true);
++        return originalAdded?.apply(this, arguments);
++    };
++    if (node.graph) {
++        listenForPaste(true);
++    }
+     const originalRemoved = node.onRemoved;
+     node.onRemoved = function () {
+         cleanupLoaderCanvasNavigation();
+         this.__denoCloseInputFolderBrowser?.();
+         this.__denoCloseInputFolderBrowser = null;
+-        document.removeEventListener("paste", pasteHandler, { capture: true });
++        listenForPaste(false);
+         originalRemoved?.apply(this, arguments);
+     };
+ 
+@@ -1955,6 +1974,15 @@ function setupMultiImageLoader(node, options = {}) {
+         syncLoaderStateFromWidget();
+     };
+ 
++    const originalConfigure = node.onConfigure;
++    node.onConfigure = function () {
++        const result = originalConfigure?.apply(this, arguments);
++        syncLoaderStateFromWidget();
++        return result;
++    };
++    syncLoaderStateWhenSet(pathsWidget, syncLoaderStateFromWidget);
++    syncLoaderStateWhenSet(disabledWidget, syncLoaderStateFromWidget);
++
+     setTimeout(syncLoaderStateFromWidget, 50);
+     setTimeout(syncLoaderStateFromWidget, 250);
+     node._denoUpdateLoaderVisibility?.();
+@@ -1965,7 +1993,13 @@ function setupMultiImageLoader(node, options = {}) {
+     if (options.referenceAudio && getWidget(node, "audio_sources")) {
+         hideSerializedWidget(getWidget(node, "audio_sources"));
+         grid.style.minHeight = "64px";
+-        setupH3AudioPanel(node, container, { app, api, createActionButton, gallery: grid });
++        setupH3AudioPanel(node, container, {
++            app,
++            api,
++            createActionButton,
++            gallery: grid,
++            syncWhenSet: syncLoaderStateWhenSet,
++        });
+     }
+ }
+ 
+@@ -4023,6 +4057,20 @@ function fitSequencerVisibleSize(node, width = node?.size?.[0] ?? 360) {
+         return;
+     }
+     if (isSequencerVueNodesMode()) {
++        const contentHeight = Math.ceil(Number(node.computeSize?.()?.[1]));
++        const currentHeight = Number(node.size?.[1]);
++        if (
++            !node.__denoSequencerManualSizeLocked &&
++            Number.isFinite(contentHeight) &&
++            currentHeight - contentHeight > 1
++        ) {
++            try {
++                node.__denoSequencerAutoSizing = true;
++                node.setSize?.([node.size[0], contentHeight]);
++            } finally {
++                node.__denoSequencerAutoSizing = false;
++            }
++        }
+         node.__denoSequencerInitialAutoFitPending = false;
+         clearSequencerHostRestoreSizingPending(node);
+         return;
+@@ -4576,6 +4624,10 @@ function readUpstreamImageCount(node) {
+         if (!isLoaderNode(loaderNode)) {
+             return null;
+         }
++        const enabledCount = countEnabledLoaderPaths(loaderNode);
++        if (typeof enabledCount === "number") {
++            return enabledCount;
++        }
+         if (typeof loaderNode._denoImageCount === "number") {
+             return loaderNode._denoImageCount;
+         }
+@@ -4784,6 +4836,57 @@ function hideWidget(widget) {
+     }
+ }
+ 
++function syncLoaderStateWhenSet(widget, sync) {
++    if (!widget || Object.prototype.hasOwnProperty.call(widget, "value")) {
++        return;
++    }
++    let inherited = null;
++    for (let owner = Object.getPrototypeOf(widget); owner && !inherited; owner = Object.getPrototypeOf(owner)) {
++        inherited = Object.getOwnPropertyDescriptor(owner, "value");
++    }
++    if (!inherited?.get || !inherited?.set) {
++        return;
++    }
++    Object.defineProperty(widget, "value", {
++        configurable: true,
++        enumerable: inherited.enumerable,
++        get() {
++            return inherited.get.call(this);
++        },
++        set(value) {
++            inherited.set.call(this, value);
++            sync();
++        },
++    });
++}
++
++function isOnlySelectedNode(node) {
++    const selected = app.canvas?.selected_nodes;
++    if (!selected || node?.id == null) {
++        return false;
++    }
++    return Object.keys(selected).length === 1 && selected[node.id] === node;
++}
++
++function splitLoaderPathList(value) {
++    if (Array.isArray(value)) {
++        return value.map((entry) => String(entry || "").trim()).filter(Boolean);
++    }
++    if (typeof value === "string") {
++        return value.split("\n").map((entry) => entry.trim()).filter(Boolean);
++    }
++    return null;
++}
++
++function countEnabledLoaderPaths(loaderNode) {
++    const paths = splitLoaderPathList(getWidget(loaderNode, "image_paths")?.value);
++    if (!paths) {
++        return null;
++    }
++    const disabled = new Set(splitLoaderPathList(getWidget(loaderNode, "disabled_image_paths")?.value) || []);
++    return paths.filter((path) => !disabled.has(path)).length;
++}
++
+ function hideSerializedWidget(widget) {
+     if (!widget) {
+         return;
+diff --git a/web/js/deno_minimax_h3_audio.js b/web/js/deno_minimax_h3_audio.js
+index 2d59c9d..1108c78 100644
+--- a/web/js/deno_minimax_h3_audio.js
++++ b/web/js/deno_minimax_h3_audio.js
+@@ -144,7 +144,7 @@ function validAudioFile(file) {
+     return AUDIO_EXTENSION.test(file?.name || "") && !String(file?.type || "").startsWith("video/");
+ }
+ 
+-export function setupH3AudioPanel(node, container, { app, api, createActionButton, gallery }) {
++export function setupH3AudioPanel(node, container, { app, api, createActionButton, gallery, syncWhenSet }) {
+     const widget = node.widgets?.find((entry) => entry.name === "audio_sources");
+     if (!widget || node.__denoH3Audio) return;
+     const locale = app.extensionManager?.setting?.get?.("Comfy.Locale")
+@@ -183,6 +183,7 @@ export function setupH3AudioPanel(node, container, { app, api, createActionButto
+     let uploading = false;
+     let drag = null;
+     let modalCleanup = null;
++    let committing = false;
+ 
+     const section = document.createElement("section");
+     section.dataset.denoH3AudioPanel = "true";
+@@ -303,7 +304,12 @@ export function setupH3AudioPanel(node, container, { app, api, createActionButto
+             parseH3AudioSources(JSON.stringify(next));
+             node.__denoBeginLoaderContentChange?.();
+             reconcileH3AudioOutputs(node, next, tr("Audio · off", "Audio · 꺼짐"));
+-            widget.value = JSON.stringify(next);
++            committing = true;
++            try {
++                widget.value = JSON.stringify(next);
++            } finally {
++                committing = false;
++            }
+             widget.callback?.(widget.value);
+             rows = next;
+             renderedValue = unrendered;
+@@ -764,6 +770,26 @@ export function setupH3AudioPanel(node, container, { app, api, createActionButto
+         updateConnectionNote();
+         return result;
+     };
++    let configuring = false;
++    const configureNode = node.configure;
++    node.configure = function () {
++        configuring = true;
++        try {
++            return configureNode.apply(this, arguments);
++        } finally {
++            configuring = false;
++        }
++    };
++    syncWhenSet?.(widget, () => {
++        if (!committing && !configuring) sync();
++    });
++    const originalConnectionsChange = node.onConnectionsChange;
++    node.onConnectionsChange = function () {
++        const result = originalConnectionsChange?.apply(this, arguments);
++        if (!disposed) updateConnectionNote();
++        return result;
++    };
++    section.addEventListener("pointerenter", () => updateConnectionNote(), listeners);
+     const originalConfigure = node.onConfigure;
+     node.onConfigure = function () {
+         const result = originalConfigure?.apply(this, arguments);
+diff --git a/web/js/deno_res_helper.js b/web/js/deno_res_helper.js
+index dff623c..60706db 100644
+--- a/web/js/deno_res_helper.js
++++ b/web/js/deno_res_helper.js
+@@ -256,8 +256,8 @@ function toggleWidget(node, widget, show, hardHide = false) {
+         if (widget.__denoHidden) {
+             widget.type = widget.__denoOriginalType;
+             widget.computeSize = widget.__denoOriginalComputeSize;
++            widget.hidden = widget.__denoOriginalHidden;
+             if (widget.__denoHardHidden) {
+-                widget.hidden = widget.__denoOriginalHidden;
+                 widget.draw = widget.__denoOriginalDraw;
+                 if (widget.element) {
+                     widget.element.style.display = "";
+@@ -273,11 +273,11 @@ function toggleWidget(node, widget, show, hardHide = false) {
+         widget.__denoOriginalType = widget.type;
+         widget.__denoOriginalComputeSize = widget.computeSize;
+         widget.computeSize = () => [0, -4];
++        widget.__denoOriginalHidden = Boolean(widget.hidden);
++        widget.hidden = true;
+         widget.__denoHardHidden = Boolean(hardHide);
+         if (hardHide) {
+-            widget.__denoOriginalHidden = Boolean(widget.hidden);
+             widget.__denoOriginalDraw = widget.draw;
+-            widget.hidden = true;
+             widget.type = "hidden";
+             widget.draw = () => {};
+             if (widget.element) {
+diff --git a/web/js/deno_video_compare.js b/web/js/deno_video_compare.js
+index cfacdfd..ad78fd9 100644
+--- a/web/js/deno_video_compare.js
++++ b/web/js/deno_video_compare.js
+@@ -320,6 +320,8 @@ function disposeVideoCompareNode(node) {
+   if (!state || state.destroyed) return;
+   state.destroyed = true;
+   state.playing = false;
++  state.attachObserver?.disconnect();
++  state.attachObserver = null;
+   cancelPendingPlaybackBegin(state);
+   clearTransientInteractions(state);
+   if (state.raf) {
+@@ -383,22 +385,30 @@ function setupNode(node) {
+     const originalDraw = node.onDrawBackground;
+     node.onDrawBackground = function () {
+       const result = originalDraw?.apply(this, arguments);
+-      const state = this.__dvp;
+-      if (state && !state.destroyed && state.dom?.root?.isConnected) {
+-        const shouldResume = state.detached && state.resumeOnAttach;
+-        ensureAnimationLoop(this);
+-        if (shouldResume) {
+-          state.resumeOnAttach = false;
+-          startPlayback(this);
+-        }
+-      }
++      resumeWhenAttached(this);
+       return result;
+     };
+   }
++  if (!st.attachObserver && st.dom?.root && typeof ResizeObserver === "function") {
++    st.attachObserver = new ResizeObserver(() => resumeWhenAttached(node));
++    st.attachObserver.observe(st.dom.root);
++  }
+   queueMicrotask(() => { st.resizeTrackingArmed = true; });
+   ensureAnimationLoop(node);
+ }
+ 
++function resumeWhenAttached(node) {
++  const state = node.__dvp;
++  if (state && !state.destroyed && state.dom?.root?.isConnected) {
++    const shouldResume = state.detached && state.resumeOnAttach;
++    ensureAnimationLoop(node);
++    if (shouldResume) {
++      state.resumeOnAttach = false;
++      startPlayback(node);
++    }
++  }
++}
++
+ function hydrateFromWidgets(node, state) {
+   const st = state || getState(node);
+   if (!st) return;
+-- 
+2.50.1 (Apple Git-155)
+

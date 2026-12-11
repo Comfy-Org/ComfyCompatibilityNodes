@@ -1,0 +1,4 @@
+{"mode":"panning","afterDown":{"dragging_canvas":true,"isDown":true,"hasOnClick":true,"hasOnDragStart":false},"offsetBefore":[0,0],"offsetAfter":[100,80],"rect":null,"selected":["B"]}
+{"mode":"select","afterDown":{"dragging_canvas":false,"isDown":true,"hasOnClick":true,"hasOnDragStart":true},"offsetBefore":[0,0],"offsetAfter":[0,0],"rect":[70,70,100,80],"selected":["A"]}
+{"mode":"panning","clickSelected":[]}
+{"mode":"select","clickSelected":[]}

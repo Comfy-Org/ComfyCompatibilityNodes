@@ -1,0 +1,325 @@
+From 565041fdf413a8cb001ae5d23ea33c11f840f1bb Mon Sep 17 00:00:00 2001
+From: Comfy Compatibility <compat@comfy.org>
+Date: Tue, 8 Dec 2026 04:31:48 -0800
+Subject: [PATCH 1/2] Ship node docs as web/docs markdown for the native node
+ help
+
+The frontend's node help (the node Info tab and the node library) reads
+/extensions/<pack>/docs/<node>.md. Render each documentation.py entry
+as markdown with as_markdown(), and generate the files with
+scripts/generate_docs.py, which also deletes files for removed nodes;
+`scripts/generate_docs.py --check` fails when web/docs is stale.
+---
+ scripts/generate_docs.py             | 26 +++++++++++++
+ videohelpersuite/documentation.py    | 36 ++++++++++++++++++
+ web/docs/VHS_AudioToVHSAudio.md      | 13 +++++++
+ web/docs/VHS_BatchManager.md         | 21 +++++++++++
+ web/docs/VHS_DuplicateImages.md      | 16 ++++++++
+ web/docs/VHS_DuplicateLatents.md     | 16 ++++++++
+ web/docs/VHS_DuplicateMasks.md       | 16 ++++++++
+ web/docs/VHS_GetImageCount.md        | 11 ++++++
+ web/docs/VHS_GetLatentCount.md       | 11 ++++++
+ web/docs/VHS_GetMaskCount.md         | 11 ++++++
+ web/docs/VHS_LoadAudio.md            | 19 ++++++++++
+ web/docs/VHS_LoadAudioUpload.md      | 16 ++++++++
+ web/docs/VHS_LoadImagePath.md        | 28 ++++++++++++++
+ web/docs/VHS_LoadImages.md           | 21 +++++++++++
+ web/docs/VHS_LoadImagesPath.md       | 28 ++++++++++++++
+ web/docs/VHS_LoadVideo.md            | 32 ++++++++++++++++
+ web/docs/VHS_LoadVideoFFmpeg.md      | 33 +++++++++++++++++
+ web/docs/VHS_LoadVideoFFmpegPath.md  | 41 +++++++++++++++++++++
+ web/docs/VHS_LoadVideoPath.md        | 39 ++++++++++++++++++++
+ web/docs/VHS_MergeImages.md          | 25 +++++++++++++
+ web/docs/VHS_MergeLatents.md         | 25 +++++++++++++
+ web/docs/VHS_MergeMasks.md           | 25 +++++++++++++
+ web/docs/VHS_PruneOutputs.md         | 16 ++++++++
+ web/docs/VHS_SelectEveryNthImage.md  | 17 +++++++++
+ web/docs/VHS_SelectEveryNthLatent.md | 17 +++++++++
+ web/docs/VHS_SelectEveryNthMask.md   | 17 +++++++++
+ web/docs/VHS_SelectFilename.md       | 17 +++++++++
+ web/docs/VHS_SelectLatest.md         | 14 +++++++
+ web/docs/VHS_SplitImages.md          | 18 +++++++++
+ web/docs/VHS_SplitLatents.md         | 18 +++++++++
+ web/docs/VHS_SplitMasks.md           | 18 +++++++++
+ web/docs/VHS_Unbatch.md              | 15 ++++++++
+ web/docs/VHS_VAEDecodeBatched.md     | 20 ++++++++++
+ web/docs/VHS_VAEEncodeBatched.md     | 20 ++++++++++
+ web/docs/VHS_VHSAudioToAudio.md      | 13 +++++++
+ web/docs/VHS_VideoCombine.md         | 35 ++++++++++++++++++
+ web/docs/VHS_VideoInfo.md            | 20 ++++++++++
+ web/docs/VHS_VideoInfoLoaded.md      | 15 ++++++++
+ web/docs/VHS_VideoInfoSource.md      | 15 ++++++++
+ web/js/VHS.core.js                   | 55 ++++++++++++----------------
+ 40 files changed, 838 insertions(+), 31 deletions(-)
+ create mode 100644 scripts/generate_docs.py
+ create mode 100644 web/docs/VHS_AudioToVHSAudio.md
+ create mode 100644 web/docs/VHS_BatchManager.md
+ create mode 100644 web/docs/VHS_DuplicateImages.md
+ create mode 100644 web/docs/VHS_DuplicateLatents.md
+ create mode 100644 web/docs/VHS_DuplicateMasks.md
+ create mode 100644 web/docs/VHS_GetImageCount.md
+ create mode 100644 web/docs/VHS_GetLatentCount.md
+ create mode 100644 web/docs/VHS_GetMaskCount.md
+ create mode 100644 web/docs/VHS_LoadAudio.md
+ create mode 100644 web/docs/VHS_LoadAudioUpload.md
+ create mode 100644 web/docs/VHS_LoadImagePath.md
+ create mode 100644 web/docs/VHS_LoadImages.md
+ create mode 100644 web/docs/VHS_LoadImagesPath.md
+ create mode 100644 web/docs/VHS_LoadVideo.md
+ create mode 100644 web/docs/VHS_LoadVideoFFmpeg.md
+ create mode 100644 web/docs/VHS_LoadVideoFFmpegPath.md
+ create mode 100644 web/docs/VHS_LoadVideoPath.md
+ create mode 100644 web/docs/VHS_MergeImages.md
+ create mode 100644 web/docs/VHS_MergeLatents.md
+ create mode 100644 web/docs/VHS_MergeMasks.md
+ create mode 100644 web/docs/VHS_PruneOutputs.md
+ create mode 100644 web/docs/VHS_SelectEveryNthImage.md
+ create mode 100644 web/docs/VHS_SelectEveryNthLatent.md
+ create mode 100644 web/docs/VHS_SelectEveryNthMask.md
+ create mode 100644 web/docs/VHS_SelectFilename.md
+ create mode 100644 web/docs/VHS_SelectLatest.md
+ create mode 100644 web/docs/VHS_SplitImages.md
+ create mode 100644 web/docs/VHS_SplitLatents.md
+ create mode 100644 web/docs/VHS_SplitMasks.md
+ create mode 100644 web/docs/VHS_Unbatch.md
+ create mode 100644 web/docs/VHS_VAEDecodeBatched.md
+ create mode 100644 web/docs/VHS_VAEEncodeBatched.md
+ create mode 100644 web/docs/VHS_VHSAudioToAudio.md
+ create mode 100644 web/docs/VHS_VideoCombine.md
+ create mode 100644 web/docs/VHS_VideoInfo.md
+ create mode 100644 web/docs/VHS_VideoInfoLoaded.md
+ create mode 100644 web/docs/VHS_VideoInfoSource.md
+
+diff --git a/scripts/generate_docs.py b/scripts/generate_docs.py
+new file mode 100644
+index 0000000..5ccad6b
+--- /dev/null
++++ b/scripts/generate_docs.py
+@@ -0,0 +1,26 @@
++"""Regenerate web/docs/<node>.md, the frontend's node help, from videohelpersuite/documentation.py. Pass --check to fail when they are stale."""
++import os
++import sys
++
++root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
++sys.path.insert(0, root)
++from videohelpersuite.documentation import as_markdown, descriptions
++
++docs_dir = os.path.join(root, 'web', 'docs')
++expected = {f'{k.removesuffix("_collapsed")}.md': as_markdown(v) for k, v in descriptions.items()}
++existing = {}
++if os.path.isdir(docs_dir):
++    for name in os.listdir(docs_dir):
++        if name.endswith('.md'):
++            with open(os.path.join(docs_dir, name), encoding='utf-8', newline='') as f:
++                existing[name] = f.read()
++
++if '--check' in sys.argv:
++    sys.exit(None if existing == expected else 'web/docs is stale: run python scripts/generate_docs.py')
++
++os.makedirs(docs_dir, exist_ok=True)
++for name in existing.keys() - expected.keys():
++    os.remove(os.path.join(docs_dir, name))
++for name, text in expected.items():
++    with open(os.path.join(docs_dir, name), 'w', encoding='utf-8', newline='\n') as f:
++        f.write(text)
+diff --git a/videohelpersuite/documentation.py b/videohelpersuite/documentation.py
+index 857de6c..f660645 100644
+--- a/videohelpersuite/documentation.py
++++ b/videohelpersuite/documentation.py
+@@ -602,6 +602,42 @@ def as_html(entry, depth=0):
+         return html
+     return str(entry)
+ 
++def _md_lines(entry, indent):
++    pad = '  ' * indent
++    if isinstance(entry, dict):
++        lines = []
++        for k, v in entry.items():
++            if k == "collapsed":
++                continue
++            name = k.removesuffix("_collapsed")
++            if isinstance(v, str):
++                lines.append(f'{pad}- **{name}**: {v}')
++            else:
++                lines.append(f'{pad}- **{name}**')
++                lines += _md_lines(v, indent + 1)
++        return lines
++    if isinstance(entry, list):
++        lines = []
++        for v in entry:
++            lines += _md_lines(v, indent)
++        return lines
++    return [f'{pad}- {entry}']
++
++def as_markdown(entry):
++    """Render a description entry as the markdown the ComfyUI node help panel shows."""
++    title, *body = entry
++    lines = [f'# {title}', '']
++    for part in body:
++        sections = part.items() if isinstance(part, dict) else [(None, part)]
++        for section, content in sections:
++            if section == "collapsed":
++                continue
++            if section is not None:
++                lines += [f'## {section.removesuffix("_collapsed")}', '']
++            lines += [content] if isinstance(content, str) else _md_lines(content, 0)
++            lines.append('')
++    return '\n'.join(line.rstrip() for line in lines).rstrip() + '\n'
++
+ def format_descriptions(nodes):
+     for k in descriptions:
+         if k.endswith("_collapsed"):
+diff --git a/web/docs/VHS_LoadVideo.md b/web/docs/VHS_LoadVideo.md
+new file mode 100644
+index 0000000..e9918ff
+--- /dev/null
++++ b/web/docs/VHS_LoadVideo.md
+@@ -0,0 +1,32 @@
++# Load Video 🎥🅥🅗🅢
++
++<div id=VHS_shortdesc>Loads a video from the input folder</div>
++
++## Inputs
++
++- **meta_batch**: (optional) Connect to a Meta Batch manager to divide extremely long sequences into sub batches. See the documentation for Meta Batch Manager
++- **vae**
++  - (optional) If provided the node will output latents instead of images. This drastically reduces the required RAM (not VRAM) when working with long (100+ frames) sequences
++  - Using this is strongly encouraged unless connecting to a node that requires a blue image connection such as Apply Controllnet
++
++## Outputs
++
++- **IMAGE**: The loaded images
++- **frame_count**: The length of images just returned
++- **audio**: The audio from the loaded video
++- **video_info**: Exposes additional info about the video such as the source frame rate, or the total length
++- **LATENT**: The loaded images pre-converted to latents. Only available when a vae is connected
++
++## Widgets
++
++- **video**: The video file to be loaded. Lists all files with a video extension in the ComfyUI/Input folder
++- **force_rate**: Drops or duplicates frames so that the produced output has the target frame rate. Many motion models are trained on videos of a specific frame rate and will give better results if input matches that frame rate. If set to 0, all frames are returned. May give unusual results with inputs that have a variable frame rate like animated gifs. Reducing this value can also greatly reduce the execution time and memory requirements.
++- **force_size**: Previously was used to provide suggested resolutions. Instead, custom_width and custom_height can be disabled by setting to 0.
++- **custom_width**: Allows for an arbitrary width to be entered, cropping to maintain aspect ratio if both are set
++- **custom_height**: Allows for an arbitrary height to be entered, cropping to maintain aspect ratio if both are set
++- **frame_load_cap**: The maximum number of frames to load. If 0, all frames are loaded.
++- **skip_first_frames**: A number of frames which are discarded before producing output.
++- **select_every_nth**: Similar to frame rate. Keeps only the first of every n frames and discard the rest. Has better compatibility with variable frame rate inputs such as gifs. When combined with force_rate, select_every_nth_applies after force_rate so the resulting output has a frame rate equivalent to force_rate/select_every_nth. select_every_nth does not apply to skip_first_frames
++- **format**: Updates other widgets so that only values supported by the given format can be entered and provides recommended defaults.
++- **choose video to upload**: An upload button is provided to upload local files to the input folder
++- **videopreview**: Displays a preview for the selected video input. If advanced previews is enabled, this preview will reflect the frame_load_cap, force_rate, skip_first_frames, and select_every_nth values chosen. If the video has audio, it will also be previewed when moused over. Additional preview options can be accessed with right click.
+diff --git a/web/js/VHS.core.js b/web/js/VHS.core.js
+index 8d7f2c8..df7676d 100755
+--- a/web/js/VHS.core.js
++++ b/web/js/VHS.core.js
+@@ -338,41 +338,34 @@ function initHelpDOM() {
+         }
+ 
+         node.description = description
+-        chainCallback(node, "onDrawForeground", function (ctx) {
+-            if (this?.flags?.collapsed) {
+-                return
+-            }
+-            //draw question mark
+-            ctx.save()
+-            ctx.font = 'bold 20px Arial'
+-            ctx.fillText("?", this.size[0]-17, -8)
+-            ctx.restore()
++        node.addTitleButton({
++            name: "VHS_help",
++            text: "?",
++            fontSize: 20,
++            xOffset: -6,
++            label: "Show help",
++            iconClass: "icon-[lucide--circle-help]",
+         })
+-        chainCallback(node, "onMouseDown", function (e, pos, canvas) {
+-            if (this?.flags?.collapsed) {
++        chainCallback(node, "onTitleButtonClick", function (button) {
++            if (button.name != "VHS_help") {
+                 return
+             }
+-            //On click would be preferred, but this'll be good enough
+-            if (pos[1] < 0 && pos[0] + LiteGraph.NODE_TITLE_HEIGHT > this.size[0]) {
+-                //corner question mark clicked
+-                if (helpDOM.node == this) {
+-                    helpDOM.node = undefined
+-                } else {
+-                    helpDOM.node = this;
+-                    helpDOM.innerHTML = this.description || "no help provided "
+-                    for (let e of helpDOM.querySelectorAll('.VHS_collapse')) {
+-                        e.children[0].onclick = helpDOM.collapseOnClick
+-                        e.children[0].style.cursor = 'pointer'
+-                    }
+-                    for (let e of helpDOM.querySelectorAll('.VHS_precollapse')) {
+-                        setCollapse(e, true)
+-                    }
+-                    for (let e of helpDOM.querySelectorAll('.VHS_loopedvideo')) {
+-                        e?.play()
+-                    }
+-                    helpDOM.parentElement.scrollTo(0,0)
++            if (helpDOM.node == this) {
++                helpDOM.node = undefined
++            } else {
++                helpDOM.node = this;
++                helpDOM.innerHTML = this.description || "no help provided "
++                for (let e of helpDOM.querySelectorAll('.VHS_collapse')) {
++                    e.children[0].onclick = helpDOM.collapseOnClick
++                    e.children[0].style.cursor = 'pointer'
+                 }
+-                return true
++                for (let e of helpDOM.querySelectorAll('.VHS_precollapse')) {
++                    setCollapse(e, true)
++                }
++                for (let e of helpDOM.querySelectorAll('.VHS_loopedvideo')) {
++                    e?.play()
++                }
++                helpDOM.parentElement.scrollTo(0,0)
+             }
+         })
+         let timeout = null
+
+base-commit: 775ae691ecbab6a6d09a2c186f95d130cf8a10d3
+-- 
+2.50.1 (Apple Git-155)
+
+
+From 778c45439920f1ccb65f65de0ac2dbda13c17601 Mon Sep 17 00:00:00 2001
+From: Comfy Compatibility <compat@comfy.org>
+Date: Tue, 8 Dec 2026 04:31:48 -0800
+Subject: [PATCH 2/2] Open the help panel from a "?" title button
+
+Replace the "?" drawn in onDrawForeground and its onMouseDown title-bar
+hit test with node.addTitleButton() and onTitleButtonClick, and redraw
+the canvas so the panel is placed at once. The classic canvas draws the
+"?" text, with a click target the width of the glyph; Nodes 2.0 renders
+the button in the node header from iconClass (frontend with
+Comfy-Org/ComfyUI_frontend#24644). Frontends without addTitleButton show
+no "?".
+---
+ web/js/VHS.core.js | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/web/js/VHS.core.js b/web/js/VHS.core.js
+index df7676d..905c769 100755
+--- a/web/js/VHS.core.js
++++ b/web/js/VHS.core.js
+@@ -338,7 +338,7 @@ function initHelpDOM() {
+         }
+ 
+         node.description = description
+-        node.addTitleButton({
++        node.addTitleButton?.({
+             name: "VHS_help",
+             text: "?",
+             fontSize: 20,
+@@ -367,6 +367,7 @@ function initHelpDOM() {
+                 }
+                 helpDOM.parentElement.scrollTo(0,0)
+             }
++            app.canvas.setDirty(true)
+         })
+         let timeout = null
+         chainCallback(node, "onMouseMove", function (e, pos, canvas) {
+-- 
+2.50.1 (Apple Git-155)
+

@@ -1,0 +1,85 @@
+From 458a4dea69d5ec91ae93364fa83cf80d583e4408 Mon Sep 17 00:00:00 2001
+From: benjcooley <benjcooley@gmail.com>
+Date: Wed, 9 Dec 2026 22:08:38 -0800
+Subject: [PATCH 06/15] test: check the error outline colour misses nodes
+ without an error
+
+Before queueing, the Preset Text node's outline band holds fewer than
+200 outline-red pixels. After queueing, the CLIP Text Encode node, which
+has no error, still holds fewer than 200, while the failed Preset Text
+gains more than 2000.
+---
+ .../nodes2AcceptancePacks.customScripts.ts    |  2 +-
+ .../packs.customScripts.spec.ts               | 27 ++++++++++++++-----
+ 2 files changed, 21 insertions(+), 8 deletions(-)
+
+diff --git a/browser_tests/fixtures/helpers/nodes2AcceptancePacks.customScripts.ts b/browser_tests/fixtures/helpers/nodes2AcceptancePacks.customScripts.ts
+index 8444dce627..868ba50c8c 100644
+--- a/browser_tests/fixtures/helpers/nodes2AcceptancePacks.customScripts.ts
++++ b/browser_tests/fixtures/helpers/nodes2AcceptancePacks.customScripts.ts
+@@ -67,7 +67,7 @@ export async function addPresetTextWithMissingPreset(comfyPage: ComfyPage) {
+     { presetId, encodeId, preset: MISSING_PRESET }
+   )
+   await comfyPage.nextFrame()
+-  return presetId
++  return { presetId, encodeId }
+ }
+ 
+ /** Queues through the app and opens the Errors panel from the error overlay. */
+diff --git a/browser_tests/tests/nodes2Acceptance/packs.customScripts.spec.ts b/browser_tests/tests/nodes2Acceptance/packs.customScripts.spec.ts
+index 772343b470..38c88d4fd9 100644
+--- a/browser_tests/tests/nodes2Acceptance/packs.customScripts.spec.ts
++++ b/browser_tests/tests/nodes2Acceptance/packs.customScripts.spec.ts
+@@ -1,3 +1,4 @@
++import type { NodeId } from '@comfyorg/graph-model/nodeId'
+ import {
+   comfyExpect as expect,
+   comfyPageFixture as test
+@@ -126,13 +127,20 @@ for (const renderer of PACK_RENDERERS) {
+           'Comfy.RightSidePanel.ShowErrorsTab',
+           true
+         )
+-        const presetId = await addPresetTextWithMissingPreset(comfyPage)
++        const { presetId, encodeId } =
++          await addPresetTextWithMissingPreset(comfyPage)
+         const area = padRect(await nodeScreenRect(comfyPage, presetId), 4)
+-        const ringBand = padRect(area, 16)
+-        const ringPixels = async () =>
+-          (await countColour(comfyPage, ringBand, NODE_ERROR_OUTLINE_RED)) -
+-          (await countColour(comfyPage, area, NODE_ERROR_OUTLINE_RED))
+-        const ringBefore = await ringPixels()
++        const ringPixels = async (nodeId: NodeId) => {
++          const node = padRect(await nodeScreenRect(comfyPage, nodeId), 4)
++          return (
++            (await countColour(
++              comfyPage,
++              padRect(node, 16),
++              NODE_ERROR_OUTLINE_RED
++            )) - (await countColour(comfyPage, node, NODE_ERROR_OUTLINE_RED))
++          )
++        }
++        const ringBefore = await ringPixels(presetId)
+         const redBefore = await countColour(comfyPage, area, RED)
+ 
+         const errorsPanel = await queueAndOpenErrors(comfyPage)
+@@ -147,11 +155,16 @@ for (const renderer of PACK_RENDERERS) {
+           ).toHaveAttribute('data-error', 'error')
+           return
+         }
++        expect(ringBefore, 'no error ring before queueing').toBeLessThan(200)
+         await expect
+-          .poll(async () => (await ringPixels()) - ringBefore, {
++          .poll(async () => (await ringPixels(presetId)) - ringBefore, {
+             message: 'error ring around the Preset Text node'
+           })
+           .toBeGreaterThan(2_000)
++        expect(
++          await ringPixels(encodeId),
++          'no error ring around the CLIP Text Encode node without an error'
++        ).toBeLessThan(200)
+         await expect
+           .poll(
+             async () => (await countColour(comfyPage, area, RED)) - redBefore,
+-- 
+2.50.1 (Apple Git-155)
+

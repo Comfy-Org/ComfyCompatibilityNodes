@@ -1,0 +1,38 @@
+From 5297e8d2fb62d5c1d93ab2d35a5ef14b265c4b2d Mon Sep 17 00:00:00 2001
+From: benjcooley <benjcooley@gmail.com>
+Date: Thu, 10 Dec 2026 04:44:21 -0800
+Subject: [PATCH 33/45] test: drop the Efficiency preview's investigation
+ detail
+
+The classic preview check reported the node's images, whether the app
+held an output for it and which draw hook it used, to find why the
+preview was not drawn. The job end the spec now sends was the cause, so
+the check reports only that the node loaded no image.
+---
+ .../helpers/nodes2AcceptancePacks.efficiency.ts        | 10 +---------
+ 1 file changed, 1 insertion(+), 9 deletions(-)
+
+diff --git a/browser_tests/fixtures/helpers/nodes2AcceptancePacks.efficiency.ts b/browser_tests/fixtures/helpers/nodes2AcceptancePacks.efficiency.ts
+index 8aeead8725..3f53669270 100644
+--- a/browser_tests/fixtures/helpers/nodes2AcceptancePacks.efficiency.ts
++++ b/browser_tests/fixtures/helpers/nodes2AcceptancePacks.efficiency.ts
+@@ -113,15 +113,7 @@ async function classicPreviewBox(
+       const node = window.app!.graph.getNodeById(id)
+       if (!node) return { missing: 'the node is gone' }
+       const image = node.imgs?.[0]
+-      if (!image) {
+-        const stored = Object.hasOwn(window.app!.nodeOutputs, String(id))
+-        const drawHook = Object.hasOwn(node, 'onDrawBackground')
+-          ? 'its own'
+-          : "its class's"
+-        return {
+-          missing: `the node loaded no image; its images are ${JSON.stringify(node.images ?? null).slice(0, 200)}; the app holds ${stored ? 'an' : 'no'} output for it; it draws its background with ${drawHook} onDrawBackground`
+-        }
+-      }
++      if (!image) return { missing: 'the node loaded no image' }
+       if (!image.src.includes(filename))
+         return { missing: `the node shows ${image.src}` }
+       if (!image.complete) return { missing: 'the image is still loading' }
+-- 
+2.50.1 (Apple Git-155)
+

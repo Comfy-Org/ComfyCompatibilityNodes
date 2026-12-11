@@ -1,0 +1,418 @@
+diff --git a/js/Seed.js b/js/Seed.js
+index 982f7c3..a94288d 100644
+--- a/js/Seed.js
++++ b/js/Seed.js
+@@ -1,6 +1,7 @@
+ // ComfyUI.mxToolkit.Seed v.0.9.9 - Max Smirnov 2024
+ import { app } from "../../scripts/app.js";
+ import { api } from "../../scripts/api.js";
++import { VUE_ONLY } from "./VueControls.js";
+ 
+ class MXSeed {
+     constructor(node) {
+@@ -23,12 +24,14 @@ class MXSeed {
+             this.lastprocessed = null;
+             this.configured = false;
+             this.history=[this.properties.seed];
++            this.renderVueHistory?.();
+         };
+ 
+         this.node.onConfigure = function ()
+         {
+             this.history=[this.properties.seed];
+             this.configured = true;
++            this.renderVueHistory?.();
+         }
+ 
+         this.node.onMouseDown = function(e, pos, canvas)
+@@ -97,6 +100,7 @@ class MXSeed {
+             this.lastprocessed = newSeed;
+             this.properties.seed = newSeed;
+             this.widgets[0].value = newSeed;
++            this.renderVueHistory?.();
+ 
+             if (this.properties.interruptQueue) api.interrupt();
+             if (this.properties.autorunQueue) app.queuePrompt(0);
+@@ -144,6 +148,46 @@ class MXSeed {
+         {
+             return [210,LiteGraph.NODE_SLOT_HEIGHT*3.4];
+         }
++
++        // Nodes 2.0 draws no title buttons and calls no draw hooks: a run button and the seed history as widgets.
++        const runButton = this.node.addWidget("button", "new_seed", null, (v, canvas, node, pos, e) =>
++        {
++            if (e?.shiftKey) { this.node.processSeed((this.node.properties.seed<this.node.properties.max)?this.node.properties.seed+1:this.node.properties.min) } else { this.node.processSeed() }
++        }, VUE_ONLY);
++        runButton.label = "\u25B6 New seed and run";
++        runButton.serialize = false;
++
++        const historyList = document.createElement("div");
++        historyList.dataset.mx = "seedhistory";
++        historyList.style.cssText = `display:flex;flex-direction:column;gap:2px;font:${fontsize}px Arial;text-align:center`;
++        historyList.addEventListener("click", (e) =>
++        {
++            const ps = Number(e.target?.dataset?.index);
++            if (isNaN(ps)) return;
++            if (ps === 0)
++            {
++                if (this.node.configured) this.node.lastprocessed = this.node.history[0];
++                app.canvas.prompt("Seed", this.node.properties.seed, function(v) {if (!isNaN(Number(v))) this.processSeed(Number(v));}.bind(this.node), e);
++                return;
++            }
++            this.node.history.unshift(this.node.history[ps]);
++            this.node.history.splice(ps+1,1);
++            this.node.lastprocessed = null;
++            this.node.processSeed();
++        });
++        this.node.renderVueHistory = () =>
++        {
++            historyList.replaceChildren(...(this.node.history || []).map((seed, i) =>
++            {
++                const row = document.createElement("div");
++                row.textContent = String(seed);
++                row.dataset.index = String(i);
++                row.style.cssText = `cursor:pointer;padding:2px 0;color:${LiteGraph.NODE_TEXT_COLOR};border-radius:6px;${i === 0 ? `background:rgba(20,20,20,0.5);border:1px solid ${LiteGraph.NODE_TEXT_COLOR}` : ""}`;
++                return row;
++            }));
++        };
++        const historyWidget = this.node.addDOMWidget("history", "mx_seed_history", historyList, { ...VUE_ONLY, serialize: false, hideOnZoom: false, getMinHeight: () => LiteGraph.NODE_SLOT_HEIGHT*3 });
++        historyWidget.serialize = false;
+     }
+ }
+ 
+diff --git a/js/Slider.js b/js/Slider.js
+index 22ecd4e..f60123a 100644
+--- a/js/Slider.js
++++ b/js/Slider.js
+@@ -1,5 +1,6 @@
+ // ComfyUI.mxToolkit.Slider v.0.9.92 - Max Smirnov 2025
+ import { app } from "../../scripts/app.js";
++import { addCanvasControl, nodeEvent } from "./VueControls.js";
+ 
+ class MXSlider
+ {
+@@ -69,6 +70,7 @@ class MXSlider
+             this.widgets[2].value = (this.properties.decimals > 0)?1:0;
+             this.widgets[1].value = this.properties.value;
+             this.widgets[0].value = Math.floor(this.properties.value);
++            this.redrawVueControl?.();
+         }
+ 
+         this.node.onDrawForeground = function(ctx)
+@@ -76,28 +78,33 @@ class MXSlider
+             this.configured = true;
+             if ( this.flags.collapsed ) return false;
+             if (this.size[1] > LiteGraph.NODE_SLOT_HEIGHT*1.5) this.size[1] = LiteGraph.NODE_SLOT_HEIGHT*1.5;
++            this.drawSlider(ctx, this.size[0], shY, shX);
++        }
++
++        this.node.drawSlider = function(ctx, width, shY, shX)
++        {
+             let dgt = parseInt(this.properties.decimals);
+ 
+             ctx.fillStyle="rgba(20,20,20,0.5)";
+             ctx.beginPath();
+-            ctx.roundRect( shiftLeft, shY-1, this.size[0]-shiftRight-shiftLeft, 4, 2);
++            ctx.roundRect( shiftLeft, shY-1, width-shiftRight-shiftLeft, 4, 2);
+             ctx.fill();
+ 
+             ctx.fillStyle=LiteGraph.NODE_TEXT_COLOR;
+             ctx.beginPath();
+-            ctx.arc(shiftLeft+(this.size[0]-shiftRight-shiftLeft)*this.intpos.x, shY+1, 7, 0, 2 * Math.PI, false);
++            ctx.arc(shiftLeft+(width-shiftRight-shiftLeft)*this.intpos.x, shY+1, 7, 0, 2 * Math.PI, false);
+             ctx.fill();
+ 
+             ctx.lineWidth = 1.5;
+             ctx.strokeStyle=node.bgcolor || LiteGraph.NODE_DEFAULT_BGCOLOR;
+             ctx.beginPath();
+-            ctx.arc(shiftLeft+(this.size[0]-shiftRight-shiftLeft)*this.intpos.x, shY+1, 5, 0, 2 * Math.PI, false);
++            ctx.arc(shiftLeft+(width-shiftRight-shiftLeft)*this.intpos.x, shY+1, 5, 0, 2 * Math.PI, false);
+             ctx.stroke();
+ 
+             ctx.fillStyle=LiteGraph.NODE_TEXT_COLOR;
+             ctx.font = (fontsize) + "px Arial";
+             ctx.textAlign = "center";
+-            ctx.fillText(this.properties.value.toFixed(dgt), this.size[0]-shiftRight+24, shX);
++            ctx.fillText(this.properties.value.toFixed(dgt), width-shiftRight+24, shX);
+         }
+ 
+         this.node.onDblClick = function(e, pos, canvas)
+@@ -136,6 +143,7 @@ class MXSlider
+             this.captureInput(false);
+             this.widgets[0].value = Math.floor(this.properties.value);
+             this.widgets[1].value = this.properties.value;
++            this.redrawVueControl?.();
+         }
+ 
+         this.node.valueUpdate = function(e)
+@@ -155,11 +163,33 @@ class MXSlider
+             this.properties.value = Math.round(rn*(this.properties.min + (this.properties.max - this.properties.min) * ((this.unlock)?vX:this.intpos.x)))/rn;
+ 
+             this.updateThisNodeGraph?.();
+-            if ( this.properties.value !== prevX ) this.graph.setisChangedFlag(this.id);
++            if ( this.properties.value !== prevX ) this.graph.setisChangedFlag?.(this.id);
++            this.redrawVueControl?.();
+         }
+ 
+         this.node.onSelected = function(e) { this.onMouseUp(e) }
+         this.node.computeSize = () => [LiteGraph.NODE_WIDTH,Math.floor(LiteGraph.NODE_SLOT_HEIGHT*1.5)];
++
++        // Nodes 2.0: the same slider in a DOM widget, driving the same handlers.
++        const toNode = (e, { x, width }) => nodeEvent(this.node, e, (x-shiftLeft)/(width-shiftRight-shiftLeft), 0, shiftLeft, shiftRight);
++        this.node.redrawVueControl = addCanvasControl(this.node, "mxslider", Math.floor(LiteGraph.NODE_SLOT_HEIGHT*1.5),
++            (ctx, width, height) => { this.node.configured = true; this.node.drawSlider(ctx, width, height/2-1, height/2+fontsize/3); },
++            {
++                down: (e, point) =>
++                {
++                    if ( point.x < shiftLeft-5 || point.x > point.width-shiftRight+5 ) return false;
++                    this.node.capture = true;
++                    this.node.unlock = false;
++                    this.node.valueUpdate(toNode(e, point));
++                },
++                move: (e, point) => this.node.valueUpdate(toNode(e, point)),
++                up: (e) => { this.node.capture = true; this.node.onMouseUp(e); },
++                dblclick: (e, point) =>
++                {
++                    if ( point.x <= point.width-shiftRight+10 ) return;
++                    app.canvas.prompt("value", this.node.properties.value, function(v) {if (!isNaN(Number(v))) { this.properties.value = Number(v); this.onPropertyChanged("value");}}.bind(this.node), e);
++                }
++            });
+     }
+ }
+ 
+diff --git a/js/Slider2D.js b/js/Slider2D.js
+index 604bda7..cd6f0b2 100644
+--- a/js/Slider2D.js
++++ b/js/Slider2D.js
+@@ -1,5 +1,6 @@
+ // ComfyUI.mxToolkit.Slider2D v.0.9.92 - Max Smirnov 2025
+ import { app } from "../../scripts/app.js";
++import { addCanvasControl, nodeEvent } from "./VueControls.js";
+ 
+ class MXSlider2D
+ {
+@@ -91,19 +92,24 @@ class MXSlider2D
+             this.widgets[2].value = Math.floor(this.properties.valueY);
+             this.widgets[1].value = this.properties.valueX;
+             this.widgets[0].value = Math.floor(this.properties.valueX);
++            this.redrawVueControl?.();
+         }
+ 
+         this.node.onDrawForeground = function(ctx)
+         {
+             this.configured = true;
+             if ( this.flags.collapsed ) return false;
++            this.drawSlider2D(ctx, this.size[0], this.size[1]);
++        }
+ 
++        this.node.drawSlider2D = function(ctx, width, height)
++        {
+             let dgtX = parseInt(this.properties.decimalsX);
+             let dgtY = parseInt(this.properties.decimalsY);
+ 
+             ctx.fillStyle="rgba(20,20,20,0.8)";
+             ctx.beginPath();
+-            ctx.roundRect( shiftLeft-4, shiftLeft-4, this.size[0]-shiftRight-shiftLeft+8, this.size[1]-shiftLeft-shiftLeft+8,4);
++            ctx.roundRect( shiftLeft-4, shiftLeft-4, width-shiftRight-shiftLeft+8, height-shiftLeft-shiftLeft+8,4);
+             ctx.fill();
+ 
+             // Dots
+@@ -111,8 +117,8 @@ class MXSlider2D
+             {
+                 ctx.fillStyle="rgba(200,200,200,0.7)";
+                 ctx.beginPath();
+-                let swX = (this.size[0]-shiftRight-shiftLeft);
+-                let swY = (this.size[1]-shiftLeft-shiftLeft);
++                let swX = (width-shiftRight-shiftLeft);
++                let swY = (height-shiftLeft-shiftLeft);
+                 let stX = (swX*this.properties.stepX/(this.properties.maxX-this.properties.minX));
+                 let stY = (swY*this.properties.stepY/(this.properties.maxY-this.properties.minY));
+                 for (var ix=0; ix<swX+stX/2; ix+=stX) for (var iy=0; iy<swY+stY/2; iy+=stY) ctx.rect(shiftLeft+ix-0.5, shiftLeft+iy-0.5, 1, 1);
+@@ -132,27 +138,27 @@ class MXSlider2D
+                     ctx.strokeStyle="rgba(200,200,200,0.7)";
+                 }
+                 ctx.beginPath();
+-                ctx.rect(shiftLeft, shiftLeft+(this.size[1]-shiftLeft-shiftLeft)*(1-this.intpos.y),(this.size[0]-shiftRight-shiftLeft)*this.intpos.x,(this.size[1]-shiftLeft-shiftLeft)*(this.intpos.y));
++                ctx.rect(shiftLeft, shiftLeft+(height-shiftLeft-shiftLeft)*(1-this.intpos.y),(width-shiftRight-shiftLeft)*this.intpos.x,(height-shiftLeft-shiftLeft)*(this.intpos.y));
+                 ctx.fill();
+                 ctx.stroke();
+             }
+ 
+             ctx.fillStyle=LiteGraph.NODE_TEXT_COLOR;
+             ctx.beginPath();
+-            ctx.arc(shiftLeft+(this.size[0]-shiftRight-shiftLeft)*this.intpos.x, shiftLeft+(this.size[1]-shiftLeft-shiftLeft)*(1-this.intpos.y), 7, 0, 2 * Math.PI, false);
++            ctx.arc(shiftLeft+(width-shiftRight-shiftLeft)*this.intpos.x, shiftLeft+(height-shiftLeft-shiftLeft)*(1-this.intpos.y), 7, 0, 2 * Math.PI, false);
+             ctx.fill();
+ 
+             ctx.lineWidth = 1.5;
+             ctx.strokeStyle=node.bgcolor || LiteGraph.NODE_DEFAULT_BGCOLOR;
+             ctx.beginPath();
+-            ctx.arc(shiftLeft+(this.size[0]-shiftRight-shiftLeft)*this.intpos.x, shiftLeft+(this.size[1]-shiftLeft-shiftLeft)*(1-this.intpos.y), 5, 0, 2 * Math.PI, false);
++            ctx.arc(shiftLeft+(width-shiftRight-shiftLeft)*this.intpos.x, shiftLeft+(height-shiftLeft-shiftLeft)*(1-this.intpos.y), 5, 0, 2 * Math.PI, false);
+             ctx.stroke();
+ 
+             ctx.fillStyle=LiteGraph.NODE_TEXT_COLOR;
+             ctx.font = (fontsize) + "px Arial";
+             ctx.textAlign = "center";
+-            ctx.fillText(this.properties.valueX.toFixed(dgtX), this.size[0]-shiftRight+24, (shX));
+-            ctx.fillText(this.properties.valueY.toFixed(dgtY), this.size[0]-shiftRight+24, (shY));
++            ctx.fillText(this.properties.valueX.toFixed(dgtX), width-shiftRight+24, (shX));
++            ctx.fillText(this.properties.valueY.toFixed(dgtY), width-shiftRight+24, (shY));
+         }
+ 
+         this.node.onDblClick = function(e, pos, canvas)
+@@ -236,7 +242,8 @@ class MXSlider2D
+             this.properties.valueX = Math.round(rnX*(this.properties.minX + (this.properties.maxX - this.properties.minX) * this.intpos.x))/rnX;
+             this.properties.valueY = Math.round(rnY*(this.properties.minY + (this.properties.maxY - this.properties.minY) * this.intpos.y))/rnY;
+             this.updateThisNodeGraph?.();
+-            if ( this.properties.valueX !== prevX || this.properties.valueY !== prevY ) this.graph.setisChangedFlag(this.id);
++            if ( this.properties.valueX !== prevX || this.properties.valueY !== prevY ) this.graph.setisChangedFlag?.(this.id);
++            this.redrawVueControl?.();
+         }
+ 
+         this.node.onMouseUp = function()
+@@ -248,10 +255,43 @@ class MXSlider2D
+             this.widgets[1].value = this.properties.valueX;
+             this.widgets[2].value = Math.floor(this.properties.valueY);
+             this.widgets[3].value = this.properties.valueY;
++            this.redrawVueControl?.();
+         }
+ 
+         this.node.onSelected = function(e) { this.onMouseUp(e) }
+         this.node.computeSize = () => [minSize + shiftRight - shiftLeft, minSize];
++
++        // Nodes 2.0: the same pad in a DOM widget, driving the same handlers.
++        const toNode = (e, { x, y, width, height }) => nodeEvent(this.node, e, (x-shiftLeft)/(width-shiftRight-shiftLeft), (y-shiftLeft)/(height-shiftLeft-shiftLeft), shiftLeft, shiftRight);
++        this.node.redrawVueControl = addCanvasControl(this.node, "mxslider2d", 160,
++            (ctx, width, height) => { this.node.configured = true; this.node.drawSlider2D(ctx, width, height); },
++            {
++                down: (e, point) =>
++                {
++                    const p = this.node.properties;
++                    if (e.shiftKey && point.x > point.width-shiftRight+15 && point.x < point.width-15 && point.y < shY &&
++                        p.decimalsX === p.decimalsY && p.valueX <= p.maxY && p.valueX >= p.minY && p.valueY <= p.maxX && p.valueY >= p.minX)
++                    {
++                        [p.valueX, p.valueY] = [p.valueY, p.valueX];
++                        this.node.onPropertyChanged("valueX");
++                        this.node.onPropertyChanged("valueY");
++                        return false;
++                    }
++                    if ( point.x < shiftLeft-5 || point.x > point.width-shiftRight+5 ) return false;
++                    if ( point.y < shiftLeft-5 || point.y > point.height-shiftLeft+5 ) return false;
++                    this.node.capture = true;
++                    this.node.valueUpdate(toNode(e, point));
++                },
++                move: (e, point) => this.node.valueUpdate(toNode(e, point)),
++                up: () => { this.node.capture = true; this.node.onMouseUp(); },
++                dblclick: (e, point) =>
++                {
++                    if ( point.x <= point.width-shiftRight+10 ) return;
++                    const axis = (point.y-5 < shX) ? "valueX" : (point.y-5 < shY) ? "valueY" : null;
++                    if (!axis) return;
++                    app.canvas.prompt(axis, this.node.properties[axis], function(v) {if (!isNaN(Number(v))) { this.properties[axis] = Number(v); this.onPropertyChanged(axis);}}.bind(this.node), e);
++                }
++            });
+     }
+ }
+ 
+diff --git a/js/StopProc.js b/js/StopProc.js
+index 86327cc..e329d5b 100644
+--- a/js/StopProc.js
++++ b/js/StopProc.js
+@@ -1,5 +1,6 @@
+ // ComfyUI.mxToolkit.Stop v.0.9.7 - Max Smirnov 2024
+ import { app } from "../../scripts/app.js";
++import { VUE_ONLY } from "./VueControls.js";
+ 
+ class MXStop
+ {
+@@ -106,6 +107,11 @@ class MXStop
+         {
+             return [ (this.properties.showOutputText && this.outputs && this.outputs.length) ? LiteGraph.NODE_TEXT_SIZE * (this.outputs[0].name.length+5) * 0.6 + 140 : 140, LiteGraph.NODE_SLOT_HEIGHT*1.3 ];
+         }
++
++        // Nodes 2.0 draws no title buttons: the run button as a widget.
++        const runButton = this.node.addWidget("button", "run", null, () => app.queuePrompt(0), VUE_ONLY);
++        runButton.label = "\u25B6 Run (stops here)";
++        runButton.serialize = false;
+     }
+ }
+ 
+diff --git a/js/VueControls.js b/js/VueControls.js
+new file mode 100644
+index 0000000..05a6b39
+--- /dev/null
++++ b/js/VueControls.js
+@@ -0,0 +1,72 @@
++// ComfyUI.mxToolkit.VueControls - Max Smirnov 2025
++// Controls for Nodes 2.0 (Vue nodes), which never call onDrawForeground or the
++// node mouse handlers. They are widgets shown only on Vue nodes, so the classic
++// canvas drawing stays unchanged.
++
++export const VUE_ONLY = { surfaces: { canvas: "never", vueNode: "shown", panel: "never" } };
++
++// A DOM widget holding a canvas. draw(ctx, width, height) paints it; pointer
++// handlers get the point in the canvas's own pixels.
++export function addCanvasControl(node, name, minHeight, draw, handlers)
++{
++    const container = document.createElement("div");
++    container.style.cssText = `position:relative;width:100%;height:100%;min-height:${minHeight}px`;
++    const canvas = document.createElement("canvas");
++    canvas.dataset.mx = name;
++    canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:pointer";
++    container.append(canvas);
++
++    const redraw = () =>
++    {
++        const width = canvas.clientWidth;
++        const height = canvas.clientHeight;
++        if (!width || !height) return;
++        const ratio = window.devicePixelRatio || 1;
++        if (canvas.width !== Math.round(width*ratio)) canvas.width = Math.round(width*ratio);
++        if (canvas.height !== Math.round(height*ratio)) canvas.height = Math.round(height*ratio);
++        const ctx = canvas.getContext("2d");
++        ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
++        ctx.clearRect(0, 0, width, height);
++        draw(ctx, width, height);
++    };
++    new ResizeObserver(redraw).observe(canvas);
++
++    const local = (e) =>
++    {
++        const rect = canvas.getBoundingClientRect();
++        return { x: (e.clientX-rect.left)/rect.width*canvas.clientWidth, y: (e.clientY-rect.top)/rect.height*canvas.clientHeight, width: canvas.clientWidth, height: canvas.clientHeight };
++    };
++    canvas.addEventListener("pointerdown", (e) =>
++    {
++        if (e.button !== 0) return;
++        if (handlers.down(e, local(e)) === false) return;
++        canvas.setPointerCapture(e.pointerId);
++        e.preventDefault();
++    });
++    canvas.addEventListener("pointermove", (e) => { if (canvas.hasPointerCapture(e.pointerId)) handlers.move(e, local(e)); });
++    const release = (e) =>
++    {
++        if (!canvas.hasPointerCapture(e.pointerId)) return;
++        canvas.releasePointerCapture(e.pointerId);
++        handlers.up(e);
++    };
++    canvas.addEventListener("pointerup", release);
++    canvas.addEventListener("pointercancel", release);
++    if (handlers.dblclick) canvas.addEventListener("dblclick", (e) => handlers.dblclick(e, local(e)));
++
++    const widget = node.addDOMWidget(name, "mx_control", container, { ...VUE_ONLY, serialize: false, hideOnZoom: false, getMinHeight: () => minHeight });
++    widget.serialize = false;
++    return redraw;
++}
++
++// The node-space event the classic handlers expect, for a point at fractions
++// (fx, fy) of the area they map onto.
++export function nodeEvent(node, e, fx, fy, shiftLeft, shiftRight)
++{
++    return {
++        canvasX: node.pos[0] + shiftLeft + fx*(node.size[0]-shiftRight-shiftLeft),
++        canvasY: node.pos[1] + shiftLeft + fy*(node.size[1]-shiftLeft-shiftLeft),
++        shiftKey: e.shiftKey,
++        ctrlKey: e.ctrlKey
++    };
++}

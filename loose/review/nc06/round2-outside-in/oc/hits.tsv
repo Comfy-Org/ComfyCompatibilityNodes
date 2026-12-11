@@ -1,0 +1,6 @@
+C5	browser_tests/tests/vueNodes/interactions/node/domWidgetDrag.spec.ts:13	test	const node = window.app!.graph.nodes.find(
+C5	browser_tests/tests/vueNodes/interactions/node/domWidgetDrag.spec.ts:29	test	const { canvas } = window.app!
+C1.jsdoc-not-export	src/lib/litegraph/src/LGraphCanvas.gesture.test.ts:1412	test	const PAST_A: Point = [125, 70]
+C10	src/lib/litegraph/src/LGraphCanvas.gesture.test.ts	test	file changed under src/lib/litegraph
+C10	src/lib/litegraph/src/LGraphCanvas.ts	prod	file changed under src/lib/litegraph
+C10	src/lib/litegraph/src/__fixtures__/canvasHarness.ts	test	file changed under src/lib/litegraph

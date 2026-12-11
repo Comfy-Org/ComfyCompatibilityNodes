@@ -1,0 +1,183 @@
+From 2658382cdfc1b25c608c7f3ba4b6e1c7b905a468 Mon Sep 17 00:00:00 2001
+From: benjcooley <benjcooley@gmail.com>
+Date: Thu, 10 Dec 2026 13:30:42 -0800
+Subject: [PATCH 43/45] test: start every acceptance backend from the same
+ input files
+
+serve.sh only created input/, so a backend kept whatever earlier runs
+had uploaded. Layout shard 1 reused the packs backend and saw
+AlekPet's Paint_*.png and Pose_*.png, while shards 2 and 3 started
+empty, so Image Saver and Inspire rows passed or failed by shard.
+
+serve.sh now replaces input/ with browser_tests/assets/nodes2Acceptance/input
+on every start, and run.sh stops the packs backend after the packs
+project and serves layout shard 1 again, like the other shards. The
+seeded image's name sorts before the packs' and the suite's uploads, so it
+stays the default of every image combo.
+---
+ .../nodes2Acceptance/input/0-survey-input.png | Bin 0 -> 132 bytes
+ .../tests/nodes2Acceptance/README.md          |   2 +-
+ scripts/nodes2-acceptance/run.sh              |  20 +++++++--
+ scripts/nodes2-acceptance/runner.test.ts      |  39 ++++++++++++++++++
+ scripts/nodes2-acceptance/serve.sh            |   4 +-
+ 5 files changed, 60 insertions(+), 5 deletions(-)
+ create mode 100644 browser_tests/assets/nodes2Acceptance/input/0-survey-input.png
+
+diff --git a/browser_tests/assets/nodes2Acceptance/input/0-survey-input.png b/browser_tests/assets/nodes2Acceptance/input/0-survey-input.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..063dc98794f5d3ad749a6ad21b8429ee16993c09
+GIT binary patch
+literal 132
+zcmeAS@N?(olHy`uVBq!ia0vp^4j|0I1SD0tpLGH$Z%-G;kcwMx&l~bGFz_%h@LK=H
+m>&9LdnF)5{j3j}^(+u)<jG51BedYj-W$<+Mb6Mw<&;$Va%ND)>
+
+literal 0
+HcmV?d00001
+
+diff --git a/browser_tests/tests/nodes2Acceptance/README.md b/browser_tests/tests/nodes2Acceptance/README.md
+index 6f82faae7c..916d0ab698 100644
+--- a/browser_tests/tests/nodes2Acceptance/README.md
++++ b/browser_tests/tests/nodes2Acceptance/README.md
+@@ -105,7 +105,7 @@ PLAYWRIGHT_TEST_URL=http://127.0.0.1:18462 PLAYWRIGHT_SETUP_API_URL=http://127.0
+   --reporter=line,./browser_tests/reporters/nodes2AcceptanceReporter.ts
+ ```
+ 
+-`serve.sh <port> <backend folder> <frontend build> [packs...]` copies `tools/devtools` into the backend and waits for a successful HTTP response from its child process. It rejects occupied ports and live pidfiles without stopping their processes. Failed or interrupted startup stops the child it launched. After successful startup, `kill $(cat <backend folder>/server.pid)` stops that backend. Run one worker per backend.
++`serve.sh <port> <backend folder> <frontend build> [packs...]` copies `tools/devtools` into the backend, replaces its `input` folder with the files in `browser_tests/assets/nodes2Acceptance/input`, and waits for a successful HTTP response from its child process. It rejects occupied ports and live pidfiles without stopping their processes. Failed or interrupted startup stops the child it launched. After successful startup, `kill $(cat <backend folder>/server.pid)` stops that backend. Run one worker per backend. `run.sh` starts every backend this way, so each starts from the same input files whatever earlier runs uploaded; the first layout shard restarts the packs backend once the packs project is done, so it does not see that project's uploads either.
+ 
+ ## Reports
+ 
+diff --git a/scripts/nodes2-acceptance/run.sh b/scripts/nodes2-acceptance/run.sh
+index a0d7707ebe..e211e44988 100755
+--- a/scripts/nodes2-acceptance/run.sh
++++ b/scripts/nodes2-acceptance/run.sh
+@@ -79,6 +79,17 @@ serve() {
+   startup_pid=""
+ }
+ 
++stop_server() {
++  local backend=$1 pid kept_pid kept=()
++  pid="$(cat "$backend/server.pid")"
++  kill "$pid" 2>/dev/null || true
++  while kill -0 "$pid" 2>/dev/null; do sleep 0.2; done
++  for kept_pid in ${servers[@]+"${servers[@]}"}; do
++    [[ $kept_pid == "$pid" ]] || kept+=("$kept_pid")
++  done
++  servers=(${kept[@]+"${kept[@]}"})
++}
++
+ run_project() {
+   local project=$1 port=$2 backend=$3
+   shift 3
+@@ -120,7 +131,7 @@ run_layout_shards() {
+     local port=$((packs_port + (shard - 1) * 10))
+     local backend
+     backend="$(shard_backend "$shard")"
+-    [[ $shard == 1 ]] || serve "$port" "$backend" "$prod_build" "${packs[@]}"
++    serve "$port" "$backend" "$prod_build" "${packs[@]}"
+     LOG_NAME="nodes2-acceptance-layout-$shard" run_project nodes2-acceptance-layout "$port" "$backend" --shard="$shard/$layout_shards" &
+     shard_pids+=("$!")
+   done
+@@ -160,8 +171,11 @@ if wants packs || wants layout; then
+     ln -sfn "$(cd "$compat_pack" && pwd)" "$packs_backend/custom_nodes/ComfyCompatibilityNodes"
+     packs+=(ComfyCompatibilityNodes)
+   fi
+-  serve "$packs_port" "$packs_backend" "$prod_build" "${packs[@]}"
+-  if wants packs; then run_project nodes2-acceptance-packs "$packs_port" "$packs_backend" || status=$?; fi
++  if wants packs; then
++    serve "$packs_port" "$packs_backend" "$prod_build" "${packs[@]}"
++    run_project nodes2-acceptance-packs "$packs_port" "$packs_backend" || status=$?
++    stop_server "$packs_backend"
++  fi
+   if wants layout; then run_layout_shards; fi
+ fi
+ if [[ -n $inputs_pid ]]; then wait "$inputs_pid" || status=$?; fi
+diff --git a/scripts/nodes2-acceptance/runner.test.ts b/scripts/nodes2-acceptance/runner.test.ts
+index 9f69b7d9c2..6cc21e2511 100644
+--- a/scripts/nodes2-acceptance/runner.test.ts
++++ b/scripts/nodes2-acceptance/runner.test.ts
+@@ -6,6 +6,7 @@ import {
+   mkdirSync,
+   mkdtempSync,
+   readFileSync,
++  readdirSync,
+   writeFileSync
+ } from 'node:fs'
+ import { resolve } from 'node:path'
+@@ -26,6 +27,13 @@ function fixture() {
+   const scripts = `${root}/scripts/nodes2-acceptance`
+   mkdirSync(scripts, { recursive: true })
+   mkdirSync(`${root}/tools/devtools`, { recursive: true })
++  mkdirSync(`${root}/browser_tests/assets/nodes2Acceptance/input`, {
++    recursive: true
++  })
++  writeFileSync(
++    `${root}/browser_tests/assets/nodes2Acceptance/input/seed.png`,
++    'seed'
++  )
+   mkdirSync(`${root}/bin`)
+   mkdirSync(`${root}/build`)
+   copyFileSync(`${source}/run.sh`, `${scripts}/run.sh`)
+@@ -132,6 +140,28 @@ describe('acceptance runner', () => {
+     expect(ids.every((id) => id.startsWith('2026-11-26_120000-'))).toBe(true)
+   })
+ 
++  it('serves every layout shard afresh, shard 1 included after the packs run', async () => {
++    const f = runnerFixture()
++    f.script(
++      `${f.scripts}/serve.sh`,
++      'mkdir -p "$2"; echo 99999999 >"$2/server.pid"; echo "$1 ${2#$FIXTURE/}" >>"$FIXTURE/serves"'
++    )
++    const run = await result(`${f.scripts}/run.sh`, [], {
++      ...f.env,
++      NODES2_ACCEPTANCE_PROJECTS: 'packs layout',
++      NODES2_ACCEPTANCE_LAYOUT_SHARDS: '2'
++    })
++    expect(run.code).toBe(0)
++    expect(readFileSync(`${f.root}/serves`, 'utf8')).toBe(
++      [
++        '18462 work/packs',
++        '18462 work/packs',
++        '18472 work/packs-shard-2',
++        ''
++      ].join('\n')
++    )
++  })
++
+   it('preserves explicit run and report overrides with a variant', async () => {
+     const f = runnerFixture()
+     const run = await result(`${f.scripts}/run.sh`, [], {
+@@ -274,6 +304,15 @@ describe('acceptance startup', () => {
+     expect(unrelated.kill(0)).toBe(true)
+   })
+ 
++  it('starts the backend from the fixture input files, without earlier uploads', async () => {
++    const f = startupFixture()
++    f.script(`${f.root}/bin/curl`, 'exit 0')
++    mkdirSync(`${f.backend}/input`, { recursive: true })
++    writeFileSync(`${f.backend}/input/Paint_41.png`, 'earlier upload')
++    expect((await result(`${f.scripts}/serve.sh`, f.args, f.env)).code).toBe(0)
++    expect(readdirSync(`${f.backend}/input`)).toEqual(['seed.png'])
++  })
++
+   it('hands off a live child after successful owned-listener readiness', async () => {
+     const f = startupFixture()
+     f.script(`${f.root}/bin/curl`, 'exit 0')
+diff --git a/scripts/nodes2-acceptance/serve.sh b/scripts/nodes2-acceptance/serve.sh
+index 8dddba6a00..0883d5f0f1 100755
+--- a/scripts/nodes2-acceptance/serve.sh
++++ b/scripts/nodes2-acceptance/serve.sh
+@@ -22,7 +22,9 @@ if [[ -f $backend/server.pid ]] && kill -0 "$(cat "$backend/server.pid")" 2>/dev
+   exit 1
+ fi
+ 
+-mkdir -p "$backend"/{custom_nodes,input,output,temp,user}
++mkdir -p "$backend"/{custom_nodes,output,temp,user}
++rm -rf "$backend/input"
++cp -R "$repo_root/browser_tests/assets/nodes2Acceptance/input" "$backend/input"
+ rm -rf "$backend/custom_nodes/ComfyUI_devtools"
+ cp -R "$repo_root/tools/devtools" "$backend/custom_nodes/ComfyUI_devtools"
+ 
+-- 
+2.50.1 (Apple Git-155)
+

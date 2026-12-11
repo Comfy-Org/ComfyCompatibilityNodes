@@ -1,0 +1,65 @@
+diff --git a/src/lib/litegraph/src/LGraphCanvas.gesture.test.ts b/src/lib/litegraph/src/LGraphCanvas.gesture.test.ts
+index 2319844802..45d7ef8bc4 100644
+--- a/src/lib/litegraph/src/LGraphCanvas.gesture.test.ts
++++ b/src/lib/litegraph/src/LGraphCanvas.gesture.test.ts
+@@ -1487,6 +1487,42 @@ describe('LGraphCanvas pointer gestures', () => {
+       }
+     )
+ 
++    it.for([
++      { renderer: 'Vue nodes', vueNodesMode: true, reachedNode: ['pointerup'] },
++      { renderer: 'classic', vueNodesMode: false, reachedNode: [] }
++    ])(
++      '$renderer: a release off every node the canvas holds no press for reaches the node: $reachedNode',
++      ({ vueNodesMode, reachedNode }) => {
++        LiteGraph.vueNodesMode = vueNodesMode
++        const forwarding = forwardingNodeElement()
++
++        forwarding.widgetElement.dispatchEvent(
++          pointerEvent('pointerup', ...EMPTY, { bubbles: true, button: 0 })
++        )
++
++        expect(forwarding.reachedNode).toEqual(reachedNode)
++      }
++    )
++
++    it('Vue nodes: a press the canvas takes keeps its release, over a node too', () => {
++      LiteGraph.vueNodesMode = true
++      const forwarding = forwardingNodeElement()
++
++      forwarding.widgetElement.dispatchEvent(
++        pointerEvent('pointerdown', ...EMPTY, {
++          bubbles: true,
++          button: 0,
++          buttons: 1
++        })
++      )
++      forwarding.widgetElement.dispatchEvent(
++        pointerEvent('pointerup', ...A_BODY, { bubbles: true, button: 0 })
++      )
++
++      expect(forwarding.reachedNode).toEqual([])
++      expect(canvas.pointer.isDown).toBe(false)
++    })
++
+     it('Vue nodes contextmenu forward still selects the node and stops there', () => {
+       LiteGraph.vueNodesMode = true
+       const forwarding = forwardingNodeElement()
+diff --git a/src/lib/litegraph/src/LGraphCanvas.ts b/src/lib/litegraph/src/LGraphCanvas.ts
+index a2d082846b..79307940e7 100644
+--- a/src/lib/litegraph/src/LGraphCanvas.ts
++++ b/src/lib/litegraph/src/LGraphCanvas.ts
+@@ -4240,12 +4240,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
+     this._finishDragZoom()
+ 
+     this.adjustMouseEvent(e)
+-    if (
+-      LiteGraph.vueNodesMode &&
+-      !pointer.isDown &&
+-      graph.getNodeOnPos(e.canvasX, e.canvasY, this.visible_nodes)
+-    )
+-      return
++    if (LiteGraph.vueNodesMode && !pointer.isDown) return
+ 
+     const now = LiteGraph.getTime()
+     e.click_time = now - this.last_mouseclick

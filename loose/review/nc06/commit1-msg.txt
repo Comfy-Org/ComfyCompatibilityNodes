@@ -1,0 +1,17 @@
+fix: let presses in a DOM widget with onPointerDown reach its Vue node
+
+WidgetDOM stopped every pointer event in its subtree, so no press
+inside a DOM widget could reach the Vue node's drag handling.
+
+On classic, a DOM widget whose element hands its presses to the canvas
+takes part in the canvas gesture through onPointerDown, and
+VideoHelperSuite's callback uses that to make its video preview a drag
+handle. Nodes 2.0 never calls a DOM widget's onPointerDown, so
+WidgetDOM now uses its presence as the signal: it stops pointer events
+only for widgets without it, and presses inside a widget with it reach
+the Vue node. Every other DOM widget (text boxes, paint widgets) keeps
+its presses as before.
+
+Across the 59 pinned custom-node packs, only VideoHelperSuite sets
+onPointerDown on a DOM widget, and only on its video previews to make
+them drag handles. No core DOM widget sets it.

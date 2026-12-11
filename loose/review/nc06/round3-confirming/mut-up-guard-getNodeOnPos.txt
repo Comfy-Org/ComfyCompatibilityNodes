@@ -1,0 +1,37 @@
+
+ RUN  v5.0.5 /Users/ben/popbot/workspaces/comfyui-frontend/dirk-dirk4-rev2-in
+
+ ❯ |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts (112 tests | 1 failed) 555ms
+   ❯ LGraphCanvas pointer gestures (99)
+     ❯ press an extension forwards from DOM over a node (8)
+       × Vue nodes: the release of a declined press reaches the node off its bounds 9ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > press an extension forwards from DOM over a node > Vue nodes: the release of a declined press reaches the node off its bounds
+AssertionError: expected [ 'pointerdown' ] to deeply equal [ 'pointerdown', 'pointerup' ]
+
+- Expected
++ Received
+
+  [
+    "pointerdown",
+-   "pointerup",
+  ]
+
+ ❯ src/lib/litegraph/src/LGraphCanvas.gesture.test.ts:1511:38
+    1509|       )
+    1510|
+    1511|       expect(forwarding.reachedNode).toEqual(['pointerdown', 'pointeru…
+       |                                      ^
+    1512|     })
+    1513|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  1 failed | 118 passed (119)
+   Start at  10:01:42
+   Duration  5.17s (transform 29%, import 29%, setup 25%, environment 10%, tests 7%)
+

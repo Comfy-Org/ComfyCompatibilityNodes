@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Run A #9: build 11 on suite aae2026d62, packs + layout, pack integration-h (no rgthree), after rest.sh.
+set -uo pipefail
+work=/Users/ben/popbot/workspaces/dirk4/work
+suite=/Users/ben/popbot/workspaces/comfyui-frontend/dirk-dirk4-runA9
+pack=/Users/ben/popbot/workspaces/dirk4/ccn/integration-h
+
+until grep -q "^=== rest done" "$work/rest.out" 2>/dev/null; do sleep 30; done
+while [ -e /Users/ben/popbot/workspaces/dirk5/work/pw.lock ] || [ -e "$work/pw.lock" ] || pgrep -qf "playwright test"; do sleep 20; done
+mkdir "$work/pw.lock" || { echo "lock taken"; exit 1; }
+trap 'git -C "$suite" checkout -q pnpm-lock.yaml 2>/dev/null; rm -rf "$work/pw.lock"' EXIT
+cd "$suite"
+echo "start $(date +%T) suite $(git rev-parse --short=10 HEAD) build dist-integration-11 pack $(git -C "$pack" rev-parse --short HEAD)"
+COMFYUI_DIR=/Users/ben/popbot/workspaces/comfyui/dirk4-integration \
+COMFYUI_PYTHON=$HOME/comfy/ComfyUI/.venv/bin/python \
+NODES2_ACCEPTANCE_PROJECTS="packs layout" \
+NODES2_ACCEPTANCE_PACKS_PORT=18694 \
+NODES2_ACCEPTANCE_LAYOUT_SHARDS=3 \
+NODES2_ACCEPTANCE_PROD_BUILD="$work/dist-integration-11" \
+NODES2_ACCEPTANCE_COMPAT_PACK="$pack" \
+NODES2_ACCEPTANCE_REPORT_DIR="$work/runA-9" \
+  bash scripts/nodes2-acceptance/run.sh
+echo "exit $? $(date +%T)"

@@ -1,0 +1,297 @@
+diff --git a/browser_tests/tests/vueNodes/interactions/node/domWidgetDrag.spec.ts b/browser_tests/tests/vueNodes/interactions/node/domWidgetDrag.spec.ts
+new file mode 100644
+index 0000000000..49a27c7031
+--- /dev/null
++++ b/browser_tests/tests/vueNodes/interactions/node/domWidgetDrag.spec.ts
+@@ -0,0 +1,82 @@
++import {
++  comfyExpect as expect,
++  comfyPageFixture as test
++} from '@e2e/fixtures/ComfyPage'
++
++test.describe(
++  'Dragging a node from a DOM widget',
++  { tag: '@vue-nodes' },
++  () => {
++    test.beforeEach(async ({ comfyPage }) => {
++      await comfyPage.page.evaluate(() => {
++        const node = window.app!.graph.nodes.find(
++          ({ type }) => type === 'CheckpointLoaderSimple'
++        )
++        if (!node) throw new Error('Load Checkpoint is missing')
++        const handle = document.createElement('div')
++        handle.setAttribute('aria-label', 'drag-handle')
++        const handleWidget = node.addDOMWidget(
++          'drag-handle',
++          'preview',
++          handle,
++          {
++            serialize: false,
++            getMinHeight: () => 60
++          }
++        )
++        handleWidget.onPointerDown = () => true
++        const { canvas } = window.app!
++        handle.addEventListener('pointerdown', (e) =>
++          canvas.processMouseDown(e)
++        )
++        handle.addEventListener('pointerup', (e) => canvas.processMouseUp(e))
++
++        const textarea = document.createElement('textarea')
++        textarea.setAttribute('aria-label', 'notes')
++        node.addDOMWidget('notes', 'notes', textarea, {
++          serialize: false,
++          getMinHeight: () => 60
++        })
++      })
++    })
++
++    test('a DOM widget with onPointerDown that forwards to the canvas drags its node', async ({
++      comfyPage
++    }) => {
++      const node = await comfyPage.vueNodes.getFixtureByTitle('Load Checkpoint')
++      const ref = await comfyPage.nodeOps.getNodeRefById('4')
++      const before = await ref.getProperty<[number, number]>('pos')
++      const box = await node.widgetRow('drag-handle').boundingBox()
++      if (!box) throw new Error('drag-handle row has no box')
++      const start = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
++
++      await comfyPage.canvasOps.dragAndDrop(start, {
++        x: start.x + 120,
++        y: start.y + 80
++      })
++
++      const scale = await comfyPage.canvasOps.getScale()
++      const after = await ref.getProperty<[number, number]>('pos')
++      expect(after[0] - before[0]).toBeCloseTo(120 / scale, -1)
++      expect(after[1] - before[1]).toBeCloseTo(80 / scale, -1)
++    })
++
++    test('a DOM widget without onPointerDown keeps its drags', async ({
++      comfyPage
++    }) => {
++      const node = await comfyPage.vueNodes.getFixtureByTitle('Load Checkpoint')
++      const ref = await comfyPage.nodeOps.getNodeRefById('4')
++      const before = await ref.getProperty<[number, number]>('pos')
++      const box = await node.widgetRow('notes').boundingBox()
++      if (!box) throw new Error('notes row has no box')
++      const start = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
++
++      await comfyPage.canvasOps.dragAndDrop(start, {
++        x: start.x + 120,
++        y: start.y + 80
++      })
++
++      expect(await ref.getProperty<[number, number]>('pos')).toEqual(before)
++    })
++  }
++)
+diff --git a/src/lib/litegraph/src/LGraphCanvas.gesture.test.ts b/src/lib/litegraph/src/LGraphCanvas.gesture.test.ts
+index 091e3eae70..2319844802 100644
+--- a/src/lib/litegraph/src/LGraphCanvas.gesture.test.ts
++++ b/src/lib/litegraph/src/LGraphCanvas.gesture.test.ts
+@@ -1409,0 +1410,97 @@ describe('LGraphCanvas pointer gestures', () => {
++
++  describe('press an extension forwards from DOM over a node', () => {
++    function forwardingNodeElement() {
++      const nodeElement = document.createElement('div')
++      const widgetElement = document.createElement('div')
++      nodeElement.append(widgetElement)
++      document.body.append(nodeElement)
++      onTestFinished(() => nodeElement.remove())
++
++      const reachedNode: string[] = []
++      for (const type of ['pointerdown', 'pointerup', 'contextmenu'])
++        nodeElement.addEventListener(type, () => reachedNode.push(type))
++      widgetElement.addEventListener('pointerdown', (e) =>
++        canvas.processMouseDown(e)
++      )
++      widgetElement.addEventListener('contextmenu', (e) =>
++        canvas.processMouseDown(e)
++      )
++      widgetElement.addEventListener('pointerup', (e) =>
++        canvas.processMouseUp(e)
++      )
++      canvas.visible_nodes = [...graph.nodes]
++      return { widgetElement, reachedNode }
++    }
++
++    it.for([
++      {
++        press: 'Vue nodes primary',
++        vueNodesMode: true,
++        button: 0,
++        buttons: 1,
++        reachedNode: ['pointerdown', 'pointerup'],
++        canvasHeldPress: false,
++        selected: []
++      },
++      {
++        press: 'Vue nodes middle',
++        vueNodesMode: true,
++        button: 1,
++        buttons: 4,
++        reachedNode: [],
++        canvasHeldPress: true,
++        selected: []
++      },
++      {
++        press: 'classic primary',
++        vueNodesMode: false,
++        button: 0,
++        buttons: 1,
++        reachedNode: [],
++        canvasHeldPress: true,
++        selected: ['A']
++      }
++    ])(
++      '$press press reaches the node: $reachedNode',
++      ({
++        vueNodesMode,
++        button,
++        buttons,
++        reachedNode,
++        canvasHeldPress,
++        selected
++      }) => {
++        LiteGraph.vueNodesMode = vueNodesMode
++        const forwarding = forwardingNodeElement()
++        const options = { bubbles: true, button }
++
++        forwarding.widgetElement.dispatchEvent(
++          pointerEvent('pointerdown', ...A_BODY, { ...options, buttons })
++        )
++        expect(canvas.pointer.isDown).toBe(canvasHeldPress)
++        forwarding.widgetElement.dispatchEvent(
++          pointerEvent('pointerup', ...A_BODY, options)
++        )
++
++        expect(forwarding.reachedNode).toEqual(reachedNode)
++        expect(selectedTitles(canvas)).toEqual(selected)
++      }
++    )
++
++    it('Vue nodes contextmenu forward still selects the node and stops there', () => {
++      LiteGraph.vueNodesMode = true
++      const forwarding = forwardingNodeElement()
++
++      forwarding.widgetElement.dispatchEvent(
++        new MouseEvent('contextmenu', {
++          bubbles: true,
++          button: 2,
++          clientX: A_BODY[0],
++          clientY: A_BODY[1]
++        })
++      )
++
++      expect(forwarding.reachedNode).toEqual([])
++      expect(selectedTitles(canvas)).toEqual(['A'])
++    })
++  })
+diff --git a/src/lib/litegraph/src/LGraphCanvas.ts b/src/lib/litegraph/src/LGraphCanvas.ts
+index 6cfc73b7c5..a2d082846b 100644
+--- a/src/lib/litegraph/src/LGraphCanvas.ts
++++ b/src/lib/litegraph/src/LGraphCanvas.ts
+@@ -2830 +2830,4 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
+-      this._processPrimaryButton(e, node)
++      if (this._processPrimaryButton(e, node) === 'declined') {
++        pointer.reset()
++        return
++      }
+@@ -2897 +2900 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
+-  ) {
++  ): 'declined' | undefined {
+@@ -2967,0 +2971 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
++        if (LiteGraph.vueNodesMode) return 'declined'
+@@ -3205,4 +3208,0 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
+-    if (LiteGraph.vueNodesMode) {
+-      return
+-    }
+-
+@@ -4242,0 +4243,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
++    if (
++      LiteGraph.vueNodesMode &&
++      !pointer.isDown &&
++      graph.getNodeOnPos(e.canvasX, e.canvasY, this.visible_nodes)
++    )
++      return
+diff --git a/src/lib/litegraph/src/__fixtures__/canvasHarness.ts b/src/lib/litegraph/src/__fixtures__/canvasHarness.ts
+index f9a82155c2..25a369651b 100644
+--- a/src/lib/litegraph/src/__fixtures__/canvasHarness.ts
++++ b/src/lib/litegraph/src/__fixtures__/canvasHarness.ts
+@@ -15,0 +16 @@ export type PointerEventOptions = Modifiers & {
++  bubbles?: boolean
+diff --git a/src/renderer/extensions/vueNodes/widgets/components/WidgetDOM.test.ts b/src/renderer/extensions/vueNodes/widgets/components/WidgetDOM.test.ts
+index e795bea95b..46853a8f65 100644
+--- a/src/renderer/extensions/vueNodes/widgets/components/WidgetDOM.test.ts
++++ b/src/renderer/extensions/vueNodes/widgets/components/WidgetDOM.test.ts
+@@ -6 +6 @@ import { render, screen } from '@testing-library/vue'
+-import { beforeEach, describe, expect, it, vi } from 'vitest'
++import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+@@ -38 +38,5 @@ function addRootNode(): LGraphNode {
+-function resolveDomWidgetOn(host: LGraphNode, element: HTMLElement) {
++function resolveDomWidgetOn(
++  host: LGraphNode,
++  element: HTMLElement,
++  hooks: { onPointerDown?: () => boolean } = {}
++) {
+@@ -40 +44,3 @@ function resolveDomWidgetOn(host: LGraphNode, element: HTMLElement) {
+-    node === host ? { node, widget: { element, name: 'dom' } } : undefined
++    node === host
++      ? { node, widget: { element, name: 'dom', ...hooks } }
++      : undefined
+@@ -49 +55,4 @@ describe('WidgetDOM', () => {
+-  function mountWithWidget(domElement: HTMLElement) {
++  function mountWithWidget(
++    domElement: HTMLElement,
++    hooks: { onPointerDown?: () => boolean } = {}
++  ) {
+@@ -51 +60 @@ describe('WidgetDOM', () => {
+-    resolveDomWidgetOn(host, domElement)
++    resolveDomWidgetOn(host, domElement, hooks)
+@@ -147,0 +157,29 @@ describe('WidgetDOM', () => {
++
++  const POINTER_EVENTS = ['pointerdown', 'pointermove', 'pointerup']
++
++  it.for([
++    {
++      title:
++        'passes pointer events on to the node when the widget has onPointerDown',
++      hooks: { onPointerDown: () => true },
++      expected: POINTER_EVENTS
++    },
++    {
++      title: 'keeps pointer events inside a widget without onPointerDown',
++      hooks: {},
++      expected: []
++    }
++  ])('$title', ({ hooks, expected }) => {
++    const hosted = document.createElement('div')
++    mountWithWidget(hosted, hooks)
++    const received: string[] = []
++    const listening = new AbortController()
++    onTestFinished(() => listening.abort())
++    for (const type of POINTER_EVENTS)
++      document.addEventListener(type, () => received.push(type), listening)
++
++    for (const type of POINTER_EVENTS)
++      hosted.dispatchEvent(new PointerEvent(type, { bubbles: true }))
++
++    expect(received).toEqual(expected)
++  })
+diff --git a/src/renderer/extensions/vueNodes/widgets/components/WidgetDOM.vue b/src/renderer/extensions/vueNodes/widgets/components/WidgetDOM.vue
+index 2ee6f795b6..b0238e157e 100644
+--- a/src/renderer/extensions/vueNodes/widgets/components/WidgetDOM.vue
++++ b/src/renderer/extensions/vueNodes/widgets/components/WidgetDOM.vue
+@@ -45,0 +46,4 @@ watch(owner, mountWidgetElement, { flush: 'post' })
++
++function keepPointerInWidget(event: PointerEvent) {
++  if (!findDOMWidget()?.onPointerDown) event.stopPropagation()
++}
+@@ -51,3 +55,3 @@ watch(owner, mountWidgetElement, { flush: 'post' })
+-    @pointerdown.stop
+-    @pointermove.stop
+-    @pointerup.stop
++    @pointerdown="keepPointerInWidget"
++    @pointermove="keepPointerInWidget"
++    @pointerup="keepPointerInWidget"

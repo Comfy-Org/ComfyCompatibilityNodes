@@ -1,0 +1,10 @@
+path: /Users/ben/popbot/workspaces/dirk4/work/rmbg-patch2
+HEAD: 4d738d23aef4dbdd2951fa0fc1d454dcef19ca61
+branch: HEAD
+origin: /Users/ben/popbot/workspaces/dirk4/work/rmbg-src
+git-dir: /Users/ben/popbot/workspaces/dirk4/work/rmbg-patch2/.git
+subject: Bump version to 3.3.1 and update dependencies (AI Lab, 2026-11-16)
+
+recent commits:
+4d738d2 2026-11-16 AI Lab Bump version to 3.3.1 and update dependencies
+local commits: 1 (in commits/)

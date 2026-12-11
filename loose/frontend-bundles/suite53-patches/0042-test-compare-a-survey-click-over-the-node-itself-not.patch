@@ -1,0 +1,310 @@
+From b80cb2cbb656ba2eee05a009a8578e237e6045d0 Mon Sep 17 00:00:00 2001
+From: benjcooley <benjcooley@gmail.com>
+Date: Thu, 10 Dec 2026 13:23:16 -0800
+Subject: [PATCH 42/45] test: compare a survey click over the node itself, not
+ its padded crop
+
+A probe diffed the node's crop padded by 16 px, the margin kept for
+the saved screenshots. On the 960 px radiance Viewer that margin takes
+in the Crystools CPU and RAM bars, which repaint every 0.5 s, so a
+sample of 20 px or more read as a classic response and flipped the row
+to "Control does nothing". The probe now diffs the node rectangle
+clamped to the viewport; the saved images keep the margin. Popups,
+menus and dialogs outside the node are still caught by the popup and
+node-state checks, not by pixels.
+
+The clamp now trims a rectangle that starts off the left or top edge
+to the part on screen. The RadianceViewer baseline entry (FRONT-5123)
+described that noise as a misplaced control and is removed.
+---
+ .../fixtures/data/nodes2LayoutBaseline.json   |  8 ---
+ .../fixtures/helpers/nodes2LayoutSurvey.ts    | 50 ++++----------
+ .../helpers/nodes2SurveySteps.test.ts         | 68 ++++++++++++++++++-
+ .../fixtures/helpers/nodes2SurveySteps.ts     | 42 ++++++++++++
+ .../tests/nodes2Acceptance/README.md          |  2 +-
+ 5 files changed, 123 insertions(+), 47 deletions(-)
+
+diff --git a/browser_tests/fixtures/data/nodes2LayoutBaseline.json b/browser_tests/fixtures/data/nodes2LayoutBaseline.json
+index 8c108aa0b4..26cac83e1c 100644
+--- a/browser_tests/fixtures/data/nodes2LayoutBaseline.json
++++ b/browser_tests/fixtures/data/nodes2LayoutBaseline.json
+@@ -1309,14 +1309,6 @@
+       "summary": "Not a problem: the click does nothing on either renderer; the pack adds its paint widget late, so the change lands on a different click each run.",
+       "ticket": null
+     },
+-    {
+-      "pack": "radiance",
+-      "type": "RadianceViewer",
+-      "kind": "noResponse",
+-      "status": "broken",
+-      "summary": "The viewer click lands on a differently placed control.",
+-      "ticket": "FRONT-5123"
+-    },
+     {
+       "pack": "radiance",
+       "type": "RadianceWrite",
+diff --git a/browser_tests/fixtures/helpers/nodes2LayoutSurvey.ts b/browser_tests/fixtures/helpers/nodes2LayoutSurvey.ts
+index efea2efba1..87656c4347 100644
+--- a/browser_tests/fixtures/helpers/nodes2LayoutSurvey.ts
++++ b/browser_tests/fixtures/helpers/nodes2LayoutSurvey.ts
+@@ -14,9 +14,12 @@ import { drawingFound, hookDrawing } from '@e2e/fixtures/helpers/hookDrawing'
+ import { legacyWidgetRow } from '@e2e/fixtures/helpers/legacyWidgetRow'
+ import { TestIds } from '@e2e/fixtures/selectors'
+ import {
++  differingPixels,
+   probeEachTarget,
++  responseClip,
+   timed,
+-  unavailableProbe
++  unavailableProbe,
++  viewportClip
+ } from '@e2e/fixtures/helpers/nodes2SurveySteps'
+ import type {
+   ClientBox,
+@@ -50,7 +53,6 @@ const DRAW_HOOKS = ['onDrawForeground', 'onDrawBackground'] as const
+ const NODE_ORIGIN = [80, 120] as const
+ const SETUP_TIMER_MAX_DELAY_MS = 1_000
+ const IMAGE_PADDING = 16
+-const PIXEL_TOLERANCE = 24
+ const POPUP_SELECTOR = [
+   '.litecontextmenu',
+   '.graphdialog',
+@@ -681,20 +683,8 @@ async function hookCallsDuringRedraw(comfyPage: ComfyPage, id: NodeId) {
+   })
+ }
+ 
+-function viewportClip(comfyPage: ComfyPage, rect: ClientBox) {
+-  const viewport = comfyPage.page.viewportSize()!
+-  const x = Math.max(0, Math.floor(rect.x - IMAGE_PADDING))
+-  const y = Math.max(0, Math.floor(rect.y - IMAGE_PADDING))
+-  const width = Math.min(
+-    viewport.width - x,
+-    Math.ceil(rect.width + IMAGE_PADDING * 2)
+-  )
+-  const height = Math.min(
+-    viewport.height - y,
+-    Math.ceil(rect.height + IMAGE_PADDING * 2)
+-  )
+-  return width > 0 && height > 0 ? { x, y, width, height } : null
+-}
++const imageClip = (comfyPage: ComfyPage, rect: ClientBox) =>
++  viewportClip(rect, comfyPage.page.viewportSize()!, IMAGE_PADDING)
+ 
+ function saveImage(image: Buffer, relativePath: string) {
+   const file = path.join(REPORT_DIR, relativePath)
+@@ -724,7 +714,7 @@ export async function measureSurveyNode(
+   classic?: NodeMeasure
+ ): Promise<NodeMeasure> {
+   const measure = await measureInPage(comfyPage, id)
+-  const clip = measure.rect && viewportClip(comfyPage, measure.rect)
++  const clip = measure.rect && imageClip(comfyPage, measure.rect)
+   if (!measure.rendered || !measure.rect || !clip)
+     return { ...NOT_RENDERED, ...measure, errors }
+   const vue = await surveyUsesVueNodes(comfyPage)
+@@ -830,22 +820,6 @@ function opened(before: readonly string[], after: readonly string[]) {
+   })
+ }
+ 
+-function differingPixels(a: Buffer, b: Buffer) {
+-  const before = decodePngBuffer(a)
+-  const after = decodePngBuffer(b)
+-  if (before.rgba.length !== after.rgba.length)
+-    return before.width * before.height
+-  let count = 0
+-  for (let offset = 0; offset < before.rgba.length; offset += 4) {
+-    const delta =
+-      Math.abs(before.rgba[offset] - after.rgba[offset]) +
+-      Math.abs(before.rgba[offset + 1] - after.rgba[offset + 1]) +
+-      Math.abs(before.rgba[offset + 2] - after.rgba[offset + 2])
+-    if (delta > PIXEL_TOLERANCE) count++
+-  }
+-  return count
+-}
+-
+ async function bodyRect(
+   comfyPage: ComfyPage,
+   id: NodeId,
+@@ -920,14 +894,13 @@ export async function probeNode(
+   await comfyPage.nextFrame()
+   const target = await targetRect(comfyPage, id, probe.target)
+   const placed = await measureInPage(comfyPage, id)
+-  const clip = placed.rect && viewportClip(comfyPage, placed.rect)
++  const viewport = comfyPage.page.viewportSize()!
++  const clip = placed.rect && responseClip(placed.rect, viewport)
+   if (!target || !clip)
+     return unavailableProbe(probe, 'Target has no visible rectangle')
+   const x = target.x + target.width * probe.x
+   const y = target.y + target.height * probe.y
+-  const viewport = comfyPage.page.viewportSize()
+   if (
+-    !viewport ||
+     !Number.isFinite(x) ||
+     !Number.isFinite(y) ||
+     x < 0 ||
+@@ -972,7 +945,10 @@ export async function probeNode(
+       popups: opened(popupsBefore, popupsAfter),
+       popupImage: saveImage(await comfyPage.page.screenshot(), popupImagePath)
+     }),
+-    pixels: differingPixels(imageBefore, imageAfter)
++    pixels: differingPixels(
++      decodePngBuffer(imageBefore),
++      decodePngBuffer(imageAfter)
++    )
+   }
+ }
+ 
+diff --git a/browser_tests/fixtures/helpers/nodes2SurveySteps.test.ts b/browser_tests/fixtures/helpers/nodes2SurveySteps.test.ts
+index 0174fdd4e7..a6c94e096d 100644
+--- a/browser_tests/fixtures/helpers/nodes2SurveySteps.test.ts
++++ b/browser_tests/fixtures/helpers/nodes2SurveySteps.test.ts
+@@ -1,7 +1,14 @@
+ import { describe, expect, it, vi } from 'vitest'
+ 
+-import { probeEachTarget, timed } from '@e2e/fixtures/helpers/nodes2SurveySteps'
++import type { DecodedImage } from '@e2e/fixtures/helpers/decodedImage'
++import {
++  differingPixels,
++  probeEachTarget,
++  responseClip,
++  timed
++} from '@e2e/fixtures/helpers/nodes2SurveySteps'
+ import type {
++  ClientBox,
+   ElapsedMs,
+   ProbeTarget
+ } from '@e2e/reporters/nodes2Acceptance/layout'
+@@ -94,3 +101,62 @@ describe('probeEachTarget', () => {
+     ])
+   })
+ })
++
++describe('responseClip', () => {
++  const viewport = { width: 200, height: 160 }
++  const node: ClientBox = { x: 40, y: 50, width: 100, height: 60 }
++
++  function page(paint: (x: number, y: number) => boolean): DecodedImage {
++    const rgba = Buffer.alloc(viewport.width * viewport.height * 4, 255)
++    for (let y = 0; y < viewport.height; y++)
++      for (let x = 0; x < viewport.width; x++)
++        if (paint(x, y))
++          rgba.fill(
++            0,
++            (y * viewport.width + x) * 4,
++            (y * viewport.width + x) * 4 + 3
++          )
++    return { ...viewport, rgba }
++  }
++
++  function screenshot(image: DecodedImage, clip: ClientBox): DecodedImage {
++    const rgba = Buffer.alloc(clip.width * clip.height * 4)
++    for (let row = 0; row < clip.height; row++)
++      image.rgba.copy(
++        rgba,
++        row * clip.width * 4,
++        ((clip.y + row) * image.width + clip.x) * 4,
++        ((clip.y + row) * image.width + clip.x + clip.width) * 4
++      )
++    return { width: clip.width, height: clip.height, rgba }
++  }
++
++  function repaintedPixels(after: DecodedImage) {
++    const clip = responseClip(node, viewport)!
++    return differingPixels(
++      screenshot(
++        page(() => false),
++        clip
++      ),
++      screenshot(after, clip)
++    )
++  }
++
++  it('stays quiet when only a bar in the band just above the node repaints', () => {
++    const monitorBar = page((x, y) => y >= 38 && y < 46 && x >= 100 && x < 150)
++
++    expect(repaintedPixels(monitorBar)).toBe(0)
++  })
++
++  it('counts a redraw inside the node', () => {
++    const insideNode = page((x, y) => y >= 70 && y < 80 && x >= 60 && x < 70)
++
++    expect(repaintedPixels(insideNode)).toBe(100)
++  })
++
++  it('keeps to the part of the node inside the viewport', () => {
++    expect(
++      responseClip({ x: -20, y: 140, width: 100, height: 60 }, viewport)
++    ).toEqual({ x: 0, y: 140, width: 80, height: 20 })
++  })
++})
+diff --git a/browser_tests/fixtures/helpers/nodes2SurveySteps.ts b/browser_tests/fixtures/helpers/nodes2SurveySteps.ts
+index 40612b6060..ca2af2ed1a 100644
+--- a/browser_tests/fixtures/helpers/nodes2SurveySteps.ts
++++ b/browser_tests/fixtures/helpers/nodes2SurveySteps.ts
+@@ -1,9 +1,51 @@
++import type { DecodedImage } from '@e2e/fixtures/helpers/decodedImage'
+ import type {
++  ClientBox,
+   ElapsedMs,
+   ProbeOutcome,
+   ProbeTarget
+ } from '@e2e/reporters/nodes2Acceptance/layout'
+ 
++interface Viewport {
++  width: number
++  height: number
++}
++
++const PIXEL_TOLERANCE = 24
++
++/** The screen area of `rect`, grown by `padding` on every side, that lies inside the viewport. */
++export function viewportClip(
++  rect: ClientBox,
++  viewport: Viewport,
++  padding = 0
++): ClientBox | null {
++  const x = Math.max(0, Math.floor(rect.x - padding))
++  const y = Math.max(0, Math.floor(rect.y - padding))
++  const width =
++    Math.min(viewport.width, Math.ceil(rect.x + rect.width + padding)) - x
++  const height =
++    Math.min(viewport.height, Math.ceil(rect.y + rect.height + padding)) - y
++  return width > 0 && height > 0 ? { x, y, width, height } : null
++}
++
++/** The area a probe compares before and after its click: the node itself, without the padding of the saved images. */
++export const responseClip = (rect: ClientBox, viewport: Viewport) =>
++  viewportClip(rect, viewport)
++
++export function differingPixels(before: DecodedImage, after: DecodedImage) {
++  if (before.rgba.length !== after.rgba.length)
++    return before.width * before.height
++  let count = 0
++  for (let offset = 0; offset < before.rgba.length; offset += 4) {
++    const delta =
++      Math.abs(before.rgba[offset] - after.rgba[offset]) +
++      Math.abs(before.rgba[offset + 1] - after.rgba[offset + 1]) +
++      Math.abs(before.rgba[offset + 2] - after.rgba[offset + 2])
++    if (delta > PIXEL_TOLERANCE) count++
++  }
++  return count
++}
++
+ /** Runs one survey phase and adds its time to `elapsedMs`, even if it throws. */
+ export async function timed<T>(
+   elapsedMs: ElapsedMs | undefined,
+diff --git a/browser_tests/tests/nodes2Acceptance/README.md b/browser_tests/tests/nodes2Acceptance/README.md
+index 89aeb452ab..6f82faae7c 100644
+--- a/browser_tests/tests/nodes2Acceptance/README.md
++++ b/browser_tests/tests/nodes2Acceptance/README.md
+@@ -160,7 +160,7 @@ Each flag is a measurement against Litegraph:
+ - **Drawing clipped**: a canvas widget draws outside the strip Nodes 2.0 gives it.
+ - **Content cut off**: a widget row extends past the node's edge.
+ - **Node drawing missing**: the pack's node draw hook paints on Litegraph, and Nodes 2.0 never calls it and shows nothing similar there. A hook shared by most node types (the app's preview background, or a pack wrapper such as WD14-Tagger's status tag on every type) counts as the node's own only if calling it draws something, as it does when it wraps the node's own hook.
+-- **Control does nothing, Control behaves differently**: the same click changes something on Litegraph and nothing, or something else, on Nodes 2.0.
++- **Control does nothing, Control behaves differently**: the same click changes something on Litegraph and nothing, or something else, on Nodes 2.0. A click counts as changing something when it changes the node's widget values, properties, mode, title or slots, opens a popup, menu, dialog or page, or repaints at least 20 pixels of the node itself. Pixels outside the node are not compared, so a live display just outside the node, such as the Crystools CPU and RAM bars, cannot count as a response; the saved screenshots keep a 16 px margin.
+ 
+ ## Changing the tests
+ 
+-- 
+2.50.1 (Apple Git-155)
+

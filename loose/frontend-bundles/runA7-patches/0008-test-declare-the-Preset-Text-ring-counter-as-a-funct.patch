@@ -1,0 +1,26 @@
+From ab23423416520970e178b7d16b79f47af96d3cbd Mon Sep 17 00:00:00 2001
+From: benjcooley <benjcooley@gmail.com>
+Date: Wed, 9 Dec 2026 23:13:00 -0800
+Subject: [PATCH 08/15] test: declare the Preset Text ring counter as a
+ function
+
+---
+ .../tests/nodes2Acceptance/packs.customScripts.spec.ts          | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/browser_tests/tests/nodes2Acceptance/packs.customScripts.spec.ts b/browser_tests/tests/nodes2Acceptance/packs.customScripts.spec.ts
+index 38c88d4fd9..4db80a6ef3 100644
+--- a/browser_tests/tests/nodes2Acceptance/packs.customScripts.spec.ts
++++ b/browser_tests/tests/nodes2Acceptance/packs.customScripts.spec.ts
+@@ -130,7 +130,7 @@ for (const renderer of PACK_RENDERERS) {
+         const { presetId, encodeId } =
+           await addPresetTextWithMissingPreset(comfyPage)
+         const area = padRect(await nodeScreenRect(comfyPage, presetId), 4)
+-        const ringPixels = async (nodeId: NodeId) => {
++        async function ringPixels(nodeId: NodeId) {
+           const node = padRect(await nodeScreenRect(comfyPage, nodeId), 4)
+           return (
+             (await countColour(
+-- 
+2.50.1 (Apple Git-155)
+

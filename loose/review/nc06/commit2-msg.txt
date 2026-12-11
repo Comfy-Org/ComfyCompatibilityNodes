@@ -1,0 +1,31 @@
+fix: in Vue mode, don't capture or stop a press the canvas declines
+
+On Nodes 2.0 the canvas declines a primary press on a node: the node's
+own Vue handler owns that gesture. But processMouseDown still captured
+the pointer and stopped the event, so a press an extension hands the
+canvas from DOM (VideoHelperSuite's video preview calls
+_mousedown_callback) never reached the Vue node, and the node could not
+be dragged by its preview.
+
+The decline is the existing Vue-mode branch for a 'node' target in
+_processPrimaryButton (moved there from _processNodeClick, its only
+caller), which now returns 'declined'. processMouseDown then resets the
+pointer, which releases the capture, and does not stop the event.
+Everything else it does for the press is unchanged.
+
+The release follows from that: in Vue mode, processMouseUp still
+processes a release when the canvas holds no press, but no longer stops
+it. So the release of a declined press reaches the Vue node wherever it
+lands, including off the node's stored bounds, which lag the pointer
+during a drag, and a node capturing input (mxToolkit's sliders) still
+gets onMouseUp.
+
+Two of core's own forwards can reach the declined branch
+(useNodePointerInteractions with node interaction off over overlapping
+nodes, and SubgraphIoPanel), and the canvas did nothing with those
+presses before either. Classic, and middle-button and context-menu
+presses, are unchanged.
+
+This touches src/lib/litegraph: two private methods and the press and
+release handlers in LGraphCanvas, with no new fields or methods. It
+also drops two comments in _processPrimaryButton.

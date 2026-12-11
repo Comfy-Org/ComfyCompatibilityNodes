@@ -1,0 +1,287 @@
+From d297d544c78fb3ac21025004357147f2cdd30991 Mon Sep 17 00:00:00 2001
+From: benjcooley <benjcooley@gmail.com>
+Date: Thu, 10 Dec 2026 13:17:47 -0800
+Subject: [PATCH 41/45] test: skip the KJNodes help row as KIJAI WILL FIX
+
+kijai ships the KJNodes help fix himself (Ben, 10 Dec), so the row is
+not work for us, but the only skip label was WON'T FIX, which says the
+opposite. KIJAI WILL FIX is now a second skip label, each label spelled
+in one place, and the KJNodes help row carries it. The acceptance page
+shows the row as SKIP and counts the labels apart under the summary
+("Skipped: N WON'T FIX, 1 KIJAI WILL FIX"). A baseline skip with any
+other text is still rejected.
+---
+ .../nodes2Acceptance/acceptancePage.test.ts   | 32 +++++++++++++++++++
+ .../nodes2Acceptance/acceptancePage.ts        | 23 ++++++++++++-
+ .../nodes2Acceptance/layoutBaseline.ts        | 10 +++---
+ .../nodes2Acceptance/layoutGallery.test.ts    | 27 +++++++++-------
+ .../nodes2Acceptance/requirements.ts          | 23 +++++++++++--
+ .../tests/nodes2Acceptance/README.md          |  2 +-
+ 6 files changed, 95 insertions(+), 22 deletions(-)
+
+diff --git a/browser_tests/reporters/nodes2Acceptance/acceptancePage.test.ts b/browser_tests/reporters/nodes2Acceptance/acceptancePage.test.ts
+index 6a27cf23e5..67a1dd461a 100644
+--- a/browser_tests/reporters/nodes2Acceptance/acceptancePage.test.ts
++++ b/browser_tests/reporters/nodes2Acceptance/acceptancePage.test.ts
+@@ -140,6 +140,13 @@ describe('acceptanceItems', () => {
+       broken({ punted: "WON'T FIX: minor" }),
+       'SKIP',
+       false
++    ],
++    [
++      'left for kijai to fix',
++      true,
++      broken({ punted: 'KIJAI WILL FIX: kijai ships it' }),
++      'SKIP',
++      false
+     ]
+   ] as const)(
+     'keeps a known broken node on the page when it is %s',
+@@ -274,6 +281,31 @@ describe('renderAcceptance', () => {
+     expect(html).toContain('Cause: <a href="#NC-01">NC-01</a>')
+   })
+ 
++  it("counts KIJAI WILL FIX skips apart from WON'T FIX ones, and fails any other unmet row", () => {
++    const entry = broken({ punted: 'KIJAI WILL FIX: kijai ships it' })
++    const html = renderAcceptance(
++      [
++        section(PACKS, [
++          row('fail', { text: 'won’t fix', punted: "WON'T FIX: minor" }),
++          row('fail', {
++            text: 'kijai will fix',
++            punted: 'KIJAI WILL FIX: kijai ships it'
++          }),
++          row('fail', { text: 'still to do', priority: 'NICE' })
++        ])
++      ],
++      [nodeRun(true, [entry])],
++      [entry],
++      ['main abc'],
++      'now'
++    )
++
++    expect(html).toContain("Skipped: 1 WON'T FIX, 2 KIJAI WILL FIX.")
++    expect(html).toMatch(
++      /<tr class="overall"><td>All tests<\/td><td>4<\/td><td class="pass">0<\/td><td class="fail">1<\/td><td>0<\/td><td>3<\/td>/
++    )
++  })
++
+   it('leaves a category marked unreliable out of the totals and the verdict, and says why', () => {
+     const html = renderAcceptance(
+       [
+diff --git a/browser_tests/reporters/nodes2Acceptance/acceptancePage.ts b/browser_tests/reporters/nodes2Acceptance/acceptancePage.ts
+index 621fe1c1a7..08aaf87428 100644
+--- a/browser_tests/reporters/nodes2Acceptance/acceptancePage.ts
++++ b/browser_tests/reporters/nodes2Acceptance/acceptancePage.ts
+@@ -9,7 +9,14 @@ import type {
+   TriagedNode
+ } from '@e2e/reporters/nodes2Acceptance/layoutBaseline'
+ import type { Row, Section } from '@e2e/reporters/nodes2Acceptance/report'
+-import type { Priority } from '@e2e/reporters/nodes2Acceptance/requirements'
++import {
++  SKIP_LABELS,
++  skipLabelOf
++} from '@e2e/reporters/nodes2Acceptance/requirements'
++import type {
++  Priority,
++  SkipLabel
++} from '@e2e/reporters/nodes2Acceptance/requirements'
+ 
+ type Outcome = 'PASS' | 'FAIL' | 'NO RESULT' | 'SKIP'
+ 
+@@ -20,6 +27,7 @@ interface Item {
+   note?: string
+   priority?: Priority
+   outcome: Outcome
++  skippedAs?: SkipLabel
+   blocks: boolean
+   detail: string
+   ticket?: string
+@@ -87,6 +95,7 @@ function rowItem(section: string, row: Row): Item[] {
+       text: row.description,
+       priority: priority ?? 'TBD',
+       outcome,
++      skippedAs: punted && outcome === 'SKIP' ? skipLabelOf(punted) : undefined,
+       blocks:
+         outcome !== 'PASS' && outcome !== 'SKIP' && (required || customNode),
+       detail:
+@@ -137,6 +146,8 @@ function knownBrokenItem(
+   const reasons = [
+     ...new Set(entries.flatMap((entry) => (entry.punted ? [entry.punted] : [])))
+   ]
++  const skippedAs =
++    outcome === 'SKIP' && reasons.length ? skipLabelOf(reasons[0]) : undefined
+   const detail = {
+     PASS: `Fixed: ${summaries.join(' ')}`,
+     FAIL: [...new Set(stillBroken.map((entry) => entry.summary))].join(' '),
+@@ -154,6 +165,7 @@ function knownBrokenItem(
+     text: type,
+     note: usersNote(triaged?.node.cloudUsers),
+     outcome,
++    skippedAs,
+     blocks: outcome === 'FAIL' || outcome === 'NO RESULT',
+     detail,
+     ticket: tickets.join(', ') || undefined,
+@@ -453,6 +465,14 @@ ${table}`
+ ${table}`
+ }
+ 
++function skipsHtml(items: Item[]) {
++  const counts = SKIP_LABELS.map(
++    (label) =>
++      `${items.filter((item) => item.skippedAs === label).length} ${label}`
++  )
++  return `<p>Skipped: ${escapeHtml(counts.join(', '))}.</p>`
++}
++
+ const notCountedRow = (category: string) =>
+   `<tr class="not-counted"><td>${escapeHtml(category)}</td><td colspan="5">Not counted: unreliable this run</td></tr>`
+ 
+@@ -539,6 +559,7 @@ figcaption { font-size: 10pt; color: #555; }
+ ${allCategories.map((entry) => (unreliable.has(entry.category) ? notCountedRow(entry.category) : totalsRow(entry))).join('\n')}
+ <tr class="overall">${totalsRow(overall).slice(4)}
+ </table>
++${skipsHtml(items.filter((item) => !unreliable.has(item.category)))}
+ <p>The categories are those of the <a href="https://app.notion.com/p/41d6d73d365081dd807ff7e3623109a8">acceptance criteria page</a>. Each pack lists its feature tests and then its node types the layout survey found broken, with Litegraph and Nodes 2.0 screenshots; a fixed node shows PASS and a node the team accepts shows SKIP. The input and performance categories list every required (MUST or SHOULD) criterion and any other test that fails. Criteria the team removed or exempted under the GTM gate are not counted.</p>
+ ${issuesHtml(items)}
+ ${CATEGORY_ORDER.map((category) =>
+diff --git a/browser_tests/reporters/nodes2Acceptance/layoutBaseline.ts b/browser_tests/reporters/nodes2Acceptance/layoutBaseline.ts
+index a1df34b12f..e779d9edb2 100644
+--- a/browser_tests/reporters/nodes2Acceptance/layoutBaseline.ts
++++ b/browser_tests/reporters/nodes2Acceptance/layoutBaseline.ts
+@@ -7,8 +7,8 @@ import {
+   couldDetect,
+   layoutFindings
+ } from '@e2e/reporters/nodes2Acceptance/layout'
+-import { WONT_FIX } from '@e2e/reporters/nodes2Acceptance/requirements'
+-import type { WontFix } from '@e2e/reporters/nodes2Acceptance/requirements'
++import { isPunted } from '@e2e/reporters/nodes2Acceptance/requirements'
++import type { Punted } from '@e2e/reporters/nodes2Acceptance/requirements'
+ 
+ export interface BaselineEntry {
+   pack: string
+@@ -17,7 +17,7 @@ export interface BaselineEntry {
+   status: 'broken' | 'by-design'
+   summary: string
+   ticket?: string | null
+-  punted?: WontFix
++  punted?: Punted
+   causes?: string[]
+ }
+ 
+@@ -64,9 +64,7 @@ function isBaselineEntry(value: unknown): value is BaselineEntry {
+     FINDING_KINDS.has(entry.kind) &&
+     (entry.status === 'broken' || entry.status === 'by-design') &&
+     typeof entry.summary === 'string' &&
+-    (entry.punted === undefined ||
+-      (typeof entry.punted === 'string' &&
+-        entry.punted.startsWith(WONT_FIX))) &&
++    (entry.punted === undefined || isPunted(entry.punted)) &&
+     (entry.causes === undefined ||
+       (Array.isArray(entry.causes) &&
+         entry.causes.every((code) => typeof code === 'string')))
+diff --git a/browser_tests/reporters/nodes2Acceptance/layoutGallery.test.ts b/browser_tests/reporters/nodes2Acceptance/layoutGallery.test.ts
+index 6630ea09bb..0c3f448a53 100644
+--- a/browser_tests/reporters/nodes2Acceptance/layoutGallery.test.ts
++++ b/browser_tests/reporters/nodes2Acceptance/layoutGallery.test.ts
+@@ -199,18 +199,23 @@ describe('readBaseline', () => {
+     ).toThrow('Invalid baseline entries')
+   })
+ 
+-  it('rejects a skip that is not a decision not to fix', () => {
+-    expect(
+-      readBaseline({
+-        entries: [entry({ punted: "WON'T FIX: minor (Ben, 1 Dec)" })]
+-      })
+-    ).toEqual([entry({ punted: "WON'T FIX: minor (Ben, 1 Dec)" })])
+-    expect(() =>
+-      readBaseline({
+-        entries: [{ ...entry(), punted: 'fixed by the upstream patch' }]
+-      })
+-    ).toThrow('Invalid baseline entries')
++  it.for([
++    "WON'T FIX: minor (Ben, 1 Dec)",
++    'KIJAI WILL FIX: kijai ships the fix (Ben, 10 Dec)'
++  ] as const)('accepts the skip %s', (punted) => {
++    expect(readBaseline({ entries: [entry({ punted })] })).toEqual([
++      entry({ punted })
++    ])
+   })
++
++  it.for(['fixed by the upstream patch', 'KIJAI WILL FIX someday'])(
++    'rejects the skip %s, which is neither label',
++    (punted) => {
++      expect(() => readBaseline({ entries: [{ ...entry(), punted }] })).toThrow(
++        'Invalid baseline entries'
++      )
++    }
++  )
+ })
+ 
+ describe('surveyTotals', () => {
+diff --git a/browser_tests/reporters/nodes2Acceptance/requirements.ts b/browser_tests/reporters/nodes2Acceptance/requirements.ts
+index a64780f656..c07575b7fb 100644
+--- a/browser_tests/reporters/nodes2Acceptance/requirements.ts
++++ b/browser_tests/reporters/nodes2Acceptance/requirements.ts
+@@ -6,10 +6,26 @@ export interface TestRef {
+ 
+ export type Priority = 'MUST' | 'SHOULD' | 'NICE' | 'TBD'
+ 
+-export const WONT_FIX = "WON'T FIX: "
++const WONT_FIX = "WON'T FIX"
++const KIJAI_WILL_FIX = 'KIJAI WILL FIX'
+ 
+ /** A decision not to fix: "WON'T FIX: <reason> (<who decided>, <date>)". */
+-export type WontFix = `${typeof WONT_FIX}${string}`
++type WontFix = `${typeof WONT_FIX}: ${string}`
++
++/** A fix kijai ships in KJNodes: "KIJAI WILL FIX: <reason> (<who decided>, <date>)". */
++type KijaiWillFix = `${typeof KIJAI_WILL_FIX}: ${string}`
++
++export type Punted = WontFix | KijaiWillFix
++
++export const SKIP_LABELS = [WONT_FIX, KIJAI_WILL_FIX] as const
++
++export type SkipLabel = (typeof SKIP_LABELS)[number]
++
++export const skipLabelOf = (reason: string): SkipLabel | undefined =>
++  SKIP_LABELS.find((label) => reason.startsWith(`${label}: `))
++
++export const isPunted = (reason: unknown): reason is Punted =>
++  typeof reason === 'string' && skipLabelOf(reason) !== undefined
+ 
+ export interface Requirement {
+   group: string
+@@ -20,7 +36,7 @@ export interface Requirement {
+   priority?: Priority
+   ticket?: string
+   notGating?: string
+-  punted?: WontFix
++  punted?: Punted
+   nodeTypes?: string[]
+   causes?: string[]
+ }
+@@ -853,6 +869,7 @@ const PACKS: Requirement[] = [
+     nodeTypes: ['BlockifyMask'],
+     priority: 'SHOULD',
+     ticket: 'FRONT-4446',
++    punted: 'KIJAI WILL FIX: kijai ships the fix in KJNodes (Ben, 10 Dec)',
+     tests: [t('clicking the centre of the help "?" opens the node description')]
+   },
+   {
+diff --git a/browser_tests/tests/nodes2Acceptance/README.md b/browser_tests/tests/nodes2Acceptance/README.md
+index 692c64f22e..89aeb452ab 100644
+--- a/browser_tests/tests/nodes2Acceptance/README.md
++++ b/browser_tests/tests/nodes2Acceptance/README.md
+@@ -130,7 +130,7 @@ nodes2-acceptance-report/
+ - **Broken custom nodes (layout survey):** every node the baseline records as broken, always surveyed and always listed. FAIL while broken, PASS once fixed, SKIP once the team accepts the difference, NO RESULT if this run could not measure it. New differences appear as NO RESULT, needing triage, until they are added to the baseline.
+ - **Node inputs, Performance:** every required (MUST or SHOULD) criterion, passing or not, and any other test that fails.
+ 
+-A row blocks shipping, and is red, when a required criterion fails or has no result, or a popular custom node has a bug. Failing custom node rows show the node's Litegraph and Nodes 2.0 screenshots. Criteria the review removed, and items the GTM gate exempts, are not listed. A skip is a decision not to fix: to skip a custom node difference (SKIP), add `"punted": "WON'T FIX: <reason> (<who decided>, <date>)"` to its `broken` baseline entry, or the same text as `punted` on its criterion in `requirements.ts`. Any other skip is work still to do.
++A row blocks shipping, and is red, when a required criterion fails or has no result, or a popular custom node has a bug. Failing custom node rows show the node's Litegraph and Nodes 2.0 screenshots. Criteria the review removed, and items the GTM gate exempts, are not listed. A skip is a decision not to fix, or a fix kijai ships in KJNodes himself: to skip a custom node difference (SKIP), add `"punted": "WON'T FIX: <reason> (<who decided>, <date>)"` or `"punted": "KIJAI WILL FIX: <reason> (<who decided>, <date>)"` to its `broken` baseline entry, or the same text as `punted` on its criterion in `requirements.ts`. The page counts the two labels apart under the summary, for example "Skipped: 6 WON'T FIX, 1 KIJAI WILL FIX". Any other skip is work still to do.
+ 
+ In `report.html`:
+ 
+-- 
+2.50.1 (Apple Git-155)
+

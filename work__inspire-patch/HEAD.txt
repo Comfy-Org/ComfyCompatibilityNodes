@@ -1,0 +1,11 @@
+path: /Users/ben/popbot/workspaces/dirk4/work/inspire-patch
+HEAD: 8cb9f852fb810e5a9148b13dc7976b34a188705d
+branch: HEAD
+origin: /Users/ben/popbot/workspaces/comfyui-frontend/dirk-dirk4-runA9/temp/nodes2-acceptance/packs/custom_nodes/ComfyUI-Inspire-Pack
+git-dir: /Users/ben/popbot/workspaces/dirk4/work/inspire-patch/.git
+subject: Don't throw when the frontend clears LoadImage //Inspire's image (Comfy Compatibility, 2026-12-10)
+
+recent commits:
+8cb9f85 2026-12-10 Comfy Compatibility Don't throw when the frontend clears LoadImage //Inspire's image
+2f36f94 2026-12-01 Dr.Lt.Data fixed: Load Image Batch From Dir, Load Image List From Dir - files that are not pictures were taken with pillow_jxl installed, and a folder named like a picture stopped the node (#288)
+local commits: 2 (in commits/)

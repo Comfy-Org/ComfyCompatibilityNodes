@@ -1,0 +1,40 @@
+
+ RUN  v5.0.5 /Users/ben/popbot/workspaces/comfyui-frontend/dirk-dirk4-rev2-in
+
+stderr | src/renderer/extensions/vueNodes/widgets/components/WidgetDOM.test.ts > WidgetDOM > passes pointer events on to the node wh…
+[Vue warn]: injection "Symbol(pinia)" not found.
+
+ ❯ |frontend| src/renderer/extensions/vueNodes/widgets/components/WidgetDOM.test.ts (7 tests | 1 failed) 96ms
+   ❯ WidgetDOM (7)
+     × passes pointer events on to the node wh… 13ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |frontend| src/renderer/extensions/vueNodes/widgets/components/WidgetDOM.test.ts > WidgetDOM > passes pointer events on to the node wh…
+AssertionError: expected [ 'pointerdown', 'pointerup' ] to deeply equal [ 'pointerdown', 'pointermove', …(1) ]
+
+- Expected
++ Received
+
+  [
+    "pointerdown",
+-   "pointermove",
+    "pointerup",
+  ]
+
+ ❯ src/renderer/extensions/vueNodes/widgets/components/WidgetDOM.test.ts:184:22
+    182|       hosted.dispatchEvent(new PointerEvent(type, { bubbles: true }))
+    183|
+    184|     expect(received).toEqual(expected)
+       |                      ^
+    185|   })
+    186| })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  1 failed | 118 passed (119)
+   Start at  10:03:15
+   Duration  3.70s (setup 30%, import 27%, transform 21%, environment 13%, tests 9%)
+

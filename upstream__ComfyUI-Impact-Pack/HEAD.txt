@@ -1,0 +1,10 @@
+path: /Users/ben/popbot/workspaces/dirk4/upstream/ComfyUI-Impact-Pack
+HEAD: 33df2097ed893156a8e2465a0eade094b0316240
+branch: HEAD
+origin: /Users/ben/popbot/workspaces/comfyui-frontend/comfyui-frontend-nodes2-acceptance/temp/nodes2-acceptance/packs/custom_nodes/ComfyUI-Impact-Pack
+git-dir: /Users/ben/popbot/workspaces/dirk4/upstream/ComfyUI-Impact-Pack/.git
+subject: bump version to 9.0.1 (Dr.Lt.Data, 2026-11-19)
+
+recent commits:
+33df209 2026-11-19 Dr.Lt.Data bump version to 9.0.1
+local commits: 1 (in commits/)

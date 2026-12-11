@@ -1,0 +1,17 @@
+path: /Users/ben/popbot/workspaces/dirk4/upstream/ComfyUI-KJNodes
+HEAD: 7e3db9e2f50d5ac05dfe1d317fdd8baaf10c6365
+branch: HEAD
+origin: https://github.com/kijai/ComfyUI-KJNodes
+git-dir: /Users/ben/popbot/workspaces/dirk4/upstream/ComfyUI-KJNodes/.git
+subject: Fix possible hotkey issue on ModelPreviewOverride (kijai, 2026-12-08)
+
+recent commits:
+7e3db9e 2026-12-08 kijai Fix possible hotkey issue on ModelPreviewOverride
+ec4924d 2026-12-07 kijai Fix autogrow restore
+a0fc6e4 2026-12-06 kijai Fix cycle error when a bypassed Get node feeds its own Set node (#804)
+8b9eba8 2026-12-05 Jukka Seppänen Merge pull request #803 from SantaiSampaiSelesai/points-editor-max-resolution
+d6bb92d 2026-12-05 SantaiSampaiSelesai Points Editor: allow width/height up to MAX_RESOLUTION
+e44b59e 2026-12-04 kijai Fix FastPreview -node in latest frontend
+bd3d392 2026-12-04 kijai ModelPreviewOverride: Pick limited frames evenly when using TAEs
+a3e7a0e 2026-12-01 kijai cleanup previous
+local commits: 0

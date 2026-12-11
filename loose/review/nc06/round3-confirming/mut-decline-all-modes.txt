@@ -1,0 +1,5008 @@
+
+ RUN  v5.0.5 /Users/ben/popbot/workspaces/comfyui-frontend/dirk-dirk4-rev2-in
+
+stderr | src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > node > cancel while dragging keeps and finalizes the moved position
+Pointer cancel!
+
+ ❯ |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts (112 tests | 28 failed) 500ms
+   ❯ LGraphCanvas pointer gestures (99)
+     ❯ node (24)
+       × a plain click replacing the selection reports these onSelectionChange payloads 28ms
+       × a shift click adding a node reports these onSelectionChange payloads 9ms
+       × click selects on release without moving in panning mode 5ms
+       × click selects on release without moving in select mode 5ms
+       × press brings an unpinned node to front before release 3ms
+       × press leaves a pinned node in place 7ms
+       × drag past the drift threshold selects and moves the node 4ms
+       × shows the grabbing cursor only while dragging 6ms
+       × drag moves every selected node 6ms
+       × quick movement within the drift threshold stays a click 6ms
+       × slow movement within the drift threshold stays a click 5ms
+       × currently emits onNodeMoved for a far release that did not move the node 5ms
+       × does not release a node when the pointerup ends a link gesture from its slot 9ms
+       × starts a link drag from an output slot 4ms
+       × two clicks inside the double-click window fire the double-click callbacks once 4ms
+       × right press on a selected node keeps the multi-selection 4ms
+       × cancel while dragging keeps and finalizes the moved position 8ms
+     ❯ group (14)
+       × node click leaves selected_group untouched 10ms
+     ❯ slot click (7)
+       × clicking an output selects its links and clears the canvas selection 6ms
+       × clicking an input selects its links and clears the canvas selection 6ms
+     ❯ empty canvas (7)
+       × drag pans the canvas and keeps the selection 3ms
+     ❯ interrupted gestures (8)
+       × lost pointer capture while dragging ends the drag where it was 3ms
+       × lost pointer capture does not snap the interrupted drag 3ms
+       × lost pointer capture finalizes an interrupted resize transaction 3ms
+       × finishes cleanup when interrupted drag finalization throws 3ms
+       × unbinding still unbinds when drag finalization throws 3ms
+     ❯ drag zoom (6)
+       × a plain press after an unreleased drag zoom interacts normally 3ms
+     ❯ press an extension forwards from DOM over a node (8)
+       × classic primary: the canvas holds the press: true 3ms
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 28 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > node > a plain click replacing the selection reports these onSelectionChange payloads
+AssertionError: expected [] to deeply equal [ [ LGraphNode{ …(53) } ] ]
+
+- Expected
++ Received
+
+- [
+-   [
+-     LGraphNode {
+-       "_boundingRect": Rectangle [
+-         20,
+-         10,
+-         100,
+-         90,
+-       ],
+-       "_collapsed_width": undefined,
+-       "_concreteInputs": [],
+-       "_concreteOutputs": [],
+-       "_graphScope": {
+-         "owningGraphId": "ac7b3c8f-97bd-4aaa-bc50-df37b99548dd",
+-         "rootGraphId": "ac7b3c8f-97bd-4aaa-bc50-df37b99548dd",
+-       },
+-       "_inputs": [],
+-       "_level": undefined,
+-       "_measuredPos": [
+-         20,
+-         40,
+-       ],
+-       "_outputs": [],
+-       "_relative_id": undefined,
+-       "_renderArea": Rectangle [
+-         16,
+-         6,
+-         110,
+-         99,
+-       ],
+-       "_state": {
+-         "flags": {},
+-         "graphId": "ac7b3c8f-97bd-4aaa-bc50-df37b99548dd",
+-         "id": "1",
+-         "inputs": [],
+-         "mode": 0,
+-         "outputs": [],
+-         "properties": {},
+-         "title": "A",
+-         "titleMode": 0,
+-         "type": "",
+-       },
+-       "_widgetSlotsDirty": true,
+-       "action_call": undefined,
+-       "action_triggered": undefined,
+-       "badges": [],
+-       "block_delete": undefined,
+-       "boxcolor": undefined,
+-       "clip_area": undefined,
+-       "clonable": undefined,
+-       "console": undefined,
+-       "detachedSelected": false,
+-       "exec_version": undefined,
+-       "execute_triggered": undefined,
+-       "freeWidgetSpace": undefined,
+-       "gotFocusAt": undefined,
+-       "graph": {
+-         "config": {},
+-         "definitions": undefined,
+-         "extra": {
+-           "ds": {
+-             "offset": [
+-               0,
+-               0,
+-             ],
+-             "scale": 1,
+-           },
+-           "reroutes": undefined,
+-         },
+-         "floatingLinks": undefined,
+-         "groups": [],
+-         "id": "ac7b3c8f-97bd-4aaa-bc50-df37b99548dd",
+-         "last_link_id": 0,
+-         "last_node_id": 2,
+-         "links": [],
+-         "nodes": [
+-           {
+-             "flags": {},
+-             "id": 1,
+-             "inputs": [],
+-             "mode": 0,
+-             "order": 0,
+-             "outputs": [],
+-             "pos": [
+-               0,
+-               0,
+-             ],
+-             "properties": {},
+-             "showAdvanced": undefined,
+-             "size": [
+-               0,
+-               0,
+-             ],
+-             "title": "A",
+-             "type": "",
+-           },
+-           {
+-             "flags": {},
+-             "id": 2,
+-             "inputs": [],
+-             "mode": 0,
+-             "order": 1,
+-             "outputs": [],
+-             "pos": [
+-               0,
+-               0,
+-             ],
+-             "properties": {},
+-             "showAdvanced": undefined,
+-             "size": [
+-               0,
+-               0,
+-             ],
+-             "title": "B",
+-             "type": "",
+-           },
+-         ],
+-         "revision": 0,
+-         "version": 0.4,
+-       },
+-       "has_errors": undefined,
+-       "ignore_remove": undefined,
+-       "inputs": [],
+-       "last_serialization": undefined,
+-       "locked": undefined,
+-       "lostFocusAt": undefined,
+-       "mouseOver": undefined,
+-       "onDblClick": [Function anonymous],
+-       "onDeselected": [Function anonymous],
+-       "onMouseDown": [Function anonymous],
+-       "onMouseUp": [Function anonymous],
+-       "onSelected": [Function anonymous],
+-       "order": 0,
+-       "outputs": [],
+-       "priority": undefined,
+-       "progress": undefined,
+-       "properties": {},
+-       "properties_info": [],
+-       "redraw_on_mouse": undefined,
+-       "removable": undefined,
+-       "serialize_widgets": undefined,
+-       "strokeStyles": {
+-         "error": [Function _getErrorStrokeStyle],
+-         "selected": [Function _getSelectedStrokeStyle],
+-       },
+-       "title_buttons": [],
+-       "widgets": undefined,
+-       "widgets_start_y": undefined,
+-       "widgets_up": undefined,
+-     },
+-   ],
+- ]
++ []
+
+ ❯ src/lib/litegraph/src/LGraphCanvas.gesture.test.ts:439:26
+    437|         gesture.click(A_BODY, modifiers)
+    438|
+    439|         expect(reported).toEqual(
+       |                          ^
+    440|           emitted.map((titles) => titles.map((title) => byTitle[title]…
+    441|         )
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/28]⎯
+
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > node > a shift click adding a node reports these onSelectionChange payloads
+AssertionError: expected [] to deeply equal [ [ LGraphNode{ …(53) }, …(1) ] ]
+
+- Expected
++ Received
+
+- [
+-   [
+-     LGraphNode {
+-       "_boundingRect": Rectangle [
+-         20,
+-         10,
+-         100,
+-         90,
+-       ],
+-       "_collapsed_width": undefined,
+-       "_concreteInputs": [],
+-       "_concreteOutputs": [],
+-       "_graphScope": {
+-         "owningGraphId": "d75ac66e-6ed3-4dc5-9481-03caecb9e6c5",
+-         "rootGraphId": "d75ac66e-6ed3-4dc5-9481-03caecb9e6c5",
+-       },
+-       "_inputs": [],
+-       "_level": undefined,
+-       "_measuredPos": [
+-         20,
+-         40,
+-       ],
+-       "_outputs": [],
+-       "_relative_id": undefined,
+-       "_renderArea": Rectangle [
+-         16,
+-         6,
+-         110,
+-         99,
+-       ],
+-       "_state": {
+-         "flags": {},
+-         "graphId": "d75ac66e-6ed3-4dc5-9481-03caecb9e6c5",
+-         "id": "1",
+-         "inputs": [],
+-         "mode": 0,
+-         "outputs": [],
+-         "properties": {},
+-         "title": "A",
+-         "titleMode": 0,
+-         "type": "",
+-       },
+-       "_widgetSlotsDirty": true,
+-       "action_call": undefined,
+-       "action_triggered": undefined,
+-       "badges": [],
+-       "block_delete": undefined,
+-       "boxcolor": undefined,
+-       "clip_area": undefined,
+-       "clonable": undefined,
+-       "console": undefined,
+-       "detachedSelected": false,
+-       "exec_version": undefined,
+-       "execute_triggered": undefined,
+-       "freeWidgetSpace": undefined,
+-       "gotFocusAt": undefined,
+-       "graph": {
+-         "config": {},
+-         "definitions": undefined,
+-         "extra": {
+-           "ds": {
+-             "offset": [
+-               0,
+-               0,
+-             ],
+-             "scale": 1,
+-           },
+-           "reroutes": undefined,
+-         },
+-         "floatingLinks": undefined,
+-         "groups": [],
+-         "id": "d75ac66e-6ed3-4dc5-9481-03caecb9e6c5",
+-         "last_link_id": 0,
+-         "last_node_id": 2,
+-         "links": [],
+-         "nodes": [
+-           {
+-             "flags": {},
+-             "id": 1,
+-             "inputs": [],
+-             "mode": 0,
+-             "order": 0,
+-             "outputs": [],
+-             "pos": [
+-               0,
+-               0,
+-             ],
+-             "properties": {},
+-             "showAdvanced": undefined,
+-             "size": [
+-               0,
+-               0,
+-             ],
+-             "title": "A",
+-             "type": "",
+-           },
+-           {
+-             "flags": {},
+-             "id": 2,
+-             "inputs": [],
+-             "mode": 0,
+-             "order": 1,
+-             "outputs": [],
+-             "pos": [
+-               0,
+-               0,
+-             ],
+-             "properties": {},
+-             "showAdvanced": undefined,
+-             "size": [
+-               0,
+-               0,
+-             ],
+-             "title": "B",
+-             "type": "",
+-           },
+-         ],
+-         "revision": 0,
+-         "version": 0.4,
+-       },
+-       "has_errors": undefined,
+-       "ignore_remove": undefined,
+-       "inputs": [],
+-       "last_serialization": undefined,
+-       "locked": undefined,
+-       "lostFocusAt": undefined,
+-       "mouseOver": undefined,
+-       "onDblClick": [Function anonymous],
+-       "onDeselected": [Function anonymous],
+-       "onMouseDown": [Function anonymous],
+-       "onMouseUp": [Function anonymous],
+-       "onSelected": [Function anonymous],
+-       "order": 0,
+-       "outputs": [],
+-       "priority": undefined,
+-       "progress": undefined,
+-       "properties": {},
+-       "properties_info": [],
+-       "redraw_on_mouse": undefined,
+-       "removable": undefined,
+-       "serialize_widgets": undefined,
+-       "strokeStyles": {
+-         "error": [Function _getErrorStrokeStyle],
+-         "selected": [Function _getSelectedStrokeStyle],
+-       },
+-       "title_buttons": [],
+-       "widgets": undefined,
+-       "widgets_start_y": undefined,
+-       "widgets_up": undefined,
+-     },
+-     LGraphNode {
+-       "_boundingRect": Rectangle [
+-         300,
+-         10,
+-         100,
+-         90,
+-       ],
+-       "_collapsed_width": undefined,
+-       "_concreteInputs": [],
+-       "_concreteOutputs": [],
+-       "_graphScope": {
+-         "owningGraphId": "d75ac66e-6ed3-4dc5-9481-03caecb9e6c5",
+-         "rootGraphId": "d75ac66e-6ed3-4dc5-9481-03caecb9e6c5",
+-       },
+-       "_inputs": [],
+-       "_level": undefined,
+-       "_measuredPos": [
+-         300,
+-         40,
+-       ],
+-       "_outputs": [],
+-       "_relative_id": undefined,
+-       "_renderArea": Rectangle [
+-         296,
+-         6,
+-         110,
+-         99,
+-       ],
+-       "_state": {
+-         "flags": {},
+-         "graphId": "d75ac66e-6ed3-4dc5-9481-03caecb9e6c5",
+-         "id": "2",
+-         "inputs": [],
+-         "mode": 0,
+-         "outputs": [],
+-         "properties": {},
+-         "title": "B",
+-         "titleMode": 0,
+-         "type": "",
+-       },
+-       "_widgetSlotsDirty": true,
+-       "action_call": undefined,
+-       "action_triggered": undefined,
+-       "badges": [],
+-       "block_delete": undefined,
+-       "boxcolor": undefined,
+-       "clip_area": undefined,
+-       "clonable": undefined,
+-       "console": undefined,
+-       "detachedSelected": false,
+-       "exec_version": undefined,
+-       "execute_triggered": undefined,
+-       "freeWidgetSpace": undefined,
+-       "gotFocusAt": undefined,
+-       "graph": {
+-         "config": {},
+-         "definitions": undefined,
+-         "extra": {
+-           "ds": {
+-             "offset": [
+-               0,
+-               0,
+-             ],
+-             "scale": 1,
+-           },
+-           "reroutes": undefined,
+-         },
+-         "floatingLinks": undefined,
+-         "groups": [],
+-         "id": "d75ac66e-6ed3-4dc5-9481-03caecb9e6c5",
+-         "last_link_id": 0,
+-         "last_node_id": 2,
+-         "links": [],
+-         "nodes": [
+-           {
+-             "flags": {},
+-             "id": 1,
+-             "inputs": [],
+-             "mode": 0,
+-             "order": 0,
+-             "outputs": [],
+-             "pos": [
+-               0,
+-               0,
+-             ],
+-             "properties": {},
+-             "showAdvanced": undefined,
+-             "size": [
+-               0,
+-               0,
+-             ],
+-             "title": "A",
+-             "type": "",
+-           },
+-           {
+-             "flags": {},
+-             "id": 2,
+-             "inputs": [],
+-             "mode": 0,
+-             "order": 1,
+-             "outputs": [],
+-             "pos": [
+-               0,
+-               0,
+-             ],
+-             "properties": {},
+-             "showAdvanced": undefined,
+-             "size": [
+-               0,
+-               0,
+-             ],
+-             "title": "B",
+-             "type": "",
+-           },
+-         ],
+-         "revision": 0,
+-         "version": 0.4,
+-       },
+-       "has_errors": undefined,
+-       "ignore_remove": undefined,
+-       "inputs": [],
+-       "last_serialization": undefined,
+-       "locked": undefined,
+-       "lostFocusAt": undefined,
+-       "mouseOver": undefined,
+-       "order": 1,
+-       "outputs": [],
+-       "priority": undefined,
+-       "progress": undefined,
+-       "properties": {},
+-       "properties_info": [],
+-       "redraw_on_mouse": undefined,
+-       "removable": undefined,
+-       "serialize_widgets": undefined,
+-       "strokeStyles": {
+-         "error": [Function _getErrorStrokeStyle],
+-         "selected": [Function _getSelectedStrokeStyle],
+-       },
+-       "title_buttons": [],
+-       "widgets": undefined,
+-       "widgets_start_y": undefined,
+-       "widgets_up": undefined,
+-     },
+-   ],
+- ]
++ []
+
+ ❯ src/lib/litegraph/src/LGraphCanvas.gesture.test.ts:439:26
+    437|         gesture.click(A_BODY, modifiers)
+    438|
+    439|         expect(reported).toEqual(
+       |                          ^
+    440|           emitted.map((titles) => titles.map((title) => byTitle[title]…
+    441|         )
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/28]⎯
+
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > node > click selects on release without moving in panning mode
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > node > click selects on release without moving in select mode
+AssertionError: expected [] to deeply equal [ 'A' ]
+
+- Expected
++ Received
+
+- [
+-   "A",
+- ]
++ []
+
+ ❯ src/lib/litegraph/src/LGraphCanvas.gesture.test.ts:454:40
+    452|         gesture.release(A_BODY)
+    453|
+    454|         expect(selectedTitles(canvas)).toEqual(['A'])
+       |                                        ^
+    455|         expect(posOf(a)).toEqual([20, 40])
+    456|         expect(canvas.ds.offset).toEqual([0, 0])
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/28]⎯
+
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > node > press brings an unpinned node to front before release
+AssertionError: expected [] to deeply equal [ 'bringToFront', 'node.onMouseDown' ]
+
+- Expected
++ Received
+
+- [
+-   "bringToFront",
+-   "node.onMouseDown",
+- ]
++ []
+
+ ❯ src/lib/litegraph/src/LGraphCanvas.gesture.test.ts:475:19
+    473|       gesture.press(A_BODY)
+    474|
+    475|       expect(log).toEqual(['bringToFront', 'node.onMouseDown'])
+       |                   ^
+    476|     })
+    477|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/28]⎯
+
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > node > press leaves a pinned node in place
+AssertionError: expected [] to deeply equal [ 'node.onMouseDown' ]
+
+- Expected
++ Received
+
+- [
+-   "node.onMouseDown",
+- ]
++ []
+
+ ❯ src/lib/litegraph/src/LGraphCanvas.gesture.test.ts:483:19
+    481|       gesture.press(A_BODY)
+    482|
+    483|       expect(log).toEqual(['node.onMouseDown'])
+       |                   ^
+    484|     })
+    485|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/28]⎯
+
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > node > drag past the drift threshold selects and moves the node
+AssertionError: expected [] to deeply equal [ 'A' ]
+
+- Expected
++ Received
+
+- [
+-   "A",
+- ]
++ []
+
+ ❯ src/lib/litegraph/src/LGraphCanvas.gesture.test.ts:489:38
+    487|       gesture.drag(A_BODY, FAR)
+    488|
+    489|       expect(selectedTitles(canvas)).toEqual(['A'])
+       |                                      ^
+    490|       expect(posOf(a)).toEqual([40, 70])
+    491|       expect(posOf(b)).toEqual([300, 40])
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/28]⎯
+
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > node > shows the grabbing cursor only while dragging
+AssertionError: expected 'crosshair' to be 'grabbing' // Object.is equality
+
+Expected: "grabbing"
+Received: "crosshair"
+
+ ❯ src/lib/litegraph/src/LGraphCanvas.gesture.test.ts:510:42
+    508|       gesture.press(A_BODY)
+    509|       gesture.move(FAR)
+    510|       expect(canvas.canvas.style.cursor).toBe('grabbing')
+       |                                          ^
+    511|
+    512|       gesture.release(FAR)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/28]⎯
+
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > node > drag moves every selected node
+AssertionError: expected [ 20, 40 ] to deeply equal [ 40, 70 ]
+
+- Expected
++ Received
+
+  [
++   20,
+    40,
+-   70,
+  ]
+
+ ❯ src/lib/litegraph/src/LGraphCanvas.gesture.test.ts:522:24
+    520|       gesture.drag(A_BODY, FAR)
+    521|
+    522|       expect(posOf(a)).toEqual([40, 70])
+       |                        ^
+    523|       expect(posOf(b)).toEqual([320, 70])
+    524|     })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/28]⎯
+
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > node > quick movement within the drift threshold stays a click
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > node > slow movement within the drift threshold stays a click
+AssertionError: expected [] to deeply equal [ 'A' ]
+
+- Expected
++ Received
+
+- [
+-   "A",
+- ]
++ []
+
+ ❯ src/lib/litegraph/src/LGraphCanvas.gesture.test.ts:536:40
+    534|         gesture.release(shifted(A_BODY, NEAR))
+    535|
+    536|         expect(selectedTitles(canvas)).toEqual(['A'])
+       |                                        ^
+    537|         expect(posOf(a)).toEqual([20, 40])
+    538|         expect(log).not.toContain('canvas.onNodeMoved')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/28]⎯
+
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > node > currently emits onNodeMoved for a far release that did not move the node
+AssertionError: expected [] to deeply equal [ 'A' ]
+
+- Expected
++ Received
+
+- [
+-   "A",
+- ]
++ []
+
+ ❯ src/lib/litegraph/src/LGraphCanvas.gesture.test.ts:546:38
+    544|       gesture.release(shifted(A_BODY, FAR))
+    545|
+    546|       expect(selectedTitles(canvas)).toEqual(['A'])
+       |                                      ^
+    547|       expect(posOf(a)).toEqual([20, 40])
+    548|       expect(log).toContain('canvas.onNodeMoved')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/28]⎯
+
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > node > does not release a node when the pointerup ends a link gesture from its slot
+AssertionError: expected [ [ …(3) ] ] to be undefined
+
+- Expected:
+undefined
+
++ Received:
+[
+  [
+    PointerEvent {
+      "AT_TARGET": 2,
+      "BUBBLING_PHASE": 3,
+      "CAPTURING_PHASE": 1,
+      "NONE": 0,
+      "altKey": false,
+      "altitudeAngle": 0,
+      "azimuthAngle": 0,
+      "button": 0,
+      "buttons": 0,
+      "canvasX": 151,
+      "canvasY": 54,
+      "click_time": 0,
+      "clientX": 151,
+      "clientY": 54,
+      "coalescedEvents": [],
+      "ctrlKey": false,
+      "deltaX": 0,
+      "deltaY": 0,
+      "detail": 0,
+      "getCoalescedEvents": [Function getCoalescedEvents],
+      "getPredictedEvents": [Function getPredictedEvents],
+      "height": 1,
+      "isPrimary": true,
+      "layerX": 0,
+      "layerY": 0,
+      "metaKey": false,
+      "movementX": 0,
+      "movementY": 0,
+      "offsetX": 0,
+      "offsetY": 0,
+      "pageX": 0,
+      "pageY": 0,
+      "pointerId": 1,
+      "pointerType": "",
+      "predictedEvents": [],
+      "pressure": 0,
+      "region": "",
+      "relatedTarget": null,
+      "safeOffsetX": 151,
+      "safeOffsetY": 54,
+      "screenX": 0,
+      "screenY": 0,
+      "shiftKey": false,
+      "tangentialPressure": 0,
+      "tiltX": 0,
+      "tiltY": 0,
+      "twist": 0,
+      "view": null,
+      "width": 1,
+      "x": 151,
+      "y": 54,
+      Symbol(composed): false,
+      Symbol(bubbles): false,
+      Symbol(cancelable): false,
+      Symbol(defaultPrevented): false,
+      Symbol(eventPhase): 0,
+      Symbol(timeStamp): 0,
+      Symbol(type): "pointerup",
+      Symbol(dispatching): false,
+      Symbol(immediatePropagationStopped): false,
+      Symbol(propagationStopped): true,
+      Symbol(target): null,
+      Symbol(currentTarget): null,
+      Symbol(isInPassiveEventListener): false,
+    },
+    [
+      131,
+      14,
+    ],
+    LGraphCanvas {
+      "NODEPANEL_IS_OPEN": undefined,
+      "SELECTED_NODE": undefined,
+      "_autoPan": null,
+      "_bg_img": undefined,
+      "_dpr": 1,
+      "_dragZoomStart": null,
+      "_draggingItems": false,
+      "_events_binded": true,
+      "_finishGhostPlacement": undefined,
+      "_ghostPlacementBlocked": false,
+      "_highlight_input": undefined,
+      "_highlight_pos": undefined,
+      "_isLowQuality": false,
+      "_key_callback": [Function bound processKey],
+      "_lastDragModifiers": {
+        "ctrlKey": false,
+        "metaKey": false,
+      },
+      "_lowQualityZoomThreshold": 0.5714285714285714,
+      "_maximumFrameGap": 0,
+      "_min_font_size_for_lod": 8,
+      "_mousecancel_callback": [Function bound processMouseCancel],
+      "_mousedown_callback": [Function bound processMouseDown],
+      "_mousemove_callback": [Function bound processMouseMove],
+      "_mouseout_callback": [Function bound processMouseOut],
+      "_mouseup_callback": [Function bound processMouseUp],
+      "_mousewheel_callback": [Function bound processMouseWheel],
+      "_passLinkRenderContext": null,
+      "_pattern": undefined,
+      "_pattern_img": undefined,
+      "_setCursor": [Function setCursor],
+      "_shiftDown": false,
+      "_snapToGrid": undefined,
+      "_spaceKeyHeld": null,
+      "_visibleReroutes": Set {},
+      "_visible_node_ids": Set {},
+      "align_to_grid": false,
+      "allow_dragcanvas": true,
+      "allow_dragnodes": true,
+      "allow_interaction": true,
+      "allow_reconnect_links": true,
+      "allow_searchbox": true,
+      "always_render_background": false,
+      "auto_pan_speed": 15,
+      "autoresize": false,
+      "background_image": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAIAAAD/gAIDAAAAGXRFWHRTb2Z0d2FyZQBBZG9iZSBJbWFnZVJlYWR5ccllPAAAAQBJREFUeNrs1rEKwjAUhlETUkj3vP9rdmr1Ysammk2w5wdxuLgcMHyptfawuZX4pJSWZTnfnu/lnIe/jNNxHHGNn//HNbbv+4dr6V+11uF527arU7+u63qfa/bnmh8sWLBgwYJlqRf8MEptXPBXJXa37BSl3ixYsGDBMliwFLyCV/DeLIMFCxYsWLBMwSt4Be/NggXLYMGCBUvBK3iNruC9WbBgwYJlsGApeAWv4L1ZBgsWLFiwYJmCV/AK3psFC5bBggULloJX8BpdwXuzYMGCBctgwVLwCl7Be7MMFixYsGDBsu8FH1FaSmExVfAxBa/gvVmwYMGCZbBg/W4vAQYA5tRF9QYlv/QAAAAASUVORK5CYII=",
+      "bg_tint": undefined,
+      "bgcanvas": <canvas
+        height="600"
+        width="800"
+      />,
+      "bgctx": undefined,
+      "block_click": undefined,
+      "canvas": <canvas
+        class=" lgraphcanvas"
+        height="600"
+        style="cursor: crosshair;"
+        width="800"
+      />,
+      "canvas_mouse": [
+        151,
+        54,
+      ],
+      "clear_background": true,
+      "clear_background_color": "#222",
+      "colourGetter": {
+        "getConnectedColor": [Function getConnectedColor],
+        "getDisconnectedColor": [Function getDisconnectedColor],
+      },
+      "connecting_links": null,
+      "connections_width": 3,
+      "ctx": {
+        "arc": [Function Mock],
+        "beginPath": [Function Mock],
+        "clearRect": [Function Mock],
+        "clip": [Function Mock],
+        "closePath": [Function Mock],
+        "createPattern": [Function Mock],
+        "drawImage": [Function Mock],
+        "fill": [Function Mock],
+        "fillRect": [Function Mock],
+        "fillStyle": "",
+        "fillText": [Function Mock],
+        "font": "",
+        "getTransform": [Function Mock],
+        "globalAlpha": 1,
+        "lineTo": [Function Mock],
+        "lineWidth": 1,
+        "measureText": [Function Mock],
+        "moveTo": [Function Mock],
+        "rect": [Function Mock],
+        "resetTransform": [Function Mock],
+        "restore": [Function Mock],
+        "roundRect": [Function Mock],
+        "save": [Function Mock],
+        "scale": [Function Mock],
+        "setTransform": [Function Mock],
+        "stroke": [Function Mock],
+        "strokeRect": [Function Mock],
+        "strokeStyle": "",
+        "textAlign": "left",
+        "textBaseline": "alphabetic",
+        "translate": [Function Mock],
+      },
+      "current_node": null,
+      "default_connection_color": {
+        "input_off": "#778",
+        "input_on": "#7F7",
+        "output_off": "#778",
+        "output_on": "#7F7",
+      },
+      "default_connection_color_byType": {},
+      "default_connection_color_byTypeOff": {},
+      "default_link_color": "#9A9",
+      "dirty_area": null,
+      "dirty_bgcanvas": true,
+      "dirty_canvas": true,
+      "dirty_nodes": Map {},
+      "dragZoomEnabled": false,
+      "drag_mode": false,
+      "dragging_rectangle": null,
+      "ds": DragAndScale {
+        "dragging": undefined,
+        "element": <canvas
+          class=" lgraphcanvas"
+          height="600"
+          style="cursor: crosshair;"
+          width="800"
+        />,
+        "enabled": true,
+        "lastState": {
+          "offset": [
+            0,
+            0,
+          ],
+          "scale": 0,
+        },
+        "last_mouse": [
+          0,
+          0,
+        ],
+        "max_scale": 10,
+        "min_scale": 0.01,
+        "onChanged": [Function anonymous],
+        "state": {
+          "offset": [
+            0,
+            0,
+          ],
+          "scale": 1,
+        },
+        "transition": undefined,
+        "viewport": undefined,
+        "viewportSize": undefined,
+        "visible_area": Rectangle [
+          0,
+          0,
+          0,
+          0,
+        ],
+      },
+      "editor_alpha": 1,
+      "filter": null,
+      "fps": 0,
+      "fpsInfoLocation": undefined,
+      "frame": 0,
+      "graph": LGraph {
+        "_canvas": [Circular],
+        "_groups": [],
+        "_id": RefImpl {
+          "__v_isRef": true,
+          "__v_isShallow": true,
+          "_rawValue": "f88d2b0b-d154-48d0-8f9f-c41b2e921cb6",
+          "_value": "f88d2b0b-d154-48d0-8f9f-c41b2e921cb6",
+          "dep": Dep {
+            "__v_skip": true,
+            "activeLink": undefined,
+            "computed": undefined,
+            "key": undefined,
+            "map": undefined,
+            "sc": 0,
+            "subs": undefined,
+            "subsHead": undefined,
+            "version": 1,
+          },
+        },
+        "_last_trigger_time": undefined,
+        "_nodes": [
+          LGraphNode {
+            "_boundingRect": Rectangle [
+              20,
+              10,
+              140,
+              90,
+            ],
+            "_collapsed_width": undefined,
+            "_concreteInputs": [],
+            "_concreteOutputs": [],
+            "_graphScope": {
+              "owningGraphId": "f88d2b0b-d154-48d0-8f9f-c41b2e921cb6",
+              "rootGraphId": "f88d2b0b-d154-48d0-8f9f-c41b2e921cb6",
+            },
+            "_inputs": [],
+            "_level": undefined,
+            "_measuredPos": [
+              20,
+              40,
+            ],
+            "_outputs": [
+              NodeOutputSlot {
+                "_data": undefined,
+                "_node": [Circular],
+                "boundingRect": [Rectangle],
+                "color_off": undefined,
+                "color_on": undefined,
+                "dir": undefined,
+                "hasErrors": undefined,
+                "label": undefined,
+                "legacyLinkIds": [Array],
+                "legacyLinksPresent": false,
+                "legacyLinksView": [Array],
+                "localized_name": undefined,
+                "locked": undefined,
+                "name": "value",
+                "nameLocked": undefined,
+                "pos": undefined,
+                "removable": undefined,
+                "shape": undefined,
+                "slot_index": undefined,
+                "type": "number",
+                "widget": undefined,
+              },
+            ],
+            "_relative_id": undefined,
+            "_renderArea": Rectangle [
+              16,
+              6,
+              150,
+              99,
+            ],
+            "_state": {
+              "flags": {},
+              "graphId": "f88d2b0b-d154-48d0-8f9f-c41b2e921cb6",
+              "id": "1",
+              "inputs": [],
+              "mode": 0,
+              "outputs": [
+                [NodeOutputSlot],
+              ],
+              "properties": {},
+              "title": "A",
+              "titleMode": 0,
+              "type": "",
+            },
+            "_widgetSlotsDirty": true,
+            "action_call": undefined,
+            "action_triggered": undefined,
+            "badges": [],
+            "block_delete": undefined,
+            "boxcolor": undefined,
+            "clip_area": undefined,
+            "clonable": undefined,
+            "console": undefined,
+            "detachedSelected": false,
+            "exec_version": undefined,
+            "execute_triggered": undefined,
+            "freeWidgetSpace": undefined,
+            "gotFocusAt": undefined,
+            "graph": [Circular],
+            "has_errors": undefined,
+            "ignore_remove": undefined,
+            "inputs": [],
+            "last_serialization": undefined,
+            "locked": undefined,
+            "lostFocusAt": undefined,
+            "mouseOver": {
+              "inputId": -1,
+              "outputId": 0,
+              "overWidget": undefined,
+            },
+            "onDblClick": [Function anonymous],
+            "onDeselected": [Function anonymous],
+            "onMouseDown": [Function anonymous],
+            "onMouseUp": [Function anonymous],
+            "onSelected": [Function anonymous],
+            "order": 0,
+            "outputs": [
+              NodeOutputSlot {
+                "_data": undefined,
+                "_node": [Circular],
+                "boundingRect": [Rectangle],
+                "color_off": undefined,
+                "color_on": undefined,
+                "dir": undefined,
+                "hasErrors": undefined,
+                "label": undefined,
+                "legacyLinkIds": [Array],
+                "legacyLinksPresent": false,
+                "legacyLinksView": [Array],
+                "localized_name": undefined,
+                "locked": undefined,
+                "name": "value",
+                "nameLocked": undefined,
+                "pos": undefined,
+                "removable": undefined,
+                "shape": undefined,
+                "slot_index": undefined,
+                "type": "number",
+                "widget": undefined,
+              },
+            ],
+            "priority": undefined,
+            "progress": undefined,
+            "properties": {},
+            "properties_info": [],
+            "redraw_on_mouse": undefined,
+            "removable": undefined,
+            "serialize_widgets": undefined,
+            "strokeStyles": {
+              "error": [Function _getErrorStrokeStyle],
+              "selected": [Function _getSelectedStrokeStyle],
+            },
+            "title_buttons": [],
+            "widgets": undefined,
+            "widgets_start_y": undefined,
+            "widgets_up": undefined,
+          },
+          LGraphNode {
+            "_boundingRect": Rectangle [
+              300,
+              10,
+              100,
+              90,
+            ],
+            "_collapsed_width": undefined,
+            "_concreteInputs": [],
+            "_concreteOutputs": [],
+            "_graphScope": {
+              "owningGraphId": "f88d2b0b-d154-48d0-8f9f-c41b2e921cb6",
+              "rootGraphId": "f88d2b0b-d154-48d0-8f9f-c41b2e921cb6",
+            },
+            "_inputs": [],
+            "_level": undefined,
+            "_measuredPos": [
+              300,
+              40,
+            ],
+            "_outputs": [],
+            "_relative_id": undefined,
+            "_renderArea": Rectangle [
+              296,
+              6,
+              110,
+              99,
+            ],
+            "_state": {
+              "flags": {},
+              "graphId": "f88d2b0b-d154-48d0-8f9f-c41b2e921cb6",
+              "id": "2",
+              "inputs": [],
+              "mode": 0,
+              "outputs": [],
+              "properties": {},
+              "title": "B",
+              "titleMode": 0,
+              "type": "",
+            },
+            "_widgetSlotsDirty": true,
+            "action_call": undefined,
+            "action_triggered": undefined,
+            "badges": [],
+            "block_delete": undefined,
+            "boxcolor": undefined,
+            "clip_area": undefined,
+            "clonable": undefined,
+            "console": undefined,
+            "detachedSelected": false,
+            "exec_version": undefined,
+            "execute_triggered": undefined,
+            "freeWidgetSpace": undefined,
+            "gotFocusAt": undefined,
+            "graph": [Circular],
+            "has_errors": undefined,
+            "ignore_remove": undefined,
+            "inputs": [],
+            "last_serialization": undefined,
+            "locked": undefined,
+            "lostFocusAt": undefined,
+            "mouseOver": undefined,
+            "order": 1,
+            "outputs": [],
+            "priority": undefined,
+            "progress": undefined,
+            "properties": {},
+            "properties_info": [],
+            "redraw_on_mouse": undefined,
+            "removable": undefined,
+            "serialize_widgets": undefined,
+            "strokeStyles": {
+              "error": [Function _getErrorStrokeStyle],
+              "selected": [Function _getSelectedStrokeStyle],
+            },
+            "title_buttons": [],
+            "widgets": undefined,
+            "widgets_start_y": undefined,
+            "widgets_up": undefined,
+          },
+        ],
+        "_nodes_by_id": {
+          "1": LGraphNode {
+            "_boundingRect": Rectangle [
+              20,
+              10,
+              140,
+              90,
+            ],
+            "_collapsed_width": undefined,
+            "_concreteInputs": [],
+            "_concreteOutputs": [],
+            "_graphScope": {
+              "owningGraphId": "f88d2b0b-d154-48d0-8f9f-c41b2e921cb6",
+              "rootGraphId": "f88d2b0b-d154-48d0-8f9f-c41b2e921cb6",
+            },
+            "_inputs": [],
+            "_level": undefined,
+            "_measuredPos": [
+              20,
+              40,
+            ],
+            "_outputs": [
+              NodeOutputSlot {
+                "_data": undefined,
+                "_node": [Circular],
+                "boundingRect": [Rectangle],
+                "color_off": undefined,
+                "color_on": undefined,
+                "dir": undefined,
+                "hasErrors": undefined,
+                "label": undefined,
+                "legacyLinkIds": [Array],
+                "legacyLinksPresent": false,
+                "legacyLinksView": [Array],
+                "localized_name": undefined,
+                "locked": undefined,
+                "name": "value",
+                "nameLocked": undefined,
+                "pos": undefined,
+                "removable": undefined,
+                "shape": undefined,
+                "slot_index": undefined,
+                "type": "number",
+                "widget": undefined,
+              },
+            ],
+            "_relative_id": undefined,
+            "_renderArea": Rectangle [
+              16,
+              6,
+              150,
+              99,
+            ],
+            "_state": {
+              "flags": {},
+              "graphId": "f88d2b0b-d154-48d0-8f9f-c41b2e921cb6",
+              "id": "1",
+              "inputs": [],
+              "mode": 0,
+              "outputs": [
+                [NodeOutputSlot],
+              ],
+              "properties": {},
+              "title": "A",
+              "titleMode": 0,
+              "type": "",
+            },
+            "_widgetSlotsDirty": true,
+            "action_call": undefined,
+            "action_triggered": undefined,
+            "badges": [],
+            "block_delete": undefined,
+            "boxcolor": undefined,
+            "clip_area": undefined,
+            "clonable": undefined,
+            "console": undefined,
+            "detachedSelected": false,
+            "exec_version": undefined,
+            "execute_triggered": undefined,
+            "freeWidgetSpace": undefined,
+            "gotFocusAt": undefined,
+            "graph": [Circular],
+            "has_errors": undefined,
+            "ignore_remove": undefined,
+            "inputs": [],
+            "last_serialization": undefined,
+            "locked": undefined,
+            "lostFocusAt": undefined,
+            "mouseOver": {
+              "inputId": -1,
+              "outputId": 0,
+              "overWidget": undefined,
+            },
+            "onDblClick": [Function anonymous],
+            "onDeselected": [Function anonymous],
+            "onMouseDown": [Function anonymous],
+            "onMouseUp": [Function anonymous],
+            "onSelected": [Function anonymous],
+            "order": 0,
+            "outputs": [
+              NodeOutputSlot {
+                "_data": undefined,
+                "_node": [Circular],
+                "boundingRect": [Rectangle],
+                "color_off": undefined,
+                "color_on": undefined,
+                "dir": undefined,
+                "hasErrors": undefined,
+                "label": undefined,
+                "legacyLinkIds": [Array],
+                "legacyLinksPresent": false,
+                "legacyLinksView": [Array],
+                "localized_name": undefined,
+                "locked": undefined,
+                "name": "value",
+                "nameLocked": undefined,
+                "pos": undefined,
+                "removable": undefined,
+                "shape": undefined,
+                "slot_index": undefined,
+                "type": "number",
+                "widget": undefined,
+              },
+            ],
+            "priority": undefined,
+            "progress": undefined,
+            "properties": {},
+            "properties_info": [],
+            "redraw_on_mouse": undefined,
+            "removable": undefined,
+            "serialize_widgets": undefined,
+            "strokeStyles": {
+              "error": [Function _getErrorStrokeStyle],
+              "selected": [Function _getSelectedStrokeStyle],
+            },
+            "title_buttons": [],
+            "widgets": undefined,
+            "widgets_start_y": undefined,
+            "widgets_up": undefined,
+          },
+          "2": LGraphNode {
+            "_boundingRect": Rectangle [
+              300,
+              10,
+              100,
+              90,
+            ],
+            "_collapsed_width": undefined,
+            "_concreteInputs": [],
+            "_concreteOutputs": [],
+            "_graphScope": {
+              "owningGraphId": "f88d2b0b-d154-48d0-8f9f-c41b2e921cb6",
+              "rootGraphId": "f88d2b0b-d154-48d0-8f9f-c41b2e921cb6",
+            },
+            "_inputs": [],
+            "_level": undefined,
+            "_measuredPos": [
+              300,
+              40,
+            ],
+            "_outputs": [],
+            "_relative_id": undefined,
+            "_renderArea": Rectangle [
+              296,
+              6,
+              110,
+              99,
+            ],
+            "_state": {
+              "flags": {},
+              "graphId": "f88d2b0b-d154-48d0-8f9f-c41b2e921cb6",
+              "id": "2",
+              "inputs": [],
+              "mode": 0,
+              "outputs": [],
+              "properties": {},
+              "title": "B",
+              "titleMode": 0,
+              "type": "",
+            },
+            "_widgetSlotsDirty": true,
+            "action_call": undefined,
+            "action_triggered": undefined,
+            "badges": [],
+            "block_delete": undefined,
+            "boxcolor": undefined,
+            "clip_area": undefined,
+            "clonable": undefined,
+            "console": undefined,
+            "detachedSelected": false,
+            "exec_version": undefined,
+            "execute_triggered": undefined,
+            "freeWidgetSpace": undefined,
+            "gotFocusAt": undefined,
+            "graph": [Circular],
+            "has_errors": undefined,
+            "ignore_remove": undefined,
+            "inputs": [],
+            "last_serialization": undefined,
+            "locked": undefined,
+            "lostFocusAt": undefined,
+            "mouseOver": undefined,
+            "order": 1,
+            "outputs": [],
+            "priority": undefined,
+            "progress": undefined,
+            "properties": {},
+            "properties_info": [],
+            "redraw_on_mouse": undefined,
+            "removable": undefined,
+            "serialize_widgets": undefined,
+            "strokeStyles": {
+              "error": [Function _getErrorStrokeStyle],
+              "selected": [Function _getSelectedStrokeStyle],
+            },
+            "title_buttons": [],
+            "widgets": undefined,
+            "widgets_start_y": undefined,
+            "widgets_up": undefined,
+          },
+        },
+        "_nodes_in_order": [
+          LGraphNode {
+            "_boundingRect": Rectangle [
+              20,
+              10,
+              140,
+              90,
+            ],
+            "_collapsed_width": undefined,
+            "_concreteInputs": [],
+            "_concreteOutputs": [],
+            "_graphScope": {
+              "owningGraphId": "f88d2b0b-d154-48d0-8f9f-c41b2e921cb6",
+              "rootGraphId": "f88d2b0b-d154-48d0-8f9f-c41b2e921cb6",
+            },
+            "_inputs": [],
+            "_level": undefined,
+            "_measuredPos": [
+              20,
+              40,
+            ],
+            "_outputs": [
+              NodeOutputSlot {
+                "_data": undefined,
+                "_node": [Circular],
+                "boundingRect": [Rectangle],
+                "color_off": undefined,
+                "color_on": undefined,
+                "dir": undefined,
+                "hasErrors": undefined,
+                "label": undefined,
+                "legacyLinkIds": [Array],
+                "legacyLinksPresent": false,
+                "legacyLinksView": [Array],
+                "localized_name": undefined,
+                "locked": undefined,
+                "name": "value",
+                "nameLocked": undefined,
+                "pos": undefined,
+                "removable": undefined,
+                "shape": undefined,
+                "slot_index": undefined,
+                "type": "number",
+                "widget": undefined,
+              },
+            ],
+            "_relative_id": undefined,
+            "_renderArea": Rectangle [
+              16,
+              6,
+              150,
+              99,
+            ],
+            "_state": {
+              "flags": {},
+              "graphId": "f88d2b0b-d154-48d0-8f9f-c41b2e921cb6",
+              "id": "1",
+              "inputs": [],
+              "mode": 0,
+              "outputs": [
+                [NodeOutputSlot],
+              ],
+              "properties": {},
+              "title": "A",
+              "titleMode": 0,
+              "type": "",
+            },
+            "_widgetSlotsDirty": true,
+            "action_call": undefined,
+            "action_triggered": undefined,
+            "badges": [],
+            "block_delete": undefined,
+            "boxcolor": undefined,
+            "clip_area": undefined,
+            "clonable": undefined,
+            "console": undefined,
+            "detachedSelected": false,
+            "exec_version": undefined,
+            "execute_triggered": undefined,
+            "freeWidgetSpace": undefined,
+            "gotFocusAt": undefined,
+            "graph": [Circular],
+            "has_errors": undefined,
+            "ignore_remove": undefined,
+            "inputs": [],
+            "last_serialization": undefined,
+            "locked": undefined,
+            "lostFocusAt": undefined,
+            "mouseOver": {
+              "inputId": -1,
+              "outputId": 0,
+              "overWidget": undefined,
+            },
+            "onDblClick": [Function anonymous],
+            "onDeselected": [Function anonymous],
+            "onMouseDown": [Function anonymous],
+            "onMouseUp": [Function anonymous],
+            "onSelected": [Function anonymous],
+            "order": 0,
+            "outputs": [
+              NodeOutputSlot {
+                "_data": undefined,
+                "_node": [Circular],
+                "boundingRect": [Rectangle],
+                "color_off": undefined,
+                "color_on": undefined,
+                "dir": undefined,
+                "hasErrors": undefined,
+                "label": undefined,
+                "legacyLinkIds": [Array],
+                "legacyLinksPresent": false,
+                "legacyLinksView": [Array],
+                "localized_name": undefined,
+                "locked": undefined,
+                "name": "value",
+                "nameLocked": undefined,
+                "pos": undefined,
+                "removable": undefined,
+                "shape": undefined,
+                "slot_index": undefined,
+                "type": "number",
+                "widget": undefined,
+              },
+            ],
+            "priority": undefined,
+            "progress": undefined,
+            "properties": {},
+            "properties_info": [],
+            "redraw_on_mouse": undefined,
+            "removable": undefined,
+            "serialize_widgets": undefined,
+            "strokeStyles": {
+              "error": [Function _getErrorStrokeStyle],
+              "selected": [Function _getSelectedStrokeStyle],
+            },
+            "title_buttons": [],
+            "widgets": undefined,
+            "widgets_start_y": undefined,
+            "widgets_up": undefined,
+          },
+          LGraphNode {
+            "_boundingRect": Rectangle [
+              300,
+              10,
+              100,
+              90,
+            ],
+            "_collapsed_width": undefined,
+            "_concreteInputs": [],
+            "_concreteOutputs": [],
+            "_graphScope": {
+              "owningGraphId": "f88d2b0b-d154-48d0-8f9f-c41b2e921cb6",
+              "rootGraphId": "f88d2b0b-d154-48d0-8f9f-c41b2e921cb6",
+            },
+            "_inputs": [],
+            "_level": undefined,
+            "_measuredPos": [
+              300,
+              40,
+            ],
+            "_outputs": [],
+            "_relative_id": undefined,
+            "_renderArea": Rectangle [
+              296,
+              6,
+              110,
+              99,
+            ],
+            "_state": {
+              "flags": {},
+              "graphId": "f88d2b0b-d154-48d0-8f9f-c41b2e921cb6",
+              "id": "2",
+              "inputs": [],
+              "mode": 0,
+              "outputs": [],
+              "properties": {},
+              "title": "B",
+              "titleMode": 0,
+              "type": "",
+            },
+            "_widgetSlotsDirty": true,
+            "action_call": undefined,
+            "action_triggered": undefined,
+            "badges": [],
+            "block_delete": undefined,
+            "boxcolor": undefined,
+            "clip_area": undefined,
+            "clonable": undefined,
+            "console": undefined,
+            "detachedSelected": false,
+            "exec_version": undefined,
+            "execute_triggered": undefined,
+            "freeWidgetSpace": undefined,
+            "gotFocusAt": undefined,
+            "graph": [Circular],
+            "has_errors": undefined,
+            "ignore_remove": undefined,
+            "inputs": [],
+            "last_serialization": undefined,
+            "locked": undefined,
+            "lostFocusAt": undefined,
+            "mouseOver": undefined,
+            "order": 1,
+            "outputs": [],
+            "priority": undefined,
+            "progress": undefined,
+            "properties": {},
+            "properties_info": [],
+            "redraw_on_mouse": undefined,
+            "removable": undefined,
+            "serialize_widgets": undefined,
+            "strokeStyles": {
+              "error": [Function _getErrorStrokeStyle],
+              "selected": [Function _getSelectedStrokeStyle],
+            },
+            "title_buttons": [],
+            "widgets": undefined,
+            "widgets_start_y": undefined,
+            "widgets_up": undefined,
+          },
+        ],
+        "_subgraphs": Map {},
+        "_versionRef": RefImpl {
+          "__v_isRef": true,
+          "__v_isShallow": true,
+          "_rawValue": 1,
+          "_value": 1,
+          "dep": Dep {
+            "__v_skip": true,
+            "activeLink": undefined,
+            "computed": undefined,
+            "key": undefined,
+            "map": undefined,
+            "sc": 0,
+            "subs": undefined,
+            "subsHead": undefined,
+            "version": 2,
+          },
+        },
+        "events": CustomEventTarget {
+          Symbol(listeners): {
+            "bubbling": Map {},
+            "capturing": Map {},
+          },
+          Symbol(listenerOptions): {
+            "bubbling": Map {},
+            "capturing": Map {},
+          },
+        },
+        "filter": undefined,
+        "floatingLinks": Map {},
+        "iteration": 0,
+        "links": Map {},
+        "list_of_graphcanvas": [
+          [Circular],
+        ],
+        "nodes_actioning": [],
+        "nodes_executedAction": [],
+        "nodes_executing": [],
+        "onTrigger": undefined,
+        "reroutesInternal": Map {},
+        "vars": {},
+        "version": undefined,
+        "versionBatchDepth": 0,
+        "versionBatchInvalidated": false,
+      },
+      "graph_mouse": [
+        151,
+        54,
+      ],
+      "groupSelectChildren": false,
+      "highquality_render": true,
+      "info_text": undefined,
+      "is_rendering": undefined,
+      "last_click_position": null,
+      "last_draw_time": 0,
+      "last_mouse": [
+        151,
+        54,
+      ],
+      "last_mouse_dragging": false,
+      "last_mouse_position": [
+        151,
+        54,
+      ],
+      "last_mouseclick": 0,
+      "linkConnector": LinkConnector {
+        "_setConnectingLinks": [Function anonymous],
+        "events": CustomEventTarget {
+          Symbol(listeners): {
+            "bubbling": Map {
+              "link-created" => [
+                [Function anonymous],
+              ],
+              "reset" => [
+                [Function anonymous],
+              ],
+              "dropped-on-canvas" => [
+                [Function anonymous],
+              ],
+            },
+            "capturing": Map {},
+          },
+          Symbol(listenerOptions): {
+            "bubbling": Map {
+              "link-created" => [
+                [Object],
+              ],
+              "reset" => [
+                [Object],
+              ],
+              "dropped-on-canvas" => [
+                [Object],
+              ],
+            },
+            "capturing": Map {},
+          },
+        },
+        "floatingLinks": [],
+        "hiddenReroutes": Set {},
+        "inputLinks": [],
+        "outputLinks": [],
+        "overReroute": undefined,
+        "overWidget": undefined,
+        "overWidgetType": undefined,
+        "renderLinks": [],
+        "state": {
+          "connectingTo": undefined,
+          "draggingExistingLinks": false,
+          "multi": false,
+          "snapLinksPos": undefined,
+        },
+      },
+      "linkMarkerShape": 1,
+      "linkRenderer": LitegraphLinkAdapter {
+        "enableLayoutStoreWrites": false,
+        "pathContexts": WeakMap {},
+        "pathRenderer": CanvasPathRenderer {},
+      },
+      "links_render_mode": 2,
+      "liveSelection": false,
+      "mouse": [
+        151,
+        54,
+      ],
+      "multi_select": false,
+      "node_capturing_input": null,
+      "node_in_panel": null,
+      "node_over": LGraphNode {
+        "_boundingRect": Rectangle [
+          20,
+          10,
+          140,
+          90,
+        ],
+        "_collapsed_width": undefined,
+        "_concreteInputs": [],
+        "_concreteOutputs": [],
+        "_graphScope": {
+          "owningGraphId": "f88d2b0b-d154-48d0-8f9f-c41b2e921cb6",
+          "rootGraphId": "f88d2b0b-d154-48d0-8f9f-c41b2e921cb6",
+        },
+        "_inputs": [],
+        "_level": undefined,
+        "_measuredPos": [
+          20,
+          40,
+        ],
+        "_outputs": [
+          NodeOutputSlot {
+            "_data": undefined,
+            "_node": [Circular],
+            "boundingRect": Rectangle [
+              0,
+              0,
+              0,
+              0,
+            ],
+            "color_off": undefined,
+            "color_on": undefined,
+            "dir": undefined,
+            "hasErrors": undefined,
+            "label": undefined,
+            "legacyLinkIds": [],
+            "legacyLinksPresent": false,
+            "legacyLinksView": [],
+            "localized_name": undefined,
+            "locked": undefined,
+            "name": "value",
+            "nameLocked": undefined,
+            "pos": undefined,
+            "removable": undefined,
+            "shape": undefined,
+            "slot_index": undefined,
+            "type": "number",
+            "widget": undefined,
+          },
+        ],
+        "_relative_id": undefined,
+        "_renderArea": Rectangle [
+          16,
+          6,
+          150,
+          99,
+        ],
+        "_state": {
+          "flags": {},
+          "graphId": "f88d2b0b-d154-48d0-8f9f-c41b2e921cb6",
+          "id": "1",
+          "inputs": [],
+          "mode": 0,
+          "outputs": [
+            NodeOutputSlot {
+              "_data": undefined,
+              "_node": [Circular],
+              "boundingRect": Rectangle [
+                0,
+                0,
+                0,
+                0,
+              ],
+              "color_off": undefined,
+              "color_on": undefined,
+              "dir": undefined,
+              "hasErrors": undefined,
+              "label": undefined,
+              "legacyLinkIds": [],
+              "legacyLinksPresent": false,
+              "legacyLinksView": [],
+              "localized_name": undefined,
+              "locked": undefined,
+              "name": "value",
+              "nameLocked": undefined,
+              "pos": undefined,
+              "removable": undefined,
+              "shape": undefined,
+              "slot_index": undefined,
+              "type": "number",
+              "widget": undefined,
+            },
+          ],
+          "properties": {},
+          "title": "A",
+          "titleMode": 0,
+          "type": "",
+        },
+        "_widgetSlotsDirty": true,
+        "action_call": undefined,
+        "action_triggered": undefined,
+        "badges": [],
+        "block_delete": undefined,
+        "boxcolor": undefined,
+        "clip_area": undefined,
+        "clonable": undefined,
+        "console": undefined,
+        "detachedSelected": false,
+        "exec_version": undefined,
+        "execute_triggered": undefined,
+        "freeWidgetSpace": undefined,
+        "gotFocusAt": undefined,
+        "graph": LGraph {
+          "_canvas": [Circular],
+          "_groups": [],
+          "_id": RefImpl {
+            "__v_isRef": true,
+            "__v_isShallow": true,
+            "_rawValue": "f88d2b0b-d154-48d0-8f9f-c41b2e921cb6",
+            "_value": "f88d2b0b-d154-48d0-8f9f-c41b2e921cb6",
+            "dep": Dep {
+              "__v_skip": true,
+              "activeLink": undefined,
+              "computed": undefined,
+              "key": undefined,
+              "map": undefined,
+              "sc": 0,
+              "subs": undefined,
+              "subsHead": undefined,
+              "version": 1,
+            },
+          },
+          "_last_trigger_time": undefined,
+          "_nodes": [
+            [Circular],
+            LGraphNode {
+              "_boundingRect": Rectangle [
+                300,
+                10,
+                100,
+                90,
+              ],
+              "_collapsed_width": undefined,
+              "_concreteInputs": [],
+              "_concreteOutputs": [],
+              "_graphScope": {
+                "owningGraphId": "f88d2b0b-d154-48d0-8f9f-c41b2e921cb6",
+                "rootGraphId": "f88d2b0b-d154-48d0-8f9f-c41b2e921cb6",
+              },
+              "_inputs": [],
+              "_level": undefined,
+              "_measuredPos": [
+                300,
+                40,
+              ],
+              "_outputs": [],
+              "_relative_id": undefined,
+              "_renderArea": Rectangle [
+                296,
+                6,
+                110,
+                99,
+              ],
+              "_state": {
+                "flags": [Object],
+                "graphId": "f88d2b0b-d154-48d0-8f9f-c41b2e921cb6",
+                "id": "2",
+                "inputs": [Array],
+                "mode": 0,
+                "outputs": [Array],
+                "properties": [Object],
+                "title": "B",
+                "titleMode": 0,
+                "type": "",
+              },
+              "_widgetSlotsDirty": true,
+              "action_call": undefined,
+              "action_triggered": undefined,
+              "badges": [],
+              "block_delete": undefined,
+              "boxcolor": undefined,
+              "clip_area": undefined,
+              "clonable": undefined,
+              "console": undefined,
+              "detachedSelected": false,
+              "exec_version": undefined,
+              "execute_triggered": undefined,
+              "freeWidgetSpace": undefined,
+              "gotFocusAt": undefined,
+              "graph": [Circular],
+              "has_errors": undefined,
+              "ignore_remove": undefined,
+              "inputs": [],
+              "last_serialization": undefined,
+              "locked": undefined,
+              "lostFocusAt": undefined,
+              "mouseOver": undefined,
+              "order": 1,
+              "outputs": [],
+              "priority": undefined,
+              "progress": undefined,
+              "properties": {},
+              "properties_info": [],
+              "redraw_on_mouse": undefined,
+              "removable": undefined,
+              "serialize_widgets": undefined,
+              "strokeStyles": {
+                "error": [Function _getErrorStrokeStyle],
+                "selected": [Function _getSelectedStrokeStyle],
+              },
+              "title_buttons": [],
+              "widgets": undefined,
+              "widgets_start_y": undefined,
+              "widgets_up": undefined,
+            },
+          ],
+          "_nodes_by_id": {
+            "1": [Circular],
+            "2": LGraphNode {
+              "_boundingRect": Rectangle [
+                300,
+                10,
+                100,
+                90,
+              ],
+              "_collapsed_width": undefined,
+              "_concreteInputs": [],
+              "_concreteOutputs": [],
+              "_graphScope": {
+                "owningGraphId": "f88d2b0b-d154-48d0-8f9f-c41b2e921cb6",
+                "rootGraphId": "f88d2b0b-d154-48d0-8f9f-c41b2e921cb6",
+              },
+              "_inputs": [],
+              "_level": undefined,
+              "_measuredPos": [
+                300,
+                40,
+              ],
+              "_outputs": [],
+              "_relative_id": undefined,
+              "_renderArea": Rectangle [
+                296,
+                6,
+                110,
+                99,
+              ],
+              "_state": {
+                "flags": [Object],
+                "graphId": "f88d2b0b-d154-48d0-8f9f-c41b2e921cb6",
+                "id": "2",
+                "inputs": [Array],
+                "mode": 0,
+                "outputs": [Array],
+                "properties": [Object],
+                "title": "B",
+                "titleMode": 0,
+                "type": "",
+              },
+              "_widgetSlotsDirty": true,
+              "action_call": undefined,
+              "action_triggered": undefined,
+              "badges": [],
+              "block_delete": undefined,
+              "boxcolor": undefined,
+              "clip_area": undefined,
+              "clonable": undefined,
+              "console": undefined,
+              "detachedSelected": false,
+              "exec_version": undefined,
+              "execute_triggered": undefined,
+              "freeWidgetSpace": undefined,
+              "gotFocusAt": undefined,
+              "graph": [Circular],
+              "has_errors": undefined,
+              "ignore_remove": undefined,
+              "inputs": [],
+              "last_serialization": undefined,
+              "locked": undefined,
+              "lostFocusAt": undefined,
+              "mouseOver": undefined,
+              "order": 1,
+              "outputs": [],
+              "priority": undefined,
+              "progress": undefined,
+              "properties": {},
+              "properties_info": [],
+              "redraw_on_mouse": undefined,
+              "removable": undefined,
+              "serialize_widgets": undefined,
+              "strokeStyles": {
+                "error": [Function _getErrorStrokeStyle],
+                "selected": [Function _getSelectedStrokeStyle],
+              },
+              "title_buttons": [],
+              "widgets": undefined,
+              "widgets_start_y": undefined,
+              "widgets_up": undefined,
+            },
+          },
+          "_nodes_in_order": [
+            [Circular],
+            LGraphNode {
+              "_boundingRect": Rectangle [
+                300,
+                10,
+                100,
+                90,
+              ],
+              "_collapsed_width": undefined,
+              "_concreteInputs": [],
+              "_concreteOutputs": [],
+              "_graphScope": {
+                "owningGraphId": "f88d2b0b-d154-48d0-8f9f-c41b2e921cb6",
+                "rootGraphId": "f88d2b0b-d154-48d0-8f9f-c41b2e921cb6",
+              },
+              "_inputs": [],
+              "_level": undefined,
+              "_measuredPos": [
+                300,
+                40,
+              ],
+              "_outputs": [],
+              "_relative_id": undefined,
+              "_renderArea": Rectangle [
+                296,
+                6,
+                110,
+                99,
+              ],
+              "_state": {
+                "flags": [Object],
+                "graphId": "f88d2b0b-d154-48d0-8f9f-c41b2e921cb6",
+                "id": "2",
+                "inputs": [Array],
+                "mode": 0,
+                "outputs": [Array],
+                "properties": [Object],
+                "title": "B",
+                "titleMode": 0,
+                "type": "",
+              },
+              "_widgetSlotsDirty": true,
+              "action_call": undefined,
+              "action_triggered": undefined,
+              "badges": [],
+              "block_delete": undefined,
+              "boxcolor": undefined,
+              "clip_area": undefined,
+              "clonable": undefined,
+              "console": undefined,
+              "detachedSelected": false,
+              "exec_version": undefined,
+              "execute_triggered": undefined,
+              "freeWidgetSpace": undefined,
+              "gotFocusAt": undefined,
+              "graph": [Circular],
+              "has_errors": undefined,
+              "ignore_remove": undefined,
+              "inputs": [],
+              "last_serialization": undefined,
+              "locked": undefined,
+              "lostFocusAt": undefined,
+              "mouseOver": undefined,
+              "order": 1,
+              "outputs": [],
+              "priority": undefined,
+              "progress": undefined,
+              "properties": {},
+              "properties_info": [],
+              "redraw_on_mouse": undefined,
+              "removable": undefined,
+              "serialize_widgets": undefined,
+              "strokeStyles": {
+                "error": [Function _getErrorStrokeStyle],
+                "selected": [Function _getSelectedStrokeStyle],
+              },
+              "title_buttons": [],
+              "widgets": undefined,
+              "widgets_start_y": undefined,
+              "widgets_up": undefined,
+            },
+          ],
+          "_subgraphs": Map {},
+          "_versionRef": RefImpl {
+            "__v_isRef": true,
+            "__v_isShallow": true,
+            "_rawValue": 1,
+            "_value": 1,
+            "dep": Dep {
+              "__v_skip": true,
+              "activeLink": undefined,
+              "computed": undefined,
+              "key": undefined,
+              "map": undefined,
+              "sc": 0,
+              "subs": undefined,
+              "subsHead": undefined,
+              "version": 2,
+            },
+          },
+          "events": CustomEventTarget {
+            Symbol(listeners): {
+              "bubbling": Map {},
+              "capturing": Map {},
+            },
+            Symbol(listenerOptions): {
+              "bubbling": Map {},
+              "capturing": Map {},
+            },
+          },
+          "filter": undefined,
+          "floatingLinks": Map {},
+          "iteration": 0,
+          "links": Map {},
+          "list_of_graphcanvas": [
+            [Circular],
+          ],
+          "nodes_actioning": [],
+          "nodes_executedAction": [],
+          "nodes_executing": [],
+          "onTrigger": undefined,
+          "reroutesInternal": Map {},
+          "vars": {},
+          "version": undefined,
+          "versionBatchDepth": 0,
+          "versionBatchInvalidated": false,
+        },
+        "has_errors": undefined,
+        "ignore_remove": undefined,
+        "inputs": [],
+        "last_serialization": undefined,
+        "locked": undefined,
+        "lostFocusAt": undefined,
+        "mouseOver": {
+          "inputId": -1,
+          "outputId": 0,
+          "overWidget": undefined,
+        },
+        "onDblClick": [Function anonymous],
+        "onDeselected": [Function anonymous],
+        "onMouseDown": [Function anonymous],
+        "onMouseUp": [Function anonymous],
+        "onSelected": [Function anonymous],
+        "order": 0,
+        "outputs": [
+          NodeOutputSlot {
+            "_data": undefined,
+            "_node": [Circular],
+            "boundingRect": Rectangle [
+              0,
+              0,
+              0,
+              0,
+            ],
+            "color_off": undefined,
+            "color_on": undefined,
+            "dir": undefined,
+            "hasErrors": undefined,
+            "label": undefined,
+            "legacyLinkIds": [],
+            "legacyLinksPresent": false,
+            "legacyLinksView": [],
+            "localized_name": undefined,
+            "locked": undefined,
+            "name": "value",
+            "nameLocked": undefined,
+            "pos": undefined,
+            "removable": undefined,
+            "shape": undefined,
+            "slot_index": undefined,
+            "type": "number",
+            "widget": undefined,
+          },
+        ],
+        "priority": undefined,
+        "progress": undefined,
+        "properties": {},
+        "properties_info": [],
+        "redraw_on_mouse": undefined,
+        "removable": undefined,
+        "serialize_widgets": undefined,
+        "strokeStyles": {
+          "error": [Function _getErrorStrokeStyle],
+          "selected": [Function _getSelectedStrokeStyle],
+        },
+        "title_buttons": [],
+        "widgets": undefined,
+        "widgets_start_y": undefined,
+        "widgets_up": undefined,
+      },
+      "node_panel": undefined,
+      "node_title_color": "#999",
+      "node_widget": null,
+      "onClear": undefined,
+      "onDrawBackground": undefined,
+      "onDrawForeground": undefined,
+      "onDrawLinkTooltip": undefined,
+      "onDrawOverlay": undefined,
+      "onMouse": undefined,
+      "onMouseDown": undefined,
+      "onNodeDblClicked": [Function anonymous],
+      "onNodeDeselected": [Function anonymous],
+      "onNodeMoved": [Function anonymous],
+      "onNodeSelected": [Function anonymous],
+      "onRender": undefined,
+      "onRenderBackground": undefined,
+      "onSearchBox": undefined,
+      "onSearchBoxSelection": undefined,
+      "onSelectionChange": [Function anonymous],
+      "onShowNodePanel": [Function anonymous],
+      "options": {
+        "skip_render": true,
+      },
+      "options_panel": undefined,
+      "over_link_center": undefined,
+      "overlayCanvas": null,
+      "overlayCtx": null,
+      "pause_rendering": false,
+      "pointer": CanvasPointer {
+        "_finally": undefined,
+        "bufferedLinuxEvent": undefined,
+        "bufferedLinuxEventTime": 0,
+        "clearEventsOnReset": true,
+        "detectedDevice": "mouse",
+        "eDown": undefined,
+        "eMove": undefined,
+        "eUp": undefined,
+        "element": <canvas
+          class=" lgraphcanvas"
+          height="600"
+          style="cursor: crosshair;"
+          width="800"
+        />,
+        "hasReceivedWheelEvent": false,
+        "isDouble": false,
+        "isDown": false,
+        "lastWheelEventTime": 0,
+        "linuxBufferTimeoutId": undefined,
+        "panTravel": [
+          0,
+          0,
+        ],
+        "pointerId": undefined,
+        "releaseCapture": undefined,
+        "resizeDirection": undefined,
+        "state": {
+          "lastClick": undefined,
+          "phase": "idle",
+        },
+      },
+      "prompt_box": undefined,
+      "render_canvas_border": true,
+      "render_collapsed_slots": true,
+      "render_connection_arrows": false,
+      "render_connections_border": true,
+      "render_connections_shadows": false,
+      "render_curved_connections": false,
+      "render_execution_order": false,
+      "render_link_tooltip": true,
+      "render_shadows": true,
+      "render_time": 0,
+      "renderedPaths": Set {},
+      "resizingGroup": null,
+      "resizing_node": undefined,
+      "search_box": undefined,
+      "selected_group": null,
+      "selected_group_resizing": undefined,
+      "selectionNotificationDepth": 0,
+      "selectionViewCache": undefined,
+      "set_canvas_dirty_on_mouse_event": true,
+      "show_info": true,
+      "state": {
+        "draggingCanvas": false,
+        "draggingItems": false,
+        "ghostNodeId": null,
+        "hoveringOver": 1,
+        "readOnly": false,
+        "selectOnly": false,
+        "selectionChanged": false,
+        "shouldSetCursor": true,
+      },
+      "subgraph": undefined,
+      "use_gradients": false,
+      "viewport": undefined,
+      "visible_area": Rectangle [
+        0,
+        0,
+        0,
+        0,
+      ],
+      "visible_links": [],
+      "visible_nodes": [
+        LGraphNode {
+          "_boundingRect": Rectangle [
+            20,
+            10,
+            140,
+            90,
+          ],
+          "_collapsed_width": undefined,
+          "_concreteInputs": [],
+          "_concreteOutputs": [],
+          "_graphScope": {
+            "owningGraphId": "f88d2b0b-d154-48d0-8f9f-c41b2e921cb6",
+            "rootGraphId": "f88d2b0b-d154-48d0-8f9f-c41b2e921cb6",
+          },
+          "_inputs": [],
+          "_level": undefined,
+          "_measuredPos": [
+            20,
+            40,
+          ],
+          "_outputs": [
+            NodeOutputSlot {
+              "_data": undefined,
+              "_node": [Circular],
+              "boundingRect": Rectangle [
+                0,
+                0,
+                0,
+                0,
+              ],
+              "color_off": undefined,
+              "color_on": undefined,
+              "dir": undefined,
+              "hasErrors": undefined,
+              "label": undefined,
+              "legacyLinkIds": [],
+              "legacyLinksPresent": false,
+              "legacyLinksView": [],
+              "localized_name": undefined,
+              "locked": undefined,
+              "name": "value",
+              "nameLocked": undefined,
+              "pos": undefined,
+              "removable": undefined,
+              "shape": undefined,
+              "slot_index": undefined,
+              "type": "number",
+              "widget": undefined,
+            },
+          ],
+          "_relative_id": undefined,
+          "_renderArea": Rectangle [
+            16,
+            6,
+            150,
+            99,
+          ],
+          "_state": {
+            "flags": {},
+            "graphId": "f88d2b0b-d154-48d0-8f9f-c41b2e921cb6",
+            "id": "1",
+            "inputs": [],
+            "mode": 0,
+            "outputs": [
+              NodeOutputSlot {
+                "_data": undefined,
+                "_node": [Circular],
+                "boundingRect": [Rectangle],
+                "color_off": undefined,
+                "color_on": undefined,
+                "dir": undefined,
+                "hasErrors": undefined,
+                "label": undefined,
+                "legacyLinkIds": [Array],
+                "legacyLinksPresent": false,
+                "legacyLinksView": [Array],
+                "localized_name": undefined,
+                "locked": undefined,
+                "name": "value",
+                "nameLocked": undefined,
+                "pos": undefined,
+                "removable": undefined,
+                "shape": undefined,
+                "slot_index": undefined,
+                "type": "number",
+                "widget": undefined,
+              },
+            ],
+            "properties": {},
+            "title": "A",
+            "titleMode": 0,
+            "type": "",
+          },
+          "_widgetSlotsDirty": true,
+          "action_call": undefined,
+          "action_triggered": undefined,
+          "badges": [],
+          "block_delete": undefined,
+          "boxcolor": undefined,
+          "clip_area": undefined,
+          "clonable": undefined,
+          "console": undefined,
+          "detachedSelected": false,
+          "exec_version": undefined,
+          "execute_triggered": undefined,
+          "freeWidgetSpace": undefined,
+          "gotFocusAt": undefined,
+          "graph": LGraph {
+            "_canvas": [Circular],
+            "_groups": [],
+            "_id": RefImpl {
+              "__v_isRef": true,
+              "__v_isShallow": true,
+              "_rawValue": "f88d2b0b-d154-48d0-8f9f-c41b2e921cb6",
+              "_value": "f88d2b0b-d154-48d0-8f9f-c41b2e921cb6",
+              "dep": Dep {
+                "__v_skip": true,
+                "activeLink": undefined,
+                "computed": undefined,
+                "key": undefined,
+                "map": undefined,
+                "sc": 0,
+                "subs": undefined,
+                "subsHead": undefined,
+                "version": 1,
+              },
+            },
+            "_last_trigger_time": undefined,
+            "_nodes": [
+              [Circular],
+              LGraphNode {
+                "_boundingRect": [Rectangle],
+                "_collapsed_width": undefined,
+                "_concreteInputs": [Array],
+                "_concreteOutputs": [Array],
+                "_graphScope": [Object],
+                "_inputs": [Array],
+                "_level": undefined,
+                "_measuredPos": [Array],
+                "_outputs": [Array],
+                "_relative_id": undefined,
+                "_renderArea": [Rectangle],
+                "_state": [Object],
+                "_widgetSlotsDirty": true,
+                "action_call": undefined,
+                "action_triggered": undefined,
+                "badges": [Array],
+                "block_delete": undefined,
+                "boxcolor": undefined,
+                "clip_area": undefined,
+                "clonable": undefined,
+                "console": undefined,
+                "detachedSelected": false,
+                "exec_version": undefined,
+                "execute_triggered": undefined,
+                "freeWidgetSpace": undefined,
+                "gotFocusAt": undefined,
+                "graph": [Circular],
+                "has_errors": undefined,
+                "ignore_remove": undefined,
+                "inputs": [Array],
+                "last_serialization": undefined,
+                "locked": undefined,
+                "lostFocusAt": undefined,
+                "mouseOver": undefined,
+                "order": 1,
+                "outputs": [Array],
+                "priority": undefined,
+                "progress": undefined,
+                "properties": [Object],
+                "properties_info": [Array],
+                "redraw_on_mouse": undefined,
+                "removable": undefined,
+                "serialize_widgets": undefined,
+                "strokeStyles": [Object],
+                "title_buttons": [Array],
+                "widgets": undefined,
+                "widgets_start_y": undefined,
+                "widgets_up": undefined,
+              },
+            ],
+            "_nodes_by_id": {
+              "1": [Circular],
+              "2": LGraphNode {
+                "_boundingRect": [Rectangle],
+                "_collapsed_width": undefined,
+                "_concreteInputs": [Array],
+                "_concreteOutputs": [Array],
+                "_graphScope": [Object],
+                "_inputs": [Array],
+                "_level": undefined,
+                "_measuredPos": [Array],
+                "_outputs": [Array],
+                "_relative_id": undefined,
+                "_renderArea": [Rectangle],
+                "_state": [Object],
+                "_widgetSlotsDirty": true,
+                "action_call": undefined,
+                "action_triggered": undefined,
+                "badges": [Array],
+                "block_delete": undefined,
+                "boxcolor": undefined,
+                "clip_area": undefined,
+                "clonable": undefined,
+                "console": undefined,
+                "detachedSelected": false,
+                "exec_version": undefined,
+                "execute_triggered": undefined,
+                "freeWidgetSpace": undefined,
+                "gotFocusAt": undefined,
+                "graph": [Circular],
+                "has_errors": undefined,
+                "ignore_remove": undefined,
+                "inputs": [Array],
+                "last_serialization": undefined,
+                "locked": undefined,
+                "lostFocusAt": undefined,
+                "mouseOver": undefined,
+                "order": 1,
+                "outputs": [Array],
+                "priority": undefined,
+                "progress": undefined,
+                "properties": [Object],
+                "properties_info": [Array],
+                "redraw_on_mouse": undefined,
+                "removable": undefined,
+                "serialize_widgets": undefined,
+                "strokeStyles": [Object],
+                "title_buttons": [Array],
+                "widgets": undefined,
+                "widgets_start_y": undefined,
+                "widgets_up": undefined,
+              },
+            },
+            "_nodes_in_order": [
+              [Circular],
+              LGraphNode {
+                "_boundingRect": [Rectangle],
+                "_collapsed_width": undefined,
+                "_concreteInputs": [Array],
+                "_concreteOutputs": [Array],
+                "_graphScope": [Object],
+                "_inputs": [Array],
+                "_level": undefined,
+                "_measuredPos": [Array],
+                "_outputs": [Array],
+                "_relative_id": undefined,
+                "_renderArea": [Rectangle],
+                "_state": [Object],
+                "_widgetSlotsDirty": true,
+                "action_call": undefined,
+                "action_triggered": undefined,
+                "badges": [Array],
+                "block_delete": undefined,
+                "boxcolor": undefined,
+                "clip_area": undefined,
+                "clonable": undefined,
+                "console": undefined,
+                "detachedSelected": false,
+                "exec_version": undefined,
+                "execute_triggered": undefined,
+                "freeWidgetSpace": undefined,
+                "gotFocusAt": undefined,
+                "graph": [Circular],
+                "has_errors": undefined,
+                "ignore_remove": undefined,
+                "inputs": [Array],
+                "last_serialization": undefined,
+                "locked": undefined,
+                "lostFocusAt": undefined,
+                "mouseOver": undefined,
+                "order": 1,
+                "outputs": [Array],
+                "priority": undefined,
+                "progress": undefined,
+                "properties": [Object],
+                "properties_info": [Array],
+                "redraw_on_mouse": undefined,
+                "removable": undefined,
+                "serialize_widgets": undefined,
+                "strokeStyles": [Object],
+                "title_buttons": [Array],
+                "widgets": undefined,
+                "widgets_start_y": undefined,
+                "widgets_up": undefined,
+              },
+            ],
+            "_subgraphs": Map {},
+            "_versionRef": RefImpl {
+              "__v_isRef": true,
+              "__v_isShallow": true,
+              "_rawValue": 1,
+              "_value": 1,
+              "dep": Dep {
+                "__v_skip": true,
+                "activeLink": undefined,
+                "computed": undefined,
+                "key": undefined,
+                "map": undefined,
+                "sc": 0,
+                "subs": undefined,
+                "subsHead": undefined,
+                "version": 2,
+              },
+            },
+            "events": CustomEventTarget {
+              Symbol(listeners): {
+                "bubbling": [Map],
+                "capturing": [Map],
+              },
+              Symbol(listenerOptions): {
+                "bubbling": [Map],
+                "capturing": [Map],
+              },
+            },
+            "filter": undefined,
+            "floatingLinks": Map {},
+            "iteration": 0,
+            "links": Map {},
+            "list_of_graphcanvas": [
+              [Circular],
+            ],
+            "nodes_actioning": [],
+            "nodes_executedAction": [],
+            "nodes_executing": [],
+            "onTrigger": undefined,
+            "reroutesInternal": Map {},
+            "vars": {},
+            "version": undefined,
+            "versionBatchDepth": 0,
+            "versionBatchInvalidated": false,
+          },
+          "has_errors": undefined,
+          "ignore_remove": undefined,
+          "inputs": [],
+          "last_serialization": undefined,
+          "locked": undefined,
+          "lostFocusAt": undefined,
+          "mouseOver": {
+            "inputId": -1,
+            "outputId": 0,
+            "overWidget": undefined,
+          },
+          "onDblClick": [Function anonymous],
+          "onDeselected": [Function anonymous],
+          "onMouseDown": [Function anonymous],
+          "onMouseUp": [Function anonymous],
+          "onSelected": [Function anonymous],
+          "order": 0,
+          "outputs": [
+            NodeOutputSlot {
+              "_data": undefined,
+              "_node": [Circular],
+              "boundingRect": Rectangle [
+                0,
+                0,
+                0,
+                0,
+              ],
+              "color_off": undefined,
+              "color_on": undefined,
+              "dir": undefined,
+              "hasErrors": undefined,
+              "label": undefined,
+              "legacyLinkIds": [],
+              "legacyLinksPresent": false,
+              "legacyLinksView": [],
+              "localized_name": undefined,
+              "locked": undefined,
+              "name": "value",
+              "nameLocked": undefined,
+              "pos": undefined,
+              "removable": undefined,
+              "shape": undefined,
+              "slot_index": undefined,
+              "type": "number",
+              "widget": undefined,
+            },
+          ],
+          "priority": undefined,
+          "progress": undefined,
+          "properties": {},
+          "properties_info": [],
+          "redraw_on_mouse": undefined,
+          "removable": undefined,
+          "serialize_widgets": undefined,
+          "strokeStyles": {
+            "error": [Function _getErrorStrokeStyle],
+            "selected": [Function _getSelectedStrokeStyle],
+          },
+          "title_buttons": [],
+          "widgets": undefined,
+          "widgets_start_y": undefined,
+          "widgets_up": undefined,
+        },
+        LGraphNode {
+          "_boundingRect": Rectangle [
+            300,
+            10,
+            100,
+            90,
+          ],
+          "_collapsed_width": undefined,
+          "_concreteInputs": [],
+          "_concreteOutputs": [],
+          "_graphScope": {
+            "owningGraphId": "f88d2b0b-d154-48d0-8f9f-c41b2e921cb6",
+            "rootGraphId": "f88d2b0b-d154-48d0-8f9f-c41b2e921cb6",
+          },
+          "_inputs": [],
+          "_level": undefined,
+          "_measuredPos": [
+            300,
+            40,
+          ],
+          "_outputs": [],
+          "_relative_id": undefined,
+          "_renderArea": Rectangle [
+            296,
+            6,
+            110,
+            99,
+          ],
+          "_state": {
+            "flags": {},
+            "graphId": "f88d2b0b-d154-48d0-8f9f-c41b2e921cb6",
+            "id": "2",
+            "inputs": [],
+            "mode": 0,
+            "outputs": [],
+            "properties": {},
+            "title": "B",
+            "titleMode": 0,
+            "type": "",
+          },
+          "_widgetSlotsDirty": true,
+          "action_call": undefined,
+          "action_triggered": undefined,
+          "badges": [],
+          "block_delete": undefined,
+          "boxcolor": undefined,
+          "clip_area": undefined,
+          "clonable": undefined,
+          "console": undefined,
+          "detachedSelected": false,
+          "exec_version": undefined,
+          "execute_triggered": undefined,
+          "freeWidgetSpace": undefined,
+          "gotFocusAt": undefined,
+          "graph": LGraph {
+            "_canvas": [Circular],
+            "_groups": [],
+            "_id": RefImpl {
+              "__v_isRef": true,
+              "__v_isShallow": true,
+              "_rawValue": "f88d2b0b-d154-48d0-8f9f-c41b2e921cb6",
+              "_value": "f88d2b0b-d154-48d0-8f9f-c41b2e921cb6",
+              "dep": Dep {
+                "__v_skip": true,
+                "activeLink": undefined,
+                "computed": undefined,
+                "key": undefined,
+                "map": undefined,
+                "sc": 0,
+                "subs": undefined,
+                "subsHead": undefined,
+                "version": 1,
+              },
+            },
+            "_last_trigger_time": undefined,
+            "_nodes": [
+              LGraphNode {
+                "_boundingRect": [Rectangle],
+                "_collapsed_width": undefined,
+                "_concreteInputs": [Array],
+                "_concreteOutputs": [Array],
+                "_graphScope": [Object],
+                "_inputs": [Array],
+                "_level": undefined,
+                "_measuredPos": [Array],
+                "_outputs": [Array],
+                "_relative_id": undefined,
+                "_renderArea": [Rectangle],
+                "_state": [Object],
+                "_widgetSlotsDirty": true,
+                "action_call": undefined,
+                "action_triggered": undefined,
+                "badges": [Array],
+                "block_delete": undefined,
+                "boxcolor": undefined,
+                "clip_area": undefined,
+                "clonable": undefined,
+                "console": undefined,
+                "detachedSelected": false,
+                "exec_version": undefined,
+                "execute_triggered": undefined,
+                "freeWidgetSpace": undefined,
+                "gotFocusAt": undefined,
+                "graph": [Circular],
+                "has_errors": undefined,
+                "ignore_remove": undefined,
+                "inputs": [Array],
+                "last_serialization": undefined,
+                "locked": undefined,
+                "lostFocusAt": undefined,
+                "mouseOver": [Object],
+                "onDblClick": [Function anonymous],
+                "onDeselected": [Function anonymous],
+                "onMouseDown": [Function anonymous],
+                "onMouseUp": [Function anonymous],
+                "onSelected": [Function anonymous],
+                "order": 0,
+                "outputs": [Array],
+                "priority": undefined,
+                "progress": undefined,
+                "properties": [Object],
+                "properties_info": [Array],
+                "redraw_on_mouse": undefined,
+                "removable": undefined,
+                "serialize_widgets": undefined,
+                "strokeStyles": [Object],
+                "title_buttons": [Array],
+                "widgets": undefined,
+                "widgets_start_y": undefined,
+                "widgets_up": undefined,
+              },
+              [Circular],
+            ],
+            "_nodes_by_id": {
+              "1": LGraphNode {
+                "_boundingRect": [Rectangle],
+                "_collapsed_width": undefined,
+                "_concreteInputs": [Array],
+                "_concreteOutputs": [Array],
+                "_graphScope": [Object],
+                "_inputs": [Array],
+                "_level": undefined,
+                "_measuredPos": [Array],
+                "_outputs": [Array],
+                "_relative_id": undefined,
+                "_renderArea": [Rectangle],
+                "_state": [Object],
+                "_widgetSlotsDirty": true,
+                "action_call": undefined,
+                "action_triggered": undefined,
+                "badges": [Array],
+                "block_delete": undefined,
+                "boxcolor": undefined,
+                "clip_area": undefined,
+                "clonable": undefined,
+                "console": undefined,
+                "detachedSelected": false,
+                "exec_version": undefined,
+                "execute_triggered": undefined,
+                "freeWidgetSpace": undefined,
+                "gotFocusAt": undefined,
+                "graph": [Circular],
+                "has_errors": undefined,
+                "ignore_remove": undefined,
+                "inputs": [Array],
+                "last_serialization": undefined,
+                "locked": undefined,
+                "lostFocusAt": undefined,
+                "mouseOver": [Object],
+                "onDblClick": [Function anonymous],
+                "onDeselected": [Function anonymous],
+                "onMouseDown": [Function anonymous],
+                "onMouseUp": [Function anonymous],
+                "onSelected": [Function anonymous],
+                "order": 0,
+                "outputs": [Array],
+                "priority": undefined,
+                "progress": undefined,
+                "properties": [Object],
+                "properties_info": [Array],
+                "redraw_on_mouse": undefined,
+                "removable": undefined,
+                "serialize_widgets": undefined,
+                "strokeStyles": [Object],
+                "title_buttons": [Array],
+                "widgets": undefined,
+                "widgets_start_y": undefined,
+                "widgets_up": undefined,
+              },
+              "2": [Circular],
+            },
+            "_nodes_in_order": [
+              LGraphNode {
+                "_boundingRect": [Rectangle],
+                "_collapsed_width": undefined,
+                "_concreteInputs": [Array],
+                "_concreteOutputs": [Array],
+                "_graphScope": [Object],
+                "_inputs": [Array],
+                "_level": undefined,
+                "_measuredPos": [Array],
+                "_outputs": [Array],
+                "_relative_id": undefined,
+                "_renderArea": [Rectangle],
+                "_state": [Object],
+                "_widgetSlotsDirty": true,
+                "action_call": undefined,
+                "action_triggered": undefined,
+                "badges": [Array],
+                "block_delete": undefined,
+                "boxcolor": undefined,
+                "clip_area": undefined,
+                "clonable": undefined,
+                "console": undefined,
+                "detachedSelected": false,
+                "exec_version": undefined,
+                "execute_triggered": undefined,
+                "freeWidgetSpace": undefined,
+                "gotFocusAt": undefined,
+                "graph": [Circular],
+                "has_errors": undefined,
+                "ignore_remove": undefined,
+                "inputs": [Array],
+                "last_serialization": undefined,
+                "locked": undefined,
+                "lostFocusAt": undefined,
+                "mouseOver": [Object],
+                "onDblClick": [Function anonymous],
+                "onDeselected": [Function anonymous],
+                "onMouseDown": [Function anonymous],
+                "onMouseUp": [Function anonymous],
+                "onSelected": [Function anonymous],
+                "order": 0,
+                "outputs": [Array],
+                "priority": undefined,
+                "progress": undefined,
+                "properties": [Object],
+                "properties_info": [Array],
+                "redraw_on_mouse": undefined,
+                "removable": undefined,
+                "serialize_widgets": undefined,
+                "strokeStyles": [Object],
+                "title_buttons": [Array],
+                "widgets": undefined,
+                "widgets_start_y": undefined,
+                "widgets_up": undefined,
+              },
+              [Circular],
+            ],
+            "_subgraphs": Map {},
+            "_versionRef": RefImpl {
+              "__v_isRef": true,
+              "__v_isShallow": true,
+              "_rawValue": 1,
+              "_value": 1,
+              "dep": Dep {
+                "__v_skip": true,
+                "activeLink": undefined,
+                "computed": undefined,
+                "key": undefined,
+                "map": undefined,
+                "sc": 0,
+                "subs": undefined,
+                "subsHead": undefined,
+                "version": 2,
+              },
+            },
+            "events": CustomEventTarget {
+              Symbol(listeners): {
+                "bubbling": [Map],
+                "capturing": [Map],
+              },
+              Symbol(listenerOptions): {
+                "bubbling": [Map],
+                "capturing": [Map],
+              },
+            },
+            "filter": undefined,
+            "floatingLinks": Map {},
+            "iteration": 0,
+            "links": Map {},
+            "list_of_graphcanvas": [
+              [Circular],
+            ],
+            "nodes_actioning": [],
+            "nodes_executedAction": [],
+            "nodes_executing": [],
+            "onTrigger": undefined,
+            "reroutesInternal": Map {},
+            "vars": {},
+            "version": undefined,
+            "versionBatchDepth": 0,
+            "versionBatchInvalidated": false,
+          },
+          "has_errors": undefined,
+          "ignore_remove": undefined,
+          "inputs": [],
+          "last_serialization": undefined,
+          "locked": undefined,
+          "lostFocusAt": undefined,
+          "mouseOver": undefined,
+          "order": 1,
+          "outputs": [],
+          "priority": undefined,
+          "progress": undefined,
+          "properties": {},
+          "properties_info": [],
+          "redraw_on_mouse": undefined,
+          "removable": undefined,
+          "serialize_widgets": undefined,
+          "strokeStyles": {
+            "error": [Function _getErrorStrokeStyle],
+            "selected": [Function _getSelectedStrokeStyle],
+          },
+          "title_buttons": [],
+          "widgets": undefined,
+          "widgets_start_y": undefined,
+          "widgets_up": undefined,
+        },
+      ],
+      "zoom_modify_alpha": true,
+      "zoom_speed": 1.1,
+    },
+  ],
+]
+
+ ❯ src/lib/litegraph/src/LGraphCanvas.gesture.test.ts:585:50
+    583|       gesture.release(slot)
+    584|
+    585|       expect(callbackArgs.get('node.onMouseUp')).toBeUndefined()
+       |                                                  ^
+    586|     })
+    587|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/28]⎯
+
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > node > starts a link drag from an output slot
+AssertionError: expected "dragNewFromOutput" to be called with arguments: [ LGraph{ …(24) }, …(2) ]
+
+Number of calls: 0
+
+ ❯ src/lib/litegraph/src/LGraphCanvas.gesture.test.ts:598:33
+    596|       gesture.press([outputPosition[0], outputPosition[1]])
+    597|
+    598|       expect(dragNewFromOutput).toHaveBeenCalledWith(graph, a, output)
+       |                                 ^
+    599|     })
+    600|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/28]⎯
+
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > node > two clicks inside the double-click window fire the double-click callbacks once
+AssertionError: expected [] to deeply equal [ 'A' ]
+
+- Expected
++ Received
+
+- [
+-   "A",
+- ]
++ []
+
+ ❯ src/lib/litegraph/src/LGraphCanvas.gesture.test.ts:606:38
+    604|       gesture.release(A_TITLE)
+    605|
+    606|       expect(selectedTitles(canvas)).toEqual(['A'])
+       |                                      ^
+    607|       expect(log).toEqual([
+    608|         'bringToFront',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/28]⎯
+
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > node > right press on a selected node keeps the multi-selection
+AssertionError: expected [ 'A' ] to deeply equal [ 'A', 'B' ]
+
+- Expected
++ Received
+
+  [
+    "A",
+-   "B",
+  ]
+
+ ❯ src/lib/litegraph/src/LGraphCanvas.gesture.test.ts:647:38
+    645|       gesture.click(A_BODY, { button: 2 })
+    646|
+    647|       expect(selectedTitles(canvas)).toEqual(['A', 'B'])
+       |                                      ^
+    648|     })
+    649|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/28]⎯
+
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > node > cancel while dragging keeps and finalizes the moved position
+AssertionError: expected [ 20, 40 ] to deeply equal [ 40, 70 ]
+
+- Expected
++ Received
+
+  [
++   20,
+    40,
+-   70,
+  ]
+
+ ❯ src/lib/litegraph/src/LGraphCanvas.gesture.test.ts:663:24
+    661|       gesture.cancel()
+    662|
+    663|       expect(posOf(a)).toEqual([40, 70])
+       |                        ^
+    664|       expect(canvas.isDragging).toBe(false)
+    665|       expect(log).toContain('canvas.onNodeMoved')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/28]⎯
+
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > group > node click leaves selected_group untouched
+AssertionError: expected null to be LGraphGroup{ id: 1, …(16) } // Object.is equality
+
+- Expected:
+LGraphGroup {
+  "_bounding": Rectangle [
+    0,
+    0,
+    500,
+    300,
+  ],
+  "_children": Set {},
+  "_lastTitleBgColor": undefined,
+  "_nodes": [],
+  "_pos": Float64Array [
+    0,
+    0,
+  ],
+  "_size": Float64Array [
+    500,
+    300,
+  ],
+  "_titleTextColor": "#335",
+  "bounds": Rectangle [
+    0,
+    0,
+    500,
+    300,
+  ],
+  "color": "#3f789e",
+  "detachedSelected": false,
+  "flags": {},
+  "font": undefined,
+  "font_size": 20,
+  "graph": LGraph {
+    "_canvas": LGraphCanvas {
+      "NODEPANEL_IS_OPEN": undefined,
+      "SELECTED_NODE": undefined,
+      "_autoPan": null,
+      "_bg_img": undefined,
+      "_dpr": 1,
+      "_dragZoomStart": null,
+      "_draggingItems": false,
+      "_events_binded": true,
+      "_finishGhostPlacement": undefined,
+      "_ghostPlacementBlocked": false,
+      "_highlight_input": undefined,
+      "_highlight_pos": undefined,
+      "_isLowQuality": false,
+      "_key_callback": [Function bound processKey],
+      "_lastDragModifiers": {
+        "ctrlKey": false,
+        "metaKey": false,
+      },
+      "_lowQualityZoomThreshold": 0.5714285714285714,
+      "_maximumFrameGap": 0,
+      "_min_font_size_for_lod": 8,
+      "_mousecancel_callback": [Function bound processMouseCancel],
+      "_mousedown_callback": [Function bound processMouseDown],
+      "_mousemove_callback": [Function bound processMouseMove],
+      "_mouseout_callback": [Function bound processMouseOut],
+      "_mouseup_callback": [Function bound processMouseUp],
+      "_mousewheel_callback": [Function bound processMouseWheel],
+      "_passLinkRenderContext": null,
+      "_pattern": undefined,
+      "_pattern_img": undefined,
+      "_setCursor": [Function setCursor],
+      "_shiftDown": false,
+      "_snapToGrid": undefined,
+      "_spaceKeyHeld": null,
+      "_visibleReroutes": Set {},
+      "_visible_node_ids": Set {},
+      "align_to_grid": false,
+      "allow_dragcanvas": true,
+      "allow_dragnodes": true,
+      "allow_interaction": true,
+      "allow_reconnect_links": true,
+      "allow_searchbox": true,
+      "always_render_background": false,
+      "auto_pan_speed": 15,
+      "autoresize": false,
+      "background_image": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAIAAAD/gAIDAAAAGXRFWHRTb2Z0d2FyZQBBZG9iZSBJbWFnZVJlYWR5ccllPAAAAQBJREFUeNrs1rEKwjAUhlETUkj3vP9rdmr1Ysammk2w5wdxuLgcMHyptfawuZX4pJSWZTnfnu/lnIe/jNNxHHGNn//HNbbv+4dr6V+11uF527arU7+u63qfa/bnmh8sWLBgwYJlqRf8MEptXPBXJXa37BSl3ixYsGDBMliwFLyCV/DeLIMFCxYsWLBMwSt4Be/NggXLYMGCBUvBK3iNruC9WbBgwYJlsGApeAWv4L1ZBgsWLFiwYJmCV/AK3psFC5bBggULloJX8BpdwXuzYMGCBctgwVLwCl7Be7MMFixYsGDBsu8FH1FaSmExVfAxBa/gvVmwYMGCZbBg/W4vAQYA5tRF9QYlv/QAAAAASUVORK5CYII=",
+      "bg_tint": undefined,
+      "bgcanvas": <canvas
+        height="600"
+        width="800"
+      />,
+      "bgctx": undefined,
+      "block_click": undefined,
+      "canvas": <canvas
+        class=" lgraphcanvas"
+        height="600"
+        style="cursor: default;"
+        width="800"
+      />,
+      "canvas_mouse": [
+        70,
+        70,
+      ],
+      "clear_background": true,
+      "clear_background_color": "#222",
+      "colourGetter": {
+        "getConnectedColor": [Function getConnectedColor],
+        "getDisconnectedColor": [Function getDisconnectedColor],
+      },
+      "connecting_links": null,
+      "connections_width": 3,
+      "ctx": {
+        "arc": [Function Mock],
+        "beginPath": [Function Mock],
+        "clearRect": [Function Mock],
+        "clip": [Function Mock],
+        "closePath": [Function Mock],
+        "createPattern": [Function Mock],
+        "drawImage": [Function Mock],
+        "fill": [Function Mock],
+        "fillRect": [Function Mock],
+        "fillStyle": "",
+        "fillText": [Function Mock],
+        "font": "",
+        "getTransform": [Function Mock],
+        "globalAlpha": 1,
+        "lineTo": [Function Mock],
+        "lineWidth": 1,
+        "measureText": [Function Mock],
+        "moveTo": [Function Mock],
+        "rect": [Function Mock],
+        "resetTransform": [Function Mock],
+        "restore": [Function Mock],
+        "roundRect": [Function Mock],
+        "save": [Function Mock],
+        "scale": [Function Mock],
+        "setTransform": [Function Mock],
+        "stroke": [Function Mock],
+        "strokeRect": [Function Mock],
+        "strokeStyle": "",
+        "textAlign": "left",
+        "textBaseline": "alphabetic",
+        "translate": [Function Mock],
+      },
+      "current_node": null,
+      "default_connection_color": {
+        "input_off": "#778",
+        "input_on": "#7F7",
+        "output_off": "#778",
+        "output_on": "#7F7",
+      },
+      "default_connection_color_byType": {},
+      "default_connection_color_byTypeOff": {},
+      "default_link_color": "#9A9",
+      "dirty_area": null,
+      "dirty_bgcanvas": true,
+      "dirty_canvas": true,
+      "dirty_nodes": Map {},
+      "dragZoomEnabled": false,
+      "drag_mode": false,
+      "dragging_rectangle": null,
+      "ds": DragAndScale {
+        "dragging": undefined,
+        "element": <canvas
+          class=" lgraphcanvas"
+          height="600"
+          style="cursor: default;"
+          width="800"
+        />,
+        "enabled": true,
+        "lastState": {
+          "offset": [
+            0,
+            0,
+          ],
+          "scale": 0,
+        },
+        "last_mouse": [
+          0,
+          0,
+        ],
+        "max_scale": 10,
+        "min_scale": 0.01,
+        "onChanged": [Function anonymous],
+        "state": {
+          "offset": [
+            0,
+            0,
+          ],
+          "scale": 1,
+        },
+        "transition": undefined,
+        "viewport": undefined,
+        "viewportSize": undefined,
+        "visible_area": Rectangle [
+          0,
+          0,
+          0,
+          0,
+        ],
+      },
+      "editor_alpha": 1,
+      "filter": null,
+      "fps": 0,
+      "fpsInfoLocation": undefined,
+      "frame": 0,
+      "graph": [Circular],
+      "graph_mouse": [
+        70,
+        70,
+      ],
+      "groupSelectChildren": false,
+      "highquality_render": true,
+      "info_text": undefined,
+      "is_rendering": undefined,
+      "last_click_position": null,
+      "last_draw_time": 0,
+      "last_mouse": [
+        70,
+        70,
+      ],
+      "last_mouse_dragging": false,
+      "last_mouse_position": [
+        70,
+        70,
+      ],
+      "last_mouseclick": 0,
+      "linkConnector": LinkConnector {
+        "_setConnectingLinks": [Function anonymous],
+        "events": CustomEventTarget {
+          Symbol(listeners): {
+            "bubbling": Map {
+              "link-created" => [
+                [Function anonymous],
+              ],
+              "reset" => [
+                [Function anonymous],
+              ],
+              "dropped-on-canvas" => [
+                [Function anonymous],
+              ],
+            },
+            "capturing": Map {},
+          },
+          Symbol(listenerOptions): {
+            "bubbling": Map {
+              "link-created" => [
+                [Object],
+              ],
+              "reset" => [
+                [Object],
+              ],
+              "dropped-on-canvas" => [
+                [Object],
+              ],
+            },
+            "capturing": Map {},
+          },
+        },
+        "floatingLinks": [],
+        "hiddenReroutes": Set {},
+        "inputLinks": [],
+        "outputLinks": [],
+        "overReroute": undefined,
+        "overWidget": undefined,
+        "overWidgetType": undefined,
+        "renderLinks": [],
+        "state": {
+          "connectingTo": undefined,
+          "draggingExistingLinks": false,
+          "multi": false,
+          "snapLinksPos": undefined,
+        },
+      },
+      "linkMarkerShape": 1,
+      "linkRenderer": LitegraphLinkAdapter {
+        "enableLayoutStoreWrites": false,
+        "pathContexts": WeakMap {},
+        "pathRenderer": CanvasPathRenderer {},
+      },
+      "links_render_mode": 2,
+      "liveSelection": false,
+      "mouse": [
+        70,
+        70,
+      ],
+      "multi_select": false,
+      "node_capturing_input": null,
+      "node_in_panel": null,
+      "node_over": undefined,
+      "node_panel": undefined,
+      "node_title_color": "#999",
+      "node_widget": null,
+      "onClear": undefined,
+      "onDrawBackground": undefined,
+      "onDrawForeground": undefined,
+      "onDrawLinkTooltip": undefined,
+      "onDrawOverlay": undefined,
+      "onMouse": undefined,
+      "onMouseDown": undefined,
+      "onNodeDblClicked": [Function anonymous],
+      "onNodeDeselected": [Function anonymous],
+      "onNodeMoved": [Function anonymous],
+      "onNodeSelected": [Function anonymous],
+      "onRender": undefined,
+      "onRenderBackground": undefined,
+      "onSearchBox": undefined,
+      "onSearchBoxSelection": undefined,
+      "onSelectionChange": [Function anonymous],
+      "onShowNodePanel": [Function anonymous],
+      "options": {
+        "skip_render": true,
+      },
+      "options_panel": undefined,
+      "over_link_center": undefined,
+      "overlayCanvas": null,
+      "overlayCtx": null,
+      "pause_rendering": false,
+      "pointer": CanvasPointer {
+        "_finally": undefined,
+        "bufferedLinuxEvent": undefined,
+        "bufferedLinuxEventTime": 0,
+        "clearEventsOnReset": true,
+        "detectedDevice": "mouse",
+        "eDown": undefined,
+        "eMove": undefined,
+        "eUp": undefined,
+        "element": <canvas
+          class=" lgraphcanvas"
+          height="600"
+          style="cursor: default;"
+          width="800"
+        />,
+        "hasReceivedWheelEvent": false,
+        "isDouble": false,
+        "isDown": false,
+        "lastWheelEventTime": 0,
+        "linuxBufferTimeoutId": undefined,
+        "panTravel": [
+          0,
+          0,
+        ],
+        "pointerId": undefined,
+        "releaseCapture": undefined,
+        "resizeDirection": undefined,
+        "state": {
+          "lastClick": undefined,
+          "phase": "idle",
+        },
+      },
+      "prompt_box": undefined,
+      "render_canvas_border": true,
+      "render_collapsed_slots": true,
+      "render_connection_arrows": false,
+      "render_connections_border": true,
+      "render_connections_shadows": false,
+      "render_curved_connections": false,
+      "render_execution_order": false,
+      "render_link_tooltip": true,
+      "render_shadows": true,
+      "render_time": 0,
+      "renderedPaths": Set {},
+      "resizingGroup": null,
+      "resizing_node": undefined,
+      "search_box": undefined,
+      "selected_group": null,
+      "selected_group_resizing": undefined,
+      "selectionNotificationDepth": 0,
+      "selectionViewCache": undefined,
+      "set_canvas_dirty_on_mouse_event": true,
+      "show_info": true,
+      "state": {
+        "draggingCanvas": false,
+        "draggingItems": false,
+        "ghostNodeId": null,
+        "hoveringOver": 0,
+        "readOnly": false,
+        "selectOnly": false,
+        "selectionChanged": false,
+        "shouldSetCursor": true,
+      },
+      "subgraph": undefined,
+      "use_gradients": false,
+      "viewport": undefined,
+      "visible_area": Rectangle [
+        0,
+        0,
+        0,
+        0,
+      ],
+      "visible_links": [],
+      "visible_nodes": [
+        LGraphNode {
+          "_boundingRect": Rectangle [
+            20,
+            10,
+            100,
+            90,
+          ],
+          "_collapsed_width": undefined,
+          "_concreteInputs": [],
+          "_concreteOutputs": [],
+          "_graphScope": {
+            "owningGraphId": "c999f198-72da-4a8b-a433-365be0098e0f",
+            "rootGraphId": "c999f198-72da-4a8b-a433-365be0098e0f",
+          },
+          "_inputs": [],
+          "_level": undefined,
+          "_measuredPos": [
+            20,
+            40,
+          ],
+          "_outputs": [],
+          "_relative_id": undefined,
+          "_renderArea": Rectangle [
+            16,
+            6,
+            110,
+            99,
+          ],
+          "_state": {
+            "flags": {},
+            "graphId": "c999f198-72da-4a8b-a433-365be0098e0f",
+            "id": "1",
+            "inputs": [],
+            "mode": 0,
+            "outputs": [],
+            "properties": {},
+            "title": "A",
+            "titleMode": 0,
+            "type": "",
+          },
+          "_widgetSlotsDirty": true,
+          "action_call": undefined,
+          "action_triggered": undefined,
+          "badges": [],
+          "block_delete": undefined,
+          "boxcolor": undefined,
+          "clip_area": undefined,
+          "clonable": undefined,
+          "console": undefined,
+          "detachedSelected": false,
+          "exec_version": undefined,
+          "execute_triggered": undefined,
+          "freeWidgetSpace": undefined,
+          "gotFocusAt": undefined,
+          "graph": [Circular],
+          "has_errors": undefined,
+          "ignore_remove": undefined,
+          "inputs": [],
+          "last_serialization": undefined,
+          "locked": undefined,
+          "lostFocusAt": undefined,
+          "mouseOver": undefined,
+          "onDblClick": [Function anonymous],
+          "onDeselected": [Function anonymous],
+          "onMouseDown": [Function anonymous],
+          "onMouseUp": [Function anonymous],
+          "onSelected": [Function anonymous],
+          "order": 0,
+          "outputs": [],
+          "priority": undefined,
+          "progress": undefined,
+          "properties": {},
+          "properties_info": [],
+          "redraw_on_mouse": undefined,
+          "removable": undefined,
+          "serialize_widgets": undefined,
+          "strokeStyles": {
+            "error": [Function _getErrorStrokeStyle],
+            "selected": [Function _getSelectedStrokeStyle],
+          },
+          "title_buttons": [],
+          "widgets": undefined,
+          "widgets_start_y": undefined,
+          "widgets_up": undefined,
+        },
+        LGraphNode {
+          "_boundingRect": Rectangle [
+            300,
+            10,
+            100,
+            90,
+          ],
+          "_collapsed_width": undefined,
+          "_concreteInputs": [],
+          "_concreteOutputs": [],
+          "_graphScope": {
+            "owningGraphId": "c999f198-72da-4a8b-a433-365be0098e0f",
+            "rootGraphId": "c999f198-72da-4a8b-a433-365be0098e0f",
+          },
+          "_inputs": [],
+          "_level": undefined,
+          "_measuredPos": [
+            300,
+            40,
+          ],
+          "_outputs": [],
+          "_relative_id": undefined,
+          "_renderArea": Rectangle [
+            296,
+            6,
+            110,
+            99,
+          ],
+          "_state": {
+            "flags": {},
+            "graphId": "c999f198-72da-4a8b-a433-365be0098e0f",
+            "id": "2",
+            "inputs": [],
+            "mode": 0,
+            "outputs": [],
+            "properties": {},
+            "title": "B",
+            "titleMode": 0,
+            "type": "",
+          },
+          "_widgetSlotsDirty": true,
+          "action_call": undefined,
+          "action_triggered": undefined,
+          "badges": [],
+          "block_delete": undefined,
+          "boxcolor": undefined,
+          "clip_area": undefined,
+          "clonable": undefined,
+          "console": undefined,
+          "detachedSelected": false,
+          "exec_version": undefined,
+          "execute_triggered": undefined,
+          "freeWidgetSpace": undefined,
+          "gotFocusAt": undefined,
+          "graph": [Circular],
+          "has_errors": undefined,
+          "ignore_remove": undefined,
+          "inputs": [],
+          "last_serialization": undefined,
+          "locked": undefined,
+          "lostFocusAt": undefined,
+          "mouseOver": undefined,
+          "order": 1,
+          "outputs": [],
+          "priority": undefined,
+          "progress": undefined,
+          "properties": {},
+          "properties_info": [],
+          "redraw_on_mouse": undefined,
+          "removable": undefined,
+          "serialize_widgets": undefined,
+          "strokeStyles": {
+            "error": [Function _getErrorStrokeStyle],
+            "selected": [Function _getSelectedStrokeStyle],
+          },
+          "title_buttons": [],
+          "widgets": undefined,
+          "widgets_start_y": undefined,
+          "widgets_up": undefined,
+        },
+      ],
+      "zoom_modify_alpha": true,
+      "zoom_speed": 1.1,
+    },
+    "_groups": [
+      [Circular],
+    ],
+    "_id": RefImpl {
+      "__v_isRef": true,
+      "__v_isShallow": true,
+      "_rawValue": "c999f198-72da-4a8b-a433-365be0098e0f",
+      "_value": "c999f198-72da-4a8b-a433-365be0098e0f",
+      "dep": Dep {
+        "__v_skip": true,
+        "activeLink": undefined,
+        "computed": undefined,
+        "key": undefined,
+        "map": undefined,
+        "sc": 0,
+        "subs": undefined,
+        "subsHead": undefined,
+        "version": 1,
+      },
+    },
+    "_last_trigger_time": undefined,
+    "_nodes": [
+      LGraphNode {
+        "_boundingRect": Rectangle [
+          20,
+          10,
+          100,
+          90,
+        ],
+        "_collapsed_width": undefined,
+        "_concreteInputs": [],
+        "_concreteOutputs": [],
+        "_graphScope": {
+          "owningGraphId": "c999f198-72da-4a8b-a433-365be0098e0f",
+          "rootGraphId": "c999f198-72da-4a8b-a433-365be0098e0f",
+        },
+        "_inputs": [],
+        "_level": undefined,
+        "_measuredPos": [
+          20,
+          40,
+        ],
+        "_outputs": [],
+        "_relative_id": undefined,
+        "_renderArea": Rectangle [
+          16,
+          6,
+          110,
+          99,
+        ],
+        "_state": {
+          "flags": {},
+          "graphId": "c999f198-72da-4a8b-a433-365be0098e0f",
+          "id": "1",
+          "inputs": [],
+          "mode": 0,
+          "outputs": [],
+          "properties": {},
+          "title": "A",
+          "titleMode": 0,
+          "type": "",
+        },
+        "_widgetSlotsDirty": true,
+        "action_call": undefined,
+        "action_triggered": undefined,
+        "badges": [],
+        "block_delete": undefined,
+        "boxcolor": undefined,
+        "clip_area": undefined,
+        "clonable": undefined,
+        "console": undefined,
+        "detachedSelected": false,
+        "exec_version": undefined,
+        "execute_triggered": undefined,
+        "freeWidgetSpace": undefined,
+        "gotFocusAt": undefined,
+        "graph": [Circular],
+        "has_errors": undefined,
+        "ignore_remove": undefined,
+        "inputs": [],
+        "last_serialization": undefined,
+        "locked": undefined,
+        "lostFocusAt": undefined,
+        "mouseOver": undefined,
+        "onDblClick": [Function anonymous],
+        "onDeselected": [Function anonymous],
+        "onMouseDown": [Function anonymous],
+        "onMouseUp": [Function anonymous],
+        "onSelected": [Function anonymous],
+        "order": 0,
+        "outputs": [],
+        "priority": undefined,
+        "progress": undefined,
+        "properties": {},
+        "properties_info": [],
+        "redraw_on_mouse": undefined,
+        "removable": undefined,
+        "serialize_widgets": undefined,
+        "strokeStyles": {
+          "error": [Function _getErrorStrokeStyle],
+          "selected": [Function _getSelectedStrokeStyle],
+        },
+        "title_buttons": [],
+        "widgets": undefined,
+        "widgets_start_y": undefined,
+        "widgets_up": undefined,
+      },
+      LGraphNode {
+        "_boundingRect": Rectangle [
+          300,
+          10,
+          100,
+          90,
+        ],
+        "_collapsed_width": undefined,
+        "_concreteInputs": [],
+        "_concreteOutputs": [],
+        "_graphScope": {
+          "owningGraphId": "c999f198-72da-4a8b-a433-365be0098e0f",
+          "rootGraphId": "c999f198-72da-4a8b-a433-365be0098e0f",
+        },
+        "_inputs": [],
+        "_level": undefined,
+        "_measuredPos": [
+          300,
+          40,
+        ],
+        "_outputs": [],
+        "_relative_id": undefined,
+        "_renderArea": Rectangle [
+          296,
+          6,
+          110,
+          99,
+        ],
+        "_state": {
+          "flags": {},
+          "graphId": "c999f198-72da-4a8b-a433-365be0098e0f",
+          "id": "2",
+          "inputs": [],
+          "mode": 0,
+          "outputs": [],
+          "properties": {},
+          "title": "B",
+          "titleMode": 0,
+          "type": "",
+        },
+        "_widgetSlotsDirty": true,
+        "action_call": undefined,
+        "action_triggered": undefined,
+        "badges": [],
+        "block_delete": undefined,
+        "boxcolor": undefined,
+        "clip_area": undefined,
+        "clonable": undefined,
+        "console": undefined,
+        "detachedSelected": false,
+        "exec_version": undefined,
+        "execute_triggered": undefined,
+        "freeWidgetSpace": undefined,
+        "gotFocusAt": undefined,
+        "graph": [Circular],
+        "has_errors": undefined,
+        "ignore_remove": undefined,
+        "inputs": [],
+        "last_serialization": undefined,
+        "locked": undefined,
+        "lostFocusAt": undefined,
+        "mouseOver": undefined,
+        "order": 1,
+        "outputs": [],
+        "priority": undefined,
+        "progress": undefined,
+        "properties": {},
+        "properties_info": [],
+        "redraw_on_mouse": undefined,
+        "removable": undefined,
+        "serialize_widgets": undefined,
+        "strokeStyles": {
+          "error": [Function _getErrorStrokeStyle],
+          "selected": [Function _getSelectedStrokeStyle],
+        },
+        "title_buttons": [],
+        "widgets": undefined,
+        "widgets_start_y": undefined,
+        "widgets_up": undefined,
+      },
+    ],
+    "_nodes_by_id": {
+      "1": LGraphNode {
+        "_boundingRect": Rectangle [
+          20,
+          10,
+          100,
+          90,
+        ],
+        "_collapsed_width": undefined,
+        "_concreteInputs": [],
+        "_concreteOutputs": [],
+        "_graphScope": {
+          "owningGraphId": "c999f198-72da-4a8b-a433-365be0098e0f",
+          "rootGraphId": "c999f198-72da-4a8b-a433-365be0098e0f",
+        },
+        "_inputs": [],
+        "_level": undefined,
+        "_measuredPos": [
+          20,
+          40,
+        ],
+        "_outputs": [],
+        "_relative_id": undefined,
+        "_renderArea": Rectangle [
+          16,
+          6,
+          110,
+          99,
+        ],
+        "_state": {
+          "flags": {},
+          "graphId": "c999f198-72da-4a8b-a433-365be0098e0f",
+          "id": "1",
+          "inputs": [],
+          "mode": 0,
+          "outputs": [],
+          "properties": {},
+          "title": "A",
+          "titleMode": 0,
+          "type": "",
+        },
+        "_widgetSlotsDirty": true,
+        "action_call": undefined,
+        "action_triggered": undefined,
+        "badges": [],
+        "block_delete": undefined,
+        "boxcolor": undefined,
+        "clip_area": undefined,
+        "clonable": undefined,
+        "console": undefined,
+        "detachedSelected": false,
+        "exec_version": undefined,
+        "execute_triggered": undefined,
+        "freeWidgetSpace": undefined,
+        "gotFocusAt": undefined,
+        "graph": [Circular],
+        "has_errors": undefined,
+        "ignore_remove": undefined,
+        "inputs": [],
+        "last_serialization": undefined,
+        "locked": undefined,
+        "lostFocusAt": undefined,
+        "mouseOver": undefined,
+        "onDblClick": [Function anonymous],
+        "onDeselected": [Function anonymous],
+        "onMouseDown": [Function anonymous],
+        "onMouseUp": [Function anonymous],
+        "onSelected": [Function anonymous],
+        "order": 0,
+        "outputs": [],
+        "priority": undefined,
+        "progress": undefined,
+        "properties": {},
+        "properties_info": [],
+        "redraw_on_mouse": undefined,
+        "removable": undefined,
+        "serialize_widgets": undefined,
+        "strokeStyles": {
+          "error": [Function _getErrorStrokeStyle],
+          "selected": [Function _getSelectedStrokeStyle],
+        },
+        "title_buttons": [],
+        "widgets": undefined,
+        "widgets_start_y": undefined,
+        "widgets_up": undefined,
+      },
+      "2": LGraphNode {
+        "_boundingRect": Rectangle [
+          300,
+          10,
+          100,
+          90,
+        ],
+        "_collapsed_width": undefined,
+        "_concreteInputs": [],
+        "_concreteOutputs": [],
+        "_graphScope": {
+          "owningGraphId": "c999f198-72da-4a8b-a433-365be0098e0f",
+          "rootGraphId": "c999f198-72da-4a8b-a433-365be0098e0f",
+        },
+        "_inputs": [],
+        "_level": undefined,
+        "_measuredPos": [
+          300,
+          40,
+        ],
+        "_outputs": [],
+        "_relative_id": undefined,
+        "_renderArea": Rectangle [
+          296,
+          6,
+          110,
+          99,
+        ],
+        "_state": {
+          "flags": {},
+          "graphId": "c999f198-72da-4a8b-a433-365be0098e0f",
+          "id": "2",
+          "inputs": [],
+          "mode": 0,
+          "outputs": [],
+          "properties": {},
+          "title": "B",
+          "titleMode": 0,
+          "type": "",
+        },
+        "_widgetSlotsDirty": true,
+        "action_call": undefined,
+        "action_triggered": undefined,
+        "badges": [],
+        "block_delete": undefined,
+        "boxcolor": undefined,
+        "clip_area": undefined,
+        "clonable": undefined,
+        "console": undefined,
+        "detachedSelected": false,
+        "exec_version": undefined,
+        "execute_triggered": undefined,
+        "freeWidgetSpace": undefined,
+        "gotFocusAt": undefined,
+        "graph": [Circular],
+        "has_errors": undefined,
+        "ignore_remove": undefined,
+        "inputs": [],
+        "last_serialization": undefined,
+        "locked": undefined,
+        "lostFocusAt": undefined,
+        "mouseOver": undefined,
+        "order": 1,
+        "outputs": [],
+        "priority": undefined,
+        "progress": undefined,
+        "properties": {},
+        "properties_info": [],
+        "redraw_on_mouse": undefined,
+        "removable": undefined,
+        "serialize_widgets": undefined,
+        "strokeStyles": {
+          "error": [Function _getErrorStrokeStyle],
+          "selected": [Function _getSelectedStrokeStyle],
+        },
+        "title_buttons": [],
+        "widgets": undefined,
+        "widgets_start_y": undefined,
+        "widgets_up": undefined,
+      },
+    },
+    "_nodes_in_order": [
+      LGraphNode {
+        "_boundingRect": Rectangle [
+          20,
+          10,
+          100,
+          90,
+        ],
+        "_collapsed_width": undefined,
+        "_concreteInputs": [],
+        "_concreteOutputs": [],
+        "_graphScope": {
+          "owningGraphId": "c999f198-72da-4a8b-a433-365be0098e0f",
+          "rootGraphId": "c999f198-72da-4a8b-a433-365be0098e0f",
+        },
+        "_inputs": [],
+        "_level": undefined,
+        "_measuredPos": [
+          20,
+          40,
+        ],
+        "_outputs": [],
+        "_relative_id": undefined,
+        "_renderArea": Rectangle [
+          16,
+          6,
+          110,
+          99,
+        ],
+        "_state": {
+          "flags": {},
+          "graphId": "c999f198-72da-4a8b-a433-365be0098e0f",
+          "id": "1",
+          "inputs": [],
+          "mode": 0,
+          "outputs": [],
+          "properties": {},
+          "title": "A",
+          "titleMode": 0,
+          "type": "",
+        },
+        "_widgetSlotsDirty": true,
+        "action_call": undefined,
+        "action_triggered": undefined,
+        "badges": [],
+        "block_delete": undefined,
+        "boxcolor": undefined,
+        "clip_area": undefined,
+        "clonable": undefined,
+        "console": undefined,
+        "detachedSelected": false,
+        "exec_version": undefined,
+        "execute_triggered": undefined,
+        "freeWidgetSpace": undefined,
+        "gotFocusAt": undefined,
+        "graph": [Circular],
+        "has_errors": undefined,
+        "ignore_remove": undefined,
+        "inputs": [],
+        "last_serialization": undefined,
+        "locked": undefined,
+        "lostFocusAt": undefined,
+        "mouseOver": undefined,
+        "onDblClick": [Function anonymous],
+        "onDeselected": [Function anonymous],
+        "onMouseDown": [Function anonymous],
+        "onMouseUp": [Function anonymous],
+        "onSelected": [Function anonymous],
+        "order": 0,
+        "outputs": [],
+        "priority": undefined,
+        "progress": undefined,
+        "properties": {},
+        "properties_info": [],
+        "redraw_on_mouse": undefined,
+        "removable": undefined,
+        "serialize_widgets": undefined,
+        "strokeStyles": {
+          "error": [Function _getErrorStrokeStyle],
+          "selected": [Function _getSelectedStrokeStyle],
+        },
+        "title_buttons": [],
+        "widgets": undefined,
+        "widgets_start_y": undefined,
+        "widgets_up": undefined,
+      },
+      LGraphNode {
+        "_boundingRect": Rectangle [
+          300,
+          10,
+          100,
+          90,
+        ],
+        "_collapsed_width": undefined,
+        "_concreteInputs": [],
+        "_concreteOutputs": [],
+        "_graphScope": {
+          "owningGraphId": "c999f198-72da-4a8b-a433-365be0098e0f",
+          "rootGraphId": "c999f198-72da-4a8b-a433-365be0098e0f",
+        },
+        "_inputs": [],
+        "_level": undefined,
+        "_measuredPos": [
+          300,
+          40,
+        ],
+        "_outputs": [],
+        "_relative_id": undefined,
+        "_renderArea": Rectangle [
+          296,
+          6,
+          110,
+          99,
+        ],
+        "_state": {
+          "flags": {},
+          "graphId": "c999f198-72da-4a8b-a433-365be0098e0f",
+          "id": "2",
+          "inputs": [],
+          "mode": 0,
+          "outputs": [],
+          "properties": {},
+          "title": "B",
+          "titleMode": 0,
+          "type": "",
+        },
+        "_widgetSlotsDirty": true,
+        "action_call": undefined,
+        "action_triggered": undefined,
+        "badges": [],
+        "block_delete": undefined,
+        "boxcolor": undefined,
+        "clip_area": undefined,
+        "clonable": undefined,
+        "console": undefined,
+        "detachedSelected": false,
+        "exec_version": undefined,
+        "execute_triggered": undefined,
+        "freeWidgetSpace": undefined,
+        "gotFocusAt": undefined,
+        "graph": [Circular],
+        "has_errors": undefined,
+        "ignore_remove": undefined,
+        "inputs": [],
+        "last_serialization": undefined,
+        "locked": undefined,
+        "lostFocusAt": undefined,
+        "mouseOver": undefined,
+        "order": 1,
+        "outputs": [],
+        "priority": undefined,
+        "progress": undefined,
+        "properties": {},
+        "properties_info": [],
+        "redraw_on_mouse": undefined,
+        "removable": undefined,
+        "serialize_widgets": undefined,
+        "strokeStyles": {
+          "error": [Function _getErrorStrokeStyle],
+          "selected": [Function _getSelectedStrokeStyle],
+        },
+        "title_buttons": [],
+        "widgets": undefined,
+        "widgets_start_y": undefined,
+        "widgets_up": undefined,
+      },
+    ],
+    "_subgraphs": Map {},
+    "_versionRef": RefImpl {
+      "__v_isRef": true,
+      "__v_isShallow": true,
+      "_rawValue": 2,
+      "_value": 2,
+      "dep": Dep {
+        "__v_skip": true,
+        "activeLink": undefined,
+        "computed": undefined,
+        "key": undefined,
+        "map": undefined,
+        "sc": 0,
+        "subs": undefined,
+        "subsHead": undefined,
+        "version": 3,
+      },
+    },
+    "events": CustomEventTarget {
+      Symbol(listeners): {
+        "bubbling": Map {},
+        "capturing": Map {},
+      },
+      Symbol(listenerOptions): {
+        "bubbling": Map {},
+        "capturing": Map {},
+      },
+    },
+    "filter": undefined,
+    "floatingLinks": Map {},
+    "iteration": 0,
+    "links": Map {},
+    "list_of_graphcanvas": [
+      LGraphCanvas {
+        "NODEPANEL_IS_OPEN": undefined,
+        "SELECTED_NODE": undefined,
+        "_autoPan": null,
+        "_bg_img": undefined,
+        "_dpr": 1,
+        "_dragZoomStart": null,
+        "_draggingItems": false,
+        "_events_binded": true,
+        "_finishGhostPlacement": undefined,
+        "_ghostPlacementBlocked": false,
+        "_highlight_input": undefined,
+        "_highlight_pos": undefined,
+        "_isLowQuality": false,
+        "_key_callback": [Function bound processKey],
+        "_lastDragModifiers": {
+          "ctrlKey": false,
+          "metaKey": false,
+        },
+        "_lowQualityZoomThreshold": 0.5714285714285714,
+        "_maximumFrameGap": 0,
+        "_min_font_size_for_lod": 8,
+        "_mousecancel_callback": [Function bound processMouseCancel],
+        "_mousedown_callback": [Function bound processMouseDown],
+        "_mousemove_callback": [Function bound processMouseMove],
+        "_mouseout_callback": [Function bound processMouseOut],
+        "_mouseup_callback": [Function bound processMouseUp],
+        "_mousewheel_callback": [Function bound processMouseWheel],
+        "_passLinkRenderContext": null,
+        "_pattern": undefined,
+        "_pattern_img": undefined,
+        "_setCursor": [Function setCursor],
+        "_shiftDown": false,
+        "_snapToGrid": undefined,
+        "_spaceKeyHeld": null,
+        "_visibleReroutes": Set {},
+        "_visible_node_ids": Set {},
+        "align_to_grid": false,
+        "allow_dragcanvas": true,
+        "allow_dragnodes": true,
+        "allow_interaction": true,
+        "allow_reconnect_links": true,
+        "allow_searchbox": true,
+        "always_render_background": false,
+        "auto_pan_speed": 15,
+        "autoresize": false,
+        "background_image": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAIAAAD/gAIDAAAAGXRFWHRTb2Z0d2FyZQBBZG9iZSBJbWFnZVJlYWR5ccllPAAAAQBJREFUeNrs1rEKwjAUhlETUkj3vP9rdmr1Ysammk2w5wdxuLgcMHyptfawuZX4pJSWZTnfnu/lnIe/jNNxHHGNn//HNbbv+4dr6V+11uF527arU7+u63qfa/bnmh8sWLBgwYJlqRf8MEptXPBXJXa37BSl3ixYsGDBMliwFLyCV/DeLIMFCxYsWLBMwSt4Be/NggXLYMGCBUvBK3iNruC9WbBgwYJlsGApeAWv4L1ZBgsWLFiwYJmCV/AK3psFC5bBggULloJX8BpdwXuzYMGCBctgwVLwCl7Be7MMFixYsGDBsu8FH1FaSmExVfAxBa/gvVmwYMGCZbBg/W4vAQYA5tRF9QYlv/QAAAAASUVORK5CYII=",
+        "bg_tint": undefined,
+        "bgcanvas": <canvas
+          height="600"
+          width="800"
+        />,
+        "bgctx": undefined,
+        "block_click": undefined,
+        "canvas": <canvas
+          class=" lgraphcanvas"
+          height="600"
+          style="cursor: default;"
+          width="800"
+        />,
+        "canvas_mouse": [
+          70,
+          70,
+        ],
+        "clear_background": true,
+        "clear_background_color": "#222",
+        "colourGetter": {
+          "getConnectedColor": [Function getConnectedColor],
+          "getDisconnectedColor": [Function getDisconnectedColor],
+        },
+        "connecting_links": null,
+        "connections_width": 3,
+        "ctx": {
+          "arc": [Function Mock],
+          "beginPath": [Function Mock],
+          "clearRect": [Function Mock],
+          "clip": [Function Mock],
+          "closePath": [Function Mock],
+          "createPattern": [Function Mock],
+          "drawImage": [Function Mock],
+          "fill": [Function Mock],
+          "fillRect": [Function Mock],
+          "fillStyle": "",
+          "fillText": [Function Mock],
+          "font": "",
+          "getTransform": [Function Mock],
+          "globalAlpha": 1,
+          "lineTo": [Function Mock],
+          "lineWidth": 1,
+          "measureText": [Function Mock],
+          "moveTo": [Function Mock],
+          "rect": [Function Mock],
+          "resetTransform": [Function Mock],
+          "restore": [Function Mock],
+          "roundRect": [Function Mock],
+          "save": [Function Mock],
+          "scale": [Function Mock],
+          "setTransform": [Function Mock],
+          "stroke": [Function Mock],
+          "strokeRect": [Function Mock],
+          "strokeStyle": "",
+          "textAlign": "left",
+          "textBaseline": "alphabetic",
+          "translate": [Function Mock],
+        },
+        "current_node": null,
+        "default_connection_color": {
+          "input_off": "#778",
+          "input_on": "#7F7",
+          "output_off": "#778",
+          "output_on": "#7F7",
+        },
+        "default_connection_color_byType": {},
+        "default_connection_color_byTypeOff": {},
+        "default_link_color": "#9A9",
+        "dirty_area": null,
+        "dirty_bgcanvas": true,
+        "dirty_canvas": true,
+        "dirty_nodes": Map {},
+        "dragZoomEnabled": false,
+        "drag_mode": false,
+        "dragging_rectangle": null,
+        "ds": DragAndScale {
+          "dragging": undefined,
+          "element": <canvas
+            class=" lgraphcanvas"
+            height="600"
+            style="cursor: default;"
+            width="800"
+          />,
+          "enabled": true,
+          "lastState": {
+            "offset": [
+              0,
+              0,
+            ],
+            "scale": 0,
+          },
+          "last_mouse": [
+            0,
+            0,
+          ],
+          "max_scale": 10,
+          "min_scale": 0.01,
+          "onChanged": [Function anonymous],
+          "state": {
+            "offset": [
+              0,
+              0,
+            ],
+            "scale": 1,
+          },
+          "transition": undefined,
+          "viewport": undefined,
+          "viewportSize": undefined,
+          "visible_area": Rectangle [
+            0,
+            0,
+            0,
+            0,
+          ],
+        },
+        "editor_alpha": 1,
+        "filter": null,
+        "fps": 0,
+        "fpsInfoLocation": undefined,
+        "frame": 0,
+        "graph": [Circular],
+        "graph_mouse": [
+          70,
+          70,
+        ],
+        "groupSelectChildren": false,
+        "highquality_render": true,
+        "info_text": undefined,
+        "is_rendering": undefined,
+        "last_click_position": null,
+        "last_draw_time": 0,
+        "last_mouse": [
+          70,
+          70,
+        ],
+        "last_mouse_dragging": false,
+        "last_mouse_position": [
+          70,
+          70,
+        ],
+        "last_mouseclick": 0,
+        "linkConnector": LinkConnector {
+          "_setConnectingLinks": [Function anonymous],
+          "events": CustomEventTarget {
+            Symbol(listeners): {
+              "bubbling": Map {
+                "link-created" => [Array],
+                "reset" => [Array],
+                "dropped-on-canvas" => [Array],
+              },
+              "capturing": Map {},
+            },
+            Symbol(listenerOptions): {
+              "bubbling": Map {
+                "link-created" => [Array],
+                "reset" => [Array],
+                "dropped-on-canvas" => [Array],
+              },
+              "capturing": Map {},
+            },
+          },
+          "floatingLinks": [],
+          "hiddenReroutes": Set {},
+          "inputLinks": [],
+          "outputLinks": [],
+          "overReroute": undefined,
+          "overWidget": undefined,
+          "overWidgetType": undefined,
+          "renderLinks": [],
+          "state": {
+            "connectingTo": undefined,
+            "draggingExistingLinks": false,
+            "multi": false,
+            "snapLinksPos": undefined,
+          },
+        },
+        "linkMarkerShape": 1,
+        "linkRenderer": LitegraphLinkAdapter {
+          "enableLayoutStoreWrites": false,
+          "pathContexts": WeakMap {},
+          "pathRenderer": CanvasPathRenderer {},
+        },
+        "links_render_mode": 2,
+        "liveSelection": false,
+        "mouse": [
+          70,
+          70,
+        ],
+        "multi_select": false,
+        "node_capturing_input": null,
+        "node_in_panel": null,
+        "node_over": undefined,
+        "node_panel": undefined,
+        "node_title_color": "#999",
+        "node_widget": null,
+        "onClear": undefined,
+        "onDrawBackground": undefined,
+        "onDrawForeground": undefined,
+        "onDrawLinkTooltip": undefined,
+        "onDrawOverlay": undefined,
+        "onMouse": undefined,
+        "onMouseDown": undefined,
+        "onNodeDblClicked": [Function anonymous],
+        "onNodeDeselected": [Function anonymous],
+        "onNodeMoved": [Function anonymous],
+        "onNodeSelected": [Function anonymous],
+        "onRender": undefined,
+        "onRenderBackground": undefined,
+        "onSearchBox": undefined,
+        "onSearchBoxSelection": undefined,
+        "onSelectionChange": [Function anonymous],
+        "onShowNodePanel": [Function anonymous],
+        "options": {
+          "skip_render": true,
+        },
+        "options_panel": undefined,
+        "over_link_center": undefined,
+        "overlayCanvas": null,
+        "overlayCtx": null,
+        "pause_rendering": false,
+        "pointer": CanvasPointer {
+          "_finally": undefined,
+          "bufferedLinuxEvent": undefined,
+          "bufferedLinuxEventTime": 0,
+          "clearEventsOnReset": true,
+          "detectedDevice": "mouse",
+          "eDown": undefined,
+          "eMove": undefined,
+          "eUp": undefined,
+          "element": <canvas
+            class=" lgraphcanvas"
+            height="600"
+            style="cursor: default;"
+            width="800"
+          />,
+          "hasReceivedWheelEvent": false,
+          "isDouble": false,
+          "isDown": false,
+          "lastWheelEventTime": 0,
+          "linuxBufferTimeoutId": undefined,
+          "panTravel": [
+            0,
+            0,
+          ],
+          "pointerId": undefined,
+          "releaseCapture": undefined,
+          "resizeDirection": undefined,
+          "state": {
+            "lastClick": undefined,
+            "phase": "idle",
+          },
+        },
+        "prompt_box": undefined,
+        "render_canvas_border": true,
+        "render_collapsed_slots": true,
+        "render_connection_arrows": false,
+        "render_connections_border": true,
+        "render_connections_shadows": false,
+        "render_curved_connections": false,
+        "render_execution_order": false,
+        "render_link_tooltip": true,
+        "render_shadows": true,
+        "render_time": 0,
+        "renderedPaths": Set {},
+        "resizingGroup": null,
+        "resizing_node": undefined,
+        "search_box": undefined,
+        "selected_group": null,
+        "selected_group_resizing": undefined,
+        "selectionNotificationDepth": 0,
+        "selectionViewCache": undefined,
+        "set_canvas_dirty_on_mouse_event": true,
+        "show_info": true,
+        "state": {
+          "draggingCanvas": false,
+          "draggingItems": false,
+          "ghostNodeId": null,
+          "hoveringOver": 0,
+          "readOnly": false,
+          "selectOnly": false,
+          "selectionChanged": false,
+          "shouldSetCursor": true,
+        },
+        "subgraph": undefined,
+        "use_gradients": false,
+        "viewport": undefined,
+        "visible_area": Rectangle [
+          0,
+          0,
+          0,
+          0,
+        ],
+        "visible_links": [],
+        "visible_nodes": [
+          LGraphNode {
+            "_boundingRect": Rectangle [
+              20,
+              10,
+              100,
+              90,
+            ],
+            "_collapsed_width": undefined,
+            "_concreteInputs": [],
+            "_concreteOutputs": [],
+            "_graphScope": {
+              "owningGraphId": "c999f198-72da-4a8b-a433-365be0098e0f",
+              "rootGraphId": "c999f198-72da-4a8b-a433-365be0098e0f",
+            },
+            "_inputs": [],
+            "_level": undefined,
+            "_measuredPos": [
+              20,
+              40,
+            ],
+            "_outputs": [],
+            "_relative_id": undefined,
+            "_renderArea": Rectangle [
+              16,
+              6,
+              110,
+              99,
+            ],
+            "_state": {
+              "flags": {},
+              "graphId": "c999f198-72da-4a8b-a433-365be0098e0f",
+              "id": "1",
+              "inputs": [],
+              "mode": 0,
+              "outputs": [],
+              "properties": {},
+              "title": "A",
+              "titleMode": 0,
+              "type": "",
+            },
+            "_widgetSlotsDirty": true,
+            "action_call": undefined,
+            "action_triggered": undefined,
+            "badges": [],
+            "block_delete": undefined,
+            "boxcolor": undefined,
+            "clip_area": undefined,
+            "clonable": undefined,
+            "console": undefined,
+            "detachedSelected": false,
+            "exec_version": undefined,
+            "execute_triggered": undefined,
+            "freeWidgetSpace": undefined,
+            "gotFocusAt": undefined,
+            "graph": [Circular],
+            "has_errors": undefined,
+            "ignore_remove": undefined,
+            "inputs": [],
+            "last_serialization": undefined,
+            "locked": undefined,
+            "lostFocusAt": undefined,
+            "mouseOver": undefined,
+            "onDblClick": [Function anonymous],
+            "onDeselected": [Function anonymous],
+            "onMouseDown": [Function anonymous],
+            "onMouseUp": [Function anonymous],
+            "onSelected": [Function anonymous],
+            "order": 0,
+            "outputs": [],
+            "priority": undefined,
+            "progress": undefined,
+            "properties": {},
+            "properties_info": [],
+            "redraw_on_mouse": undefined,
+            "removable": undefined,
+            "serialize_widgets": undefined,
+            "strokeStyles": {
+              "error": [Function _getErrorStrokeStyle],
+              "selected": [Function _getSelectedStrokeStyle],
+            },
+            "title_buttons": [],
+            "widgets": undefined,
+            "widgets_start_y": undefined,
+            "widgets_up": undefined,
+          },
+          LGraphNode {
+            "_boundingRect": Rectangle [
+              300,
+              10,
+              100,
+              90,
+            ],
+            "_collapsed_width": undefined,
+            "_concreteInputs": [],
+            "_concreteOutputs": [],
+            "_graphScope": {
+              "owningGraphId": "c999f198-72da-4a8b-a433-365be0098e0f",
+              "rootGraphId": "c999f198-72da-4a8b-a433-365be0098e0f",
+            },
+            "_inputs": [],
+            "_level": undefined,
+            "_measuredPos": [
+              300,
+              40,
+            ],
+            "_outputs": [],
+            "_relative_id": undefined,
+            "_renderArea": Rectangle [
+              296,
+              6,
+              110,
+              99,
+            ],
+            "_state": {
+              "flags": {},
+              "graphId": "c999f198-72da-4a8b-a433-365be0098e0f",
+              "id": "2",
+              "inputs": [],
+              "mode": 0,
+              "outputs": [],
+              "properties": {},
+              "title": "B",
+              "titleMode": 0,
+              "type": "",
+            },
+            "_widgetSlotsDirty": true,
+            "action_call": undefined,
+            "action_triggered": undefined,
+            "badges": [],
+            "block_delete": undefined,
+            "boxcolor": undefined,
+            "clip_area": undefined,
+            "clonable": undefined,
+            "console": undefined,
+            "detachedSelected": false,
+            "exec_version": undefined,
+            "execute_triggered": undefined,
+            "freeWidgetSpace": undefined,
+            "gotFocusAt": undefined,
+            "graph": [Circular],
+            "has_errors": undefined,
+            "ignore_remove": undefined,
+            "inputs": [],
+            "last_serialization": undefined,
+            "locked": undefined,
+            "lostFocusAt": undefined,
+            "mouseOver": undefined,
+            "order": 1,
+            "outputs": [],
+            "priority": undefined,
+            "progress": undefined,
+            "properties": {},
+            "properties_info": [],
+            "redraw_on_mouse": undefined,
+            "removable": undefined,
+            "serialize_widgets": undefined,
+            "strokeStyles": {
+              "error": [Function _getErrorStrokeStyle],
+              "selected": [Function _getSelectedStrokeStyle],
+            },
+            "title_buttons": [],
+            "widgets": undefined,
+            "widgets_start_y": undefined,
+            "widgets_up": undefined,
+          },
+        ],
+        "zoom_modify_alpha": true,
+        "zoom_speed": 1.1,
+      },
+    ],
+    "nodes_actioning": [],
+    "nodes_executedAction": [],
+    "nodes_executing": [],
+    "onTrigger": undefined,
+    "reroutesInternal": Map {},
+    "vars": {},
+    "version": undefined,
+    "versionBatchDepth": 0,
+    "versionBatchInvalidated": false,
+  },
+  "id": 1,
+  "setDirtyCanvas": [Function setDirtyCanvas],
+  "title": "G",
+}
+
++ Received:
+null
+
+ ❯ src/lib/litegraph/src/LGraphCanvas.gesture.test.ts:783:37
+    781|       gesture.click(A_BODY)
+    782|
+    783|       expect(canvas.selected_group).toBe(group)
+       |                                     ^
+    784|     })
+    785|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/28]⎯
+
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > slot click > clicking an output selects its links and clears the canvas selection
+AssertionError: expected [] to deeply equal [ 1, 2 ]
+
+- Expected
++ Received
+
+- [
+-   1,
+-   2,
+- ]
++ []
+
+ ❯ src/lib/litegraph/src/LGraphCanvas.gesture.test.ts:848:43
+    846|         gesture.click(point())
+    847|
+    848|         expect(getSelectedLinkIds(graph)).toEqual(
+       |                                           ^
+    849|           expected.map((index) => linkIds[index])
+    850|         )
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[17/28]⎯
+
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > slot click > clicking an input selects its links and clears the canvas selection
+AssertionError: expected [] to deeply equal [ 1 ]
+
+- Expected
++ Received
+
+- [
+-   1,
+- ]
++ []
+
+ ❯ src/lib/litegraph/src/LGraphCanvas.gesture.test.ts:848:43
+    846|         gesture.click(point())
+    847|
+    848|         expect(getSelectedLinkIds(graph)).toEqual(
+       |                                           ^
+    849|           expected.map((index) => linkIds[index])
+    850|         )
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[18/28]⎯
+
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > empty canvas > drag pans the canvas and keeps the selection
+AssertionError: expected [] to deeply equal [ 'A' ]
+
+- Expected
++ Received
+
+- [
+-   "A",
+- ]
++ []
+
+ ❯ src/lib/litegraph/src/LGraphCanvas.gesture.test.ts:990:38
+    988|
+    989|       expect(canvas.ds.offset).toEqual(FAR)
+    990|       expect(selectedTitles(canvas)).toEqual(['A'])
+       |                                      ^
+    991|       expect(canvas.dragging_canvas).toBe(false)
+    992|     })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[19/28]⎯
+
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > interrupted gestures > lost pointer capture while dragging ends the drag where it was
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ src/lib/litegraph/src/LGraphCanvas.gesture.test.ts:1115:33
+    1113|       gesture.press(A_BODY)
+    1114|       gesture.move(shifted(A_BODY, FAR))
+    1115|       expect(canvas.isDragging).toBe(true)
+       |                                 ^
+    1116|
+    1117|       loseCapture(canvas.canvas)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[20/28]⎯
+
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > interrupted gestures > lost pointer capture does not snap the interrupted drag
+AssertionError: expected [ 20, 40 ] to deeply equal [ 43, 71 ]
+
+- Expected
++ Received
+
+  [
+-   43,
+-   71,
++   20,
++   40,
+  ]
+
+ ❯ src/lib/litegraph/src/LGraphCanvas.gesture.test.ts:1137:24
+    1135|       loseCapture(canvas.canvas)
+    1136|
+    1137|       expect(posOf(a)).toEqual([43, 71])
+       |                        ^
+    1138|       expect(log).toContain('canvas.onNodeMoved')
+    1139|     })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[21/28]⎯
+
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > interrupted gestures > lost pointer capture finalizes an interrupted resize transaction
+AssertionError: expected "beforeChange" to be called once, but got 0 times
+ ❯ src/lib/litegraph/src/LGraphCanvas.gesture.test.ts:1163:28
+    1161|       loseCapture(canvas.canvas)
+    1162|
+    1163|       expect(beforeChange).toHaveBeenCalledOnce()
+       |                            ^
+    1164|       expect(afterChange).toHaveBeenCalledOnce()
+    1165|       expect(afterChange).toHaveBeenCalledWith(a)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22/28]⎯
+
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > interrupted gestures > finishes cleanup when interrupted drag finalization throws
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ src/lib/litegraph/src/LGraphCanvas.gesture.test.ts:1184:50
+    1182|       gesture.press(A_BODY)
+    1183|       gesture.move(shifted(A_BODY, FAR))
+    1184|       expect(canvas.canvas.hasPointerCapture(1)).toBe(true)
+       |                                                  ^
+    1185|
+    1186|       expect(() => canvas.pointer.reset()).toThrow('finalization faile…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[23/28]⎯
+
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > interrupted gestures > unbinding still unbinds when drag finalization throws
+AssertionError: expected [Function] to throw an error
+
+- Expected:
+null
+
++ Received:
+undefined
+
+ ❯ src/lib/litegraph/src/LGraphCanvas.gesture.test.ts:1211:43
+    1209|       gesture.move(shifted(A_BODY, FAR))
+    1210|
+    1211|       expect(() => canvas.unbindEvents()).toThrow('finalization failed…
+       |                                           ^
+    1212|
+    1213|       canvas.bindEvents()
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[24/28]⎯
+
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > drag zoom > a plain press after an unreleased drag zoom interacts normally
+AssertionError: expected [] to deeply equal [ 'A' ]
+
+- Expected
++ Received
+
+- [
+-   "A",
+- ]
++ []
+
+ ❯ src/lib/litegraph/src/LGraphCanvas.gesture.test.ts:1263:38
+    1261|
+    1262|       gesture.release(A_BODY)
+    1263|       expect(selectedTitles(canvas)).toEqual(['A'])
+       |                                      ^
+    1264|     })
+    1265|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[25/28]⎯
+
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > press an extension forwards from DOM over a node > classic primary: the canvas holds the press: true
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ src/lib/litegraph/src/LGraphCanvas.gesture.test.ts:1487:39
+    1485|
+    1486|         forwarding.widgetElement.dispatchEvent(press)
+    1487|         expect(canvas.pointer.isDown).toBe(canvasHoldsPress)
+       |                                       ^
+    1488|         expect(canvas.canvas.hasPointerCapture(1)).toBe(canvasHoldsPre…
+    1489|         expect(press.defaultPrevented).toBe(true)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[26/28]⎯
+
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  28 failed | 91 passed (119)
+   Start at  10:02:33
+   Duration  2.43s (import 28%, transform 25%, setup 25%, tests 13%, environment 8%)
+

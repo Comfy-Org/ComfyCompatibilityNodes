@@ -1,0 +1,59 @@
+
+ RUN  v5.0.5 /Users/ben/popbot/workspaces/comfyui-frontend/dirk-dirk4-rev2-in
+
+ ❯ |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts (111 tests | 2 failed) 1072ms
+   ❯ LGraphCanvas pointer gestures (98)
+     ❯ press an extension forwards from DOM over a node (7)
+       × Vue nodes primary: the canvas holds the press: false 20ms
+       × Vue nodes: the release of a declined press reaches the node off its bounds 7ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > press an extension forwards from DOM over a node > Vue nodes primary: the canvas holds the press: false
+AssertionError: expected [ 'pointerup' ] to deeply equal [ 'pointerdown', 'pointerup' ]
+
+- Expected
++ Received
+
+  [
+-   "pointerdown",
+    "pointerup",
+  ]
+
+ ❯ src/lib/litegraph/src/LGraphCanvas.gesture.test.ts:1495:40
+    1493|         )
+    1494|
+    1495|         expect(forwarding.reachedNode).toEqual(reachedNode)
+       |                                        ^
+    1496|         expect(selectedTitles(canvas)).toEqual(selected)
+    1497|       }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > press an extension forwards from DOM over a node > Vue nodes: the release of a declined press reaches the node off its bounds
+AssertionError: expected [ 'pointerup' ] to deeply equal [ 'pointerdown', 'pointerup' ]
+
+- Expected
++ Received
+
+  [
+-   "pointerdown",
+    "pointerup",
+  ]
+
+ ❯ src/lib/litegraph/src/LGraphCanvas.gesture.test.ts:1511:38
+    1509|       )
+    1510|
+    1511|       expect(forwarding.reachedNode).toEqual(['pointerdown', 'pointeru…
+       |                                      ^
+    1512|     })
+    1513|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  2 failed | 116 passed (118)
+   Start at  08:50:36
+   Duration  9.46s (transform 28%, setup 25%, import 25%, environment 13%, tests 8%, worker 1%)
+

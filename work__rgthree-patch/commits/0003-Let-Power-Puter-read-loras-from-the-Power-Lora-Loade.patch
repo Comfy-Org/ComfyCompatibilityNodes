@@ -1,0 +1,27 @@
+From fbaa7af64dfbbecada0b037486881162e80a173a Mon Sep 17 00:00:00 2001
+From: Comfy Compatibility <compat@comfy.org>
+Date: Thu, 10 Dec 2026 07:55:55 -0800
+Subject: [PATCH] Let Power Puter read loras from the Power Lora Loader's
+ compatibility stand-in
+
+Comfy's compatibility pack registers a 'Power Lora Loader (rgthree) (Compat)' stand-in that runs this loader's Python. Power Puter's loras and triggers look nodes up by class name, so that class gets the loader's special functions too.
+---
+ py/power_puter.py | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/py/power_puter.py b/py/power_puter.py
+index 440c8c4..8220eea 100644
+--- a/py/power_puter.py
++++ b/py/power_puter.py
+@@ -194,6 +194,8 @@ _SPECIAL_FUNCTIONS = {
+     "triggers": RgthreePowerLoraLoader.get_enabled_triggers_from_prompt_node,
+   }
+ }
++# Comfy's compatibility pack runs this loader's Python under its own class name.
++_SPECIAL_FUNCTIONS[f"{RgthreePowerLoraLoader.NAME} (Compat)"] = _SPECIAL_FUNCTIONS[RgthreePowerLoraLoader.NAME]
+ 
+ # Series of regex checks for usage of a non-deterministic function. Using these is fine, but means
+ # the output can't be cached because it's either random, or is associated with another node that is
+-- 
+2.50.1 (Apple Git-155)
+

@@ -1,0 +1,300 @@
+From d234475543e7735c37fc04c985874f8c7542b4e7 Mon Sep 17 00:00:00 2001
+From: benjcooley <benjcooley@gmail.com>
+Date: Thu, 10 Dec 2026 12:33:55 -0800
+Subject: [PATCH 2/3] feat: let a text completion provider open on a click
+
+A provider can set openOnClick to be asked for suggestions when its
+textarea is clicked, and only such a provider may use a minQueryLength
+of 0, so an empty box can offer its entries. Providers without the
+option still open only on input.
+
+(cherry picked from commit a5df4db8a5d6e30db8b11239c89f37c9f52515d9)
+---
+ ...57-core-renders-extension-contributions.md |  7 ++++++
+ .../extensions/stores/extensionStore.test.ts  | 22 ++++++++++++++++-
+ src/platform/extensions/widgetAugmentation.ts | 24 +++++++++++++------
+ .../components/TextareaAugmentations.vue      |  8 ++++++-
+ .../components/TextareaAutocomplete.vue       |  7 +++++-
+ .../textEditor/textEditorDialog.test.ts       | 22 +++++++++++++++++
+ .../textEditor/useTextareaAutocomplete.ts     | 18 ++++++++++----
+ tools/devtools/README.md                      |  4 +++-
+ 8 files changed, 96 insertions(+), 16 deletions(-)
+
+diff --git a/docs/adr/WIDGET-AUGMENTATION-0057-core-renders-extension-contributions.md b/docs/adr/WIDGET-AUGMENTATION-0057-core-renders-extension-contributions.md
+index c8bd5afe57..794b5de7ac 100644
+--- a/docs/adr/WIDGET-AUGMENTATION-0057-core-renders-extension-contributions.md
++++ b/docs/adr/WIDGET-AUGMENTATION-0057-core-renders-extension-contributions.md
+@@ -51,6 +51,13 @@ aliases and escaped insertions, and providers keep its delimiters and
+ one-character queries. This migrates cached lookup and insertion text, not its
+ global widget discovery or rich dropdown.
+ 
++**tinyterra's advanced xyPlot could keep its plot menu.** Its
++[plot editor](https://github.com/TinyTerra/ComfyUI_tinyterraNodes/blob/15411635b1d49794372e730091654521e3155dce/js/ttNxyPlotAdv.js)
++opens a menu of node ids, widget names and values when a plot box is clicked
++or typed in. A provider limited to the node's plot widgets, with
++`openOnClick` and a zero `minQueryLength`, offers the same entries on a click
++in an empty box and while typing.
++
+ **Impact Pack could offer prompt help without mutating prompt widgets.** Its
+ [wildcard integration](https://github.com/ltdrdata/ComfyUI-Impact-Pack/blob/9e2d41da75c185bf7638f860d5d004035f378e9b/js/impact-pack.js)
+ appends wildcard and LoRA tokens through combo callbacks and writes guidance
+diff --git a/src/platform/extensions/stores/extensionStore.test.ts b/src/platform/extensions/stores/extensionStore.test.ts
+index 04279cff93..990aa4c9c8 100644
+--- a/src/platform/extensions/stores/extensionStore.test.ts
++++ b/src/platform/extensions/stores/extensionStore.test.ts
+@@ -111,7 +111,9 @@ describe('extensionStore', () => {
+       completionWith({ delimiters: 1 }),
+       completionWith({ delimiters: '' }),
+       completionWith({ minQueryLength: 0 }),
+-      completionWith({ minQueryLength: 1.5 })
++      completionWith({ minQueryLength: 0, openOnClick: false }),
++      completionWith({ minQueryLength: 1.5 }),
++      completionWith({ openOnClick: 'yes' })
+     ])('isolates malformed JavaScript augmentations: %j', (invalid) => {
+       const store = useExtensionStore()
+       const setup = vi.fn()
+@@ -143,6 +145,24 @@ describe('extensionStore', () => {
+       )
+     })
+ 
++    it('accepts a zero minQueryLength on a provider that opens on click', () => {
++      const store = useExtensionStore()
++      store.registerExtension({
++        name: 'test.click-completion',
++        widgetAugmentations: [
++          {
++            ...completionWith({ minQueryLength: 0, openOnClick: true }),
++            kind: 'text-completion'
++          }
++        ]
++      })
++
++      expect(
++        store.getWidgetAugmentations(store.extensions[0]).map((item) => item.id)
++      ).toEqual(['invalid-completion-option'])
++      expect(reportError).not.toHaveBeenCalled()
++    })
++
+     it('warns when registering a disabled extension but still installs it', () => {
+       const store = useExtensionStore()
+       try {
+diff --git a/src/platform/extensions/widgetAugmentation.ts b/src/platform/extensions/widgetAugmentation.ts
+index 067f6a8c7d..6bb90203ff 100644
+--- a/src/platform/extensions/widgetAugmentation.ts
++++ b/src/platform/extensions/widgetAugmentation.ts
+@@ -50,9 +50,11 @@ export type WidgetAugmentation = {
+       delimiters?: string
+       /**
+        * Positive integer: the code points a query needs before `suggest` is
+-       * asked; defaults to 2.
++       * asked; defaults to 2. May be 0 only with `openOnClick`.
+        */
+       minQueryLength?: number
++      /** Also asks `suggest` when the textarea is clicked; defaults to false. */
++      openOnClick?: boolean
+       /**
+        * Suggests replacements for the query. A string shows and inserts
+        * itself; an item shows `label` and inserts `insert`.
+@@ -100,10 +102,12 @@ function isValidDelimiters(delimiters: unknown): boolean {
+   )
+ }
+ 
+-function isValidMinQueryLength(length: unknown): boolean {
++function isValidMinQueryLength(length: unknown, openOnClick: unknown): boolean {
+   return (
+     length === undefined ||
+-    (typeof length === 'number' && Number.isInteger(length) && length > 0)
++    (typeof length === 'number' &&
++      Number.isInteger(length) &&
++      (length > 0 || (length === 0 && openOnClick === true)))
+   )
+ }
+ 
+@@ -111,13 +115,19 @@ function isTextCompletion(value: object): boolean {
+   const {
+     suggest,
+     delimiters,
+-    minQueryLength
+-  }: { suggest?: unknown; delimiters?: unknown; minQueryLength?: unknown } =
+-    value
++    minQueryLength,
++    openOnClick
++  }: {
++    suggest?: unknown
++    delimiters?: unknown
++    minQueryLength?: unknown
++    openOnClick?: unknown
++  } = value
+   return (
+     typeof suggest === 'function' &&
+     isValidDelimiters(delimiters) &&
+-    isValidMinQueryLength(minQueryLength)
++    (openOnClick === undefined || typeof openOnClick === 'boolean') &&
++    isValidMinQueryLength(minQueryLength, openOnClick)
+   )
+ }
+ 
+diff --git a/src/renderer/extensions/textEditor/components/TextareaAugmentations.vue b/src/renderer/extensions/textEditor/components/TextareaAugmentations.vue
+index 4b5e0893f2..5e776b4825 100644
+--- a/src/renderer/extensions/textEditor/components/TextareaAugmentations.vue
++++ b/src/renderer/extensions/textEditor/components/TextareaAugmentations.vue
+@@ -46,6 +46,7 @@ import type { WidgetAugmentationTarget } from '@/platform/extensions/widgetAugme
+ import TextareaAutocomplete from '@/renderer/extensions/textEditor/components/TextareaAutocomplete.vue'
+ import { textCompletions } from '@/renderer/extensions/textEditor/textCompletion'
+ import type { TextareaCompletion } from '@/renderer/extensions/textEditor/textCompletion'
++import type { CompletionTrigger } from '@/renderer/extensions/textEditor/useTextareaAutocomplete'
+ import { useTextareaEdit } from '@/renderer/extensions/textEditor/useTextareaEdit'
+ 
+ const {
+@@ -112,12 +113,17 @@ function apply(action: (typeof actions.value)[number]) {
+     )
+ }
+ 
+-function suggest(text: string, caret: number): TextareaCompletion[] {
++function suggest(
++  text: string,
++  caret: number,
++  trigger: CompletionTrigger
++): TextareaCompletion[] {
+   const widgetTarget = widget.value
+   if (!widgetTarget) return []
+   const suggestions = contributions.value.flatMap((item) => {
+     const augmentation = item.augmentation
+     if (augmentation.kind !== 'text-completion') return []
++    if (trigger === 'click' && !augmentation.openOnClick) return []
+     return (
+       evaluate(item, () =>
+         textCompletions(augmentation, { text, caret, widget: widgetTarget })
+diff --git a/src/renderer/extensions/textEditor/components/TextareaAutocomplete.vue b/src/renderer/extensions/textEditor/components/TextareaAutocomplete.vue
+index fb0869ff4e..461e86c6ed 100644
+--- a/src/renderer/extensions/textEditor/components/TextareaAutocomplete.vue
++++ b/src/renderer/extensions/textEditor/components/TextareaAutocomplete.vue
+@@ -47,6 +47,7 @@ import { useId, useTemplateRef, watch, watchEffect } from 'vue'
+ import { cn } from '@comfyorg/tailwind-utils'
+ import { useTextareaAutocomplete } from '@/renderer/extensions/textEditor/useTextareaAutocomplete'
+ import type { TextareaCompletion } from '@/renderer/extensions/textEditor/textCompletion'
++import type { CompletionTrigger } from '@/renderer/extensions/textEditor/useTextareaAutocomplete'
+ 
+ const {
+   element,
+@@ -57,7 +58,11 @@ const {
+ } = defineProps<{
+   element: () => HTMLTextAreaElement | undefined
+   enabled: boolean
+-  suggest: (text: string, caret: number) => TextareaCompletion[]
++  suggest: (
++    text: string,
++    caret: number,
++    trigger: CompletionTrigger
++  ) => TextareaCompletion[]
+   providerKey: unknown
+   teleported?: boolean
+ }>()
+diff --git a/src/renderer/extensions/textEditor/textEditorDialog.test.ts b/src/renderer/extensions/textEditor/textEditorDialog.test.ts
+index ce3903fbdf..f36de5b641 100644
+--- a/src/renderer/extensions/textEditor/textEditorDialog.test.ts
++++ b/src/renderer/extensions/textEditor/textEditorDialog.test.ts
+@@ -805,6 +805,28 @@ describe('showTextEditor', () => {
+     }
+   )
+ 
++  it('asks only providers that open on click when the textarea is clicked', async () => {
++    const user = userEvent.setup()
++    const editor = await openCompletionEditor(
++      {
++        id: 'plot',
++        openOnClick: true,
++        minQueryLength: 0,
++        suggest: (query) => (query === '' ? ['<1:v_label>'] : [])
++      },
++      { id: 'tags', minQueryLength: 1, suggest: () => ['blue eyes'] }
++    )
++    stubNativeInsertText(editor)
++
++    await user.click(editor)
++
++    expect(
++      screen.queryAllByRole('option').map((item) => item.textContent.trim())
++    ).toEqual(['<1:v_label>'])
++    await user.keyboard('{Enter}')
++    expect(editor).toHaveValue('<1:v_label>')
++  })
++
+   it('updates a widget hint from live text and removes it when its extension is disabled', async () => {
+     const user = userEvent.setup()
+     const source = ref('blue')
+diff --git a/src/renderer/extensions/textEditor/useTextareaAutocomplete.ts b/src/renderer/extensions/textEditor/useTextareaAutocomplete.ts
+index 3d133831fb..1bf5d9567a 100644
+--- a/src/renderer/extensions/textEditor/useTextareaAutocomplete.ts
++++ b/src/renderer/extensions/textEditor/useTextareaAutocomplete.ts
+@@ -61,6 +61,8 @@ function caretRectangle(element: HTMLTextAreaElement): DOMRect {
+   }
+ }
+ 
++export type CompletionTrigger = 'input' | 'click'
++
+ export function useTextareaAutocomplete({
+   element,
+   floating,
+@@ -70,7 +72,11 @@ export function useTextareaAutocomplete({
+   element: () => HTMLTextAreaElement | undefined
+   floating: Readonly<Ref<HTMLElement | null>>
+   enabled: () => boolean
+-  suggest: (text: string, caret: number) => TextareaCompletion[]
++  suggest: (
++    text: string,
++    caret: number,
++    trigger: CompletionTrigger
++  ) => TextareaCompletion[]
+ }) {
+   const anchor = shallowRef<{ getBoundingClientRect: () => DOMRect }>()
+   const query = shallowRef<{
+@@ -92,7 +98,7 @@ export function useTextareaAutocomplete({
+     query.value = undefined
+   }
+ 
+-  function sync() {
++  function sync(trigger: CompletionTrigger = 'input') {
+     const input = element()
+     const current = edit.snapshot()
+     if (
+@@ -105,7 +111,7 @@ export function useTextareaAutocomplete({
+       return
+     }
+     const to = input.selectionStart
+-    const found = suggest(input.value, to)
++    const found = suggest(input.value, to, trigger)
+     if (!found.length) {
+       close()
+       return
+@@ -152,8 +158,10 @@ export function useTextareaAutocomplete({
+     if (query.value) sync()
+   }
+ 
+-  useEventListener(element, 'input', sync)
+-  useEventListener(element, 'click', followCaret)
++  useEventListener(element, 'input', () => sync())
++  useEventListener(element, 'click', () =>
++    query.value ? sync() : sync('click')
++  )
+   useEventListener(element, 'select', () => {
+     const input = element()
+     if (
+diff --git a/tools/devtools/README.md b/tools/devtools/README.md
+index 66676e6e79..fddab7aac6 100644
+--- a/tools/devtools/README.md
++++ b/tools/devtools/README.md
+@@ -47,7 +47,9 @@ The kinds are:
+   caret. The query is the text before the caret after the last of the optional
+   `delimiters` characters (default `,;` and newline), without leading
+   whitespace. Core asks for suggestions once the query reaches
+-  `minQueryLength` code points (default 2).
++  `minQueryLength` code points (default 2). Suggestions open on input; a
++  provider with `openOnClick: true` is also asked when the textarea is
++  clicked, and only such a provider may set `minQueryLength` to 0.
+ - `hint` returns plain text from the current widget value through `text(value)`.
+ - `text-action` supplies a button `label` and a synchronous `transform(value)`
+   returning the replacement text.
+-- 
+2.50.1 (Apple Git-155)
+

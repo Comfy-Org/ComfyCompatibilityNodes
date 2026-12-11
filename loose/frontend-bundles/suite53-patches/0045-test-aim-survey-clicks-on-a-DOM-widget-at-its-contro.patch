@@ -1,0 +1,465 @@
+From 53b9bcfe779b0269538f4dd3d2a5076304f90b4b Mon Sep 17 00:00:00 2001
+From: benjcooley <benjcooley@gmail.com>
+Date: Thu, 10 Dec 2026 13:37:11 -0800
+Subject: [PATCH 45/45] test: aim survey clicks on a DOM widget at its controls
+
+Probes clicked fixed fractions of a widget's row. Litegraph insets DOM
+widgets by 10 px and Nodes 2.0 does not, so the same fraction landed on
+Image Saver's Table button on classic and on the empty body under it on
+Nodes 2.0, which read as "Control does nothing". A DOM widget with
+controls inside it is now probed at the centre of each control (up to
+five), found by its tag and label inside the pack's element on classic
+and inside the widget's row on Nodes 2.0, and a probe is compared only
+with the probe of the same control. Widgets whose element is itself the
+control, such as prompt textareas, keep their row points.
+---
+ .../fixtures/helpers/nodes2LayoutSurvey.ts    | 129 +++++++++++++-----
+ .../helpers/nodes2SurveySteps.test.ts         |  26 ++++
+ .../fixtures/helpers/nodes2SurveySteps.ts     |  48 +++++++
+ .../reporters/nodes2Acceptance/layout.test.ts |  37 +++++
+ .../reporters/nodes2Acceptance/layout.ts      |  19 ++-
+ .../tests/nodes2Acceptance/README.md          |   2 +-
+ .../nodes2Acceptance/layout.survey.spec.ts    |   2 +-
+ 7 files changed, 217 insertions(+), 46 deletions(-)
+
+diff --git a/browser_tests/fixtures/helpers/nodes2LayoutSurvey.ts b/browser_tests/fixtures/helpers/nodes2LayoutSurvey.ts
+index 39294cf46f..9788e6e177 100644
+--- a/browser_tests/fixtures/helpers/nodes2LayoutSurvey.ts
++++ b/browser_tests/fixtures/helpers/nodes2LayoutSurvey.ts
+@@ -31,24 +31,12 @@ import type {
+   ProbeTarget,
+   WidgetMeasure
+ } from '@e2e/reporters/nodes2Acceptance/layout'
+-import {
+-  MIN_DRAWN_PIXELS,
+-  NODE_BODY
+-} from '@e2e/reporters/nodes2Acceptance/layout'
++import { NODE_BODY } from '@e2e/reporters/nodes2Acceptance/layout'
+ import { REPORT_DIR } from '@e2e/reporters/nodes2Acceptance/reportDir'
+ import { writeReportFile } from '@e2e/reporters/nodes2Acceptance/reportFiles'
+ 
+ export type SurveyRenderer = 'classic' | 'nodes2'
+ 
+-const ROW_POINTS = [0.1, 0.3, 0.5, 0.7, 0.9] as const
+-const BODY_POINTS = [
+-  [0.2, 0.25],
+-  [0.5, 0.25],
+-  [0.8, 0.25],
+-  [0.2, 0.65],
+-  [0.5, 0.65],
+-  [0.8, 0.65]
+-] as const
+ const DRAW_HOOKS = ['onDrawForeground', 'onDrawBackground'] as const
+ 
+ const NODE_ORIGIN = [80, 120] as const
+@@ -473,6 +461,88 @@ async function measureInPage(
+   )
+ }
+ 
++const CONTROL_SELECTOR = [
++  'button',
++  'input:not([type="hidden"])',
++  'select',
++  'textarea',
++  'a[href]',
++  '[role="button"]',
++  '[role="checkbox"]',
++  '[role="switch"]',
++  '[role="tab"]',
++  '[contenteditable="true"]'
++].join(',')
++
++/**
++ * The visible controls inside each DOM widget, named the same way on both
++ * renderers: inside the pack's element on classic, inside the widget's row
++ * on Nodes 2.0. On classic, a widget whose element is itself the control,
++ * such as a prompt textarea, has none and is probed along its row.
++ */
++const domWidgetControls = async (comfyPage: ComfyPage, id: NodeId) =>
++  comfyPage.page.evaluate(
++    ({ id, selector, vue }) => {
++      const node = window.app!.graph.getNodeById(id)
++      const nodeElement = document.querySelector(
++        `[data-node-id="${CSS.escape(String(id))}"]`
++      )
++      const controls: Record<string, { control: string; rect: ClientBox }[]> =
++        {}
++      const labelOf = (control: HTMLElement) =>
++        (
++          control.getAttribute('aria-label') ||
++          (control.matches('input, select, textarea')
++            ? control.getAttribute('placeholder')
++            : control.innerText) ||
++          control.title
++        )
++          .replace(/\s+/g, ' ')
++          .trim()
++          .slice(0, 40)
++      for (const widget of node?.widgets ?? []) {
++        const element: unknown = Reflect.get(widget, 'element')
++        if (!(element instanceof HTMLElement)) continue
++        const root = vue
++          ? nodeElement?.querySelector(
++              `[data-widget-name="${CSS.escape(widget.name)}"]`
++            )
++          : element
++        if (!root) continue
++        const named = new Map<string, number>()
++        controls[widget.name] = [
++          ...root.querySelectorAll<HTMLElement>(selector)
++        ].flatMap((control) => {
++          const { x, y, width, height } = control.getBoundingClientRect()
++          const visible =
++            control.checkVisibility({
++              opacityProperty: true,
++              visibilityProperty: true
++            }) &&
++            width >= 4 &&
++            height >= 4
++          if (!visible) return []
++          const label = labelOf(control)
++          const name = `${control.tagName.toLowerCase()}${label ? ` "${label}"` : ''}`
++          const count = (named.get(name) ?? 0) + 1
++          named.set(name, count)
++          return [
++            {
++              control: count > 1 ? `${name} (${count})` : name,
++              rect: { x, y, width, height }
++            }
++          ]
++        })
++      }
++      return controls
++    },
++    {
++      id,
++      selector: CONTROL_SELECTOR,
++      vue: await surveyUsesVueNodes(comfyPage)
++    }
++  )
++
+ async function clippedPixelsByWidget(comfyPage: ComfyPage, id: NodeId) {
+   return comfyPage.page.evaluate(
+     ({ id, testIds }) => {
+@@ -722,9 +792,13 @@ export async function measureSurveyNode(
+   const clipped = vue
+     ? await clippedPixelsByWidget(comfyPage, id)
+     : { pixels: {}, errors: [] }
++  const controls = await domWidgetControls(comfyPage, id)
+   const widgets: WidgetMeasure[] = measure.widgets.map((widget) => ({
+     ...widget,
+-    clippedPixels: clipped.pixels[widget.name] ?? 0
++    clippedPixels: clipped.pixels[widget.name] ?? 0,
++    ...(controls[widget.name]?.length && {
++      controls: controls[widget.name].map(({ control }) => control)
++    })
+   }))
+   const screenshot = await comfyPage.page.screenshot({ clip })
+   const drawing = vue
+@@ -748,23 +822,6 @@ export async function measureSurveyNode(
+   }
+ }
+ 
+-export function probeTargets(measure: NodeMeasure, maxWidgets: number) {
+-  const drawsOwnBody =
+-    (measure.drawing?.pixels ?? 0) >= MIN_DRAWN_PIXELS ||
+-    (measure.bodyInteractive &&
+-      measure.widgets.every((widget) => !widget.visible))
+-  const widgetTargets = measure.widgets
+-    .filter((widget) => widget.custom && widget.visible)
+-    .slice(0, maxWidgets)
+-    .flatMap((widget) =>
+-      ROW_POINTS.map((x) => ({ target: widget.name, x, y: 0.5 }))
+-    )
+-  const bodyTargets = drawsOwnBody
+-    ? BODY_POINTS.map(([x, y]) => ({ target: NODE_BODY, x, y }))
+-    : []
+-  return [...widgetTargets, ...bodyTargets]
+-}
+-
+ async function nodeState(comfyPage: ComfyPage, id: NodeId): Promise<NodeState> {
+   return comfyPage.page.evaluate((id): Record<string, string> => {
+     const node = window.app!.graph.getNodeById(id)
+@@ -847,8 +904,14 @@ async function bodyRect(
+ async function targetRect(
+   comfyPage: ComfyPage,
+   id: NodeId,
+-  widget: string
++  { target: widget, control }: ProbeTarget
+ ): Promise<ClientBox | null> {
++  if (control)
++    return (
++      (await domWidgetControls(comfyPage, id))[widget]?.find(
++        (candidate) => candidate.control === control
++      )?.rect ?? null
++    )
+   const measure = await measureInPage(comfyPage, id)
+   if (widget === NODE_BODY)
+     return measure.rect && bodyRect(comfyPage, id, measure.rect)
+@@ -893,7 +956,7 @@ export async function probeNode(
+   if (id === null) return unavailableProbe(probe, 'Node could not be placed')
+   await selectNode(comfyPage, id)
+   await comfyPage.nextFrame()
+-  const target = await targetRect(comfyPage, id, probe.target)
++  const target = await targetRect(comfyPage, id, probe)
+   const placed = await measureInPage(comfyPage, id)
+   const viewport = comfyPage.page.viewportSize()!
+   const clip = placed.rect && responseClip(placed.rect, viewport)
+diff --git a/browser_tests/fixtures/helpers/nodes2SurveySteps.test.ts b/browser_tests/fixtures/helpers/nodes2SurveySteps.test.ts
+index 43bd27e478..00f002dd83 100644
+--- a/browser_tests/fixtures/helpers/nodes2SurveySteps.test.ts
++++ b/browser_tests/fixtures/helpers/nodes2SurveySteps.test.ts
+@@ -4,6 +4,7 @@ import type { DecodedImage } from '@e2e/fixtures/helpers/decodedImage'
+ import {
+   differingPixels,
+   probeEachTarget,
++  probeTargets,
+   responseClip,
+   surveyUntilRemoved,
+   timed
+@@ -13,6 +14,10 @@ import type {
+   ElapsedMs,
+   ProbeTarget
+ } from '@e2e/reporters/nodes2Acceptance/layout'
++import {
++  surveyed,
++  widget
++} from '@e2e/reporters/nodes2Acceptance/layoutTestData'
+ 
+ function elapsed(): ElapsedMs {
+   return { create: 0, settle: 0, measure: 0, probes: 0 }
+@@ -216,3 +221,24 @@ describe('surveyUntilRemoved', () => {
+     expect(errors).toEqual(['Error: placement failed'])
+   })
+ })
++
++describe('probeTargets', () => {
++  it('clicks the centre of each control in a DOM widget, and along the row of any other custom widget', () => {
++    const { classic } = surveyed({
++      widgets: [
++        widget({
++          name: 'metadata_preview',
++          controls: ['button "Table"', 'button "Text"', 'button "Copy"']
++        }),
++        widget({ name: 'slider' })
++      ]
++    })
++
++    expect(probeTargets(classic, 6)).toEqual([
++      { target: 'metadata_preview', control: 'button "Table"', x: 0.5, y: 0.5 },
++      { target: 'metadata_preview', control: 'button "Text"', x: 0.5, y: 0.5 },
++      { target: 'metadata_preview', control: 'button "Copy"', x: 0.5, y: 0.5 },
++      ...[0.1, 0.3, 0.5, 0.7, 0.9].map((x) => ({ target: 'slider', x, y: 0.5 }))
++    ])
++  })
++})
+diff --git a/browser_tests/fixtures/helpers/nodes2SurveySteps.ts b/browser_tests/fixtures/helpers/nodes2SurveySteps.ts
+index c92924f0b9..9a223042fa 100644
+--- a/browser_tests/fixtures/helpers/nodes2SurveySteps.ts
++++ b/browser_tests/fixtures/helpers/nodes2SurveySteps.ts
+@@ -2,9 +2,57 @@ import type { DecodedImage } from '@e2e/fixtures/helpers/decodedImage'
+ import type {
+   ClientBox,
+   ElapsedMs,
++  NodeMeasure,
+   ProbeOutcome,
+   ProbeTarget
+ } from '@e2e/reporters/nodes2Acceptance/layout'
++import {
++  MIN_DRAWN_PIXELS,
++  NODE_BODY
++} from '@e2e/reporters/nodes2Acceptance/layout'
++
++const ROW_POINTS = [0.1, 0.3, 0.5, 0.7, 0.9] as const
++const BODY_POINTS = [
++  [0.2, 0.25],
++  [0.5, 0.25],
++  [0.8, 0.25],
++  [0.2, 0.65],
++  [0.5, 0.65],
++  [0.8, 0.65]
++] as const
++
++/**
++ * Where to click a node: the centre of each control inside a DOM widget, so
++ * both renderers press the same control whatever inset each gives the widget;
++ * points along the row of any other custom widget; and points on a body the
++ * node draws itself.
++ */
++export function probeTargets(
++  measure: NodeMeasure,
++  maxWidgets: number
++): ProbeTarget[] {
++  const drawsOwnBody =
++    (measure.drawing?.pixels ?? 0) >= MIN_DRAWN_PIXELS ||
++    (measure.bodyInteractive &&
++      measure.widgets.every((widget) => !widget.visible))
++  const widgetTargets = measure.widgets
++    .filter((widget) => widget.custom && widget.visible)
++    .slice(0, maxWidgets)
++    .flatMap((widget): ProbeTarget[] =>
++      widget.controls
++        ? widget.controls.slice(0, ROW_POINTS.length).map((control) => ({
++            target: widget.name,
++            control,
++            x: 0.5,
++            y: 0.5
++          }))
++        : ROW_POINTS.map((x) => ({ target: widget.name, x, y: 0.5 }))
++    )
++  const bodyTargets = drawsOwnBody
++    ? BODY_POINTS.map(([x, y]) => ({ target: NODE_BODY, x, y }))
++    : []
++  return [...widgetTargets, ...bodyTargets]
++}
+ 
+ interface Viewport {
+   width: number
+diff --git a/browser_tests/reporters/nodes2Acceptance/layout.test.ts b/browser_tests/reporters/nodes2Acceptance/layout.test.ts
+index 684b6109cc..f2a7e57ea4 100644
+--- a/browser_tests/reporters/nodes2Acceptance/layout.test.ts
++++ b/browser_tests/reporters/nodes2Acceptance/layout.test.ts
+@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
+ import type {
+   LayoutFinding,
+   NodeMeasure,
++  ProbeOutcome,
+   SurveyedNode
+ } from '@e2e/reporters/nodes2Acceptance/layout'
+ import {
+@@ -263,4 +264,40 @@ describe('layoutFindings', () => {
+       expect.stringContaining('20% across, 25% down')
+     )
+   })
++
++  it('compares a click on a DOM widget control with the click on the same control on Nodes 2.0', () => {
++    const table = { target: 'metadata_preview', control: 'button "Table"' }
++    const text = { target: 'metadata_preview', control: 'button "Text"' }
++    const switchesTo = (view: string) => ({
++      changed: ['property metadataView'],
++      transitions: {
++        'property metadataView': { before: 'null', after: `"${view}"` }
++      }
++    })
++    const node = (nodes2Table: Partial<ProbeOutcome>) =>
++      surveyed(
++        {},
++        {},
++        {
++          classic: [
++            probe({ ...table, ...switchesTo('table') }),
++            probe({ ...text, ...switchesTo('text') })
++          ],
++          nodes2: [
++            probe({ ...text, ...switchesTo('text') }),
++            probe({ ...table, ...nodes2Table })
++          ]
++        }
++      )
++
++    expect(layoutFindings(node(switchesTo('table')))).toEqual([])
++    expect(layoutFindings(node({}))).toEqual([
++      {
++        kind: 'noResponse',
++        widget: 'metadata_preview',
++        detail:
++          'click on button "Table": classic property metadataView: null → "table"; Nodes 2.0 nothing'
++      }
++    ])
++  })
+ })
+diff --git a/browser_tests/reporters/nodes2Acceptance/layout.ts b/browser_tests/reporters/nodes2Acceptance/layout.ts
+index 9c23f6e6f1..c7e85fab4a 100644
+--- a/browser_tests/reporters/nodes2Acceptance/layout.ts
++++ b/browser_tests/reporters/nodes2Acceptance/layout.ts
+@@ -15,6 +15,7 @@ export interface WidgetMeasure {
+   reachable: boolean | null
+   rect: ClientBox | null
+   clippedPixels: number
++  controls?: string[]
+ }
+ 
+ export interface HookDrawing {
+@@ -57,10 +58,14 @@ const SETTLE_CAPPED = 'settle capped'
+ 
+ export interface ProbeTarget {
+   target: string
++  control?: string
+   x: number
+   y: number
+ }
+ 
++const samePoint = (a: ProbeTarget, b: ProbeTarget) =>
++  a.target === b.target && a.control === b.control && a.x === b.x && a.y === b.y
++
+ export interface ProbeOutcome extends ProbeTarget {
+   changed: string[]
+   transitions?: Record<string, { before: string | null; after: string | null }>
+@@ -194,6 +199,7 @@ function describeResponse(outcome: ProbeOutcome) {
+ const percent = (fraction: number) => `${Math.round(fraction * 100)}%`
+ 
+ function clickPosition(target: ProbeTarget) {
++  if (target.control) return `click on ${target.control}`
+   return target.target === NODE_BODY
+     ? `click at ${percent(target.x)} across, ${percent(target.y)} down`
+     : `click at ${percent(target.x)} of the row`
+@@ -210,12 +216,7 @@ function probeFindings(probes: SurveyedNode['probes']): LayoutFinding[] {
+         }
+       ]
+     if (!responded(classic)) return []
+-    const nodes2 = probes.nodes2.find(
+-      (other) =>
+-        other.target === classic.target &&
+-        other.x === classic.x &&
+-        other.y === classic.y
+-    )
++    const nodes2 = probes.nodes2.find((other) => samePoint(other, classic))
+     const where = clickPosition(classic)
+     if (!nodes2 || nodes2.unavailable)
+       return [
+@@ -296,11 +297,7 @@ export function couldDetect(
+         (outcome) =>
+           !outcome.unavailable &&
+           probes.nodes2.some(
+-            (other) =>
+-              other.target === outcome.target &&
+-              other.x === outcome.x &&
+-              other.y === outcome.y &&
+-              !other.unavailable
++            (other) => samePoint(other, outcome) && !other.unavailable
+           )
+       )
+     default:
+diff --git a/browser_tests/tests/nodes2Acceptance/README.md b/browser_tests/tests/nodes2Acceptance/README.md
+index 3af1e79c84..040379945c 100644
+--- a/browser_tests/tests/nodes2Acceptance/README.md
++++ b/browser_tests/tests/nodes2Acceptance/README.md
+@@ -161,7 +161,7 @@ Each flag is a measurement against Litegraph:
+ - **Content cut off**: a widget row extends past the node's edge.
+ - **Node drawing missing**: the pack's node draw hook paints on Litegraph, and Nodes 2.0 never calls it and shows nothing similar there. A hook shared by most node types (the app's preview background, or a pack wrapper such as WD14-Tagger's status tag on every type) counts as the node's own only if calling it draws something, as it does when it wraps the node's own hook.
+ - **Error**: a page error Nodes 2.0 raises that Litegraph does not, while the node is placed, measured, probed or removed. Each node is removed, and the survey waits until it is gone from the graph and the page, before the next node's errors are collected.
+-- **Control does nothing, Control behaves differently**: the same click changes something on Litegraph and nothing, or something else, on Nodes 2.0. A click counts as changing something when it changes the node's widget values, properties, mode, title or slots, opens a popup, menu, dialog or page, or repaints at least 20 pixels of the node itself. Pixels outside the node are not compared, so a live display just outside the node, such as the Crystools CPU and RAM bars, cannot count as a response; the saved screenshots keep a 16 px margin.
++- **Control does nothing, Control behaves differently**: the same click changes something on Litegraph and nothing, or something else, on Nodes 2.0. A click counts as changing something when it changes the node's widget values, properties, mode, title or slots, opens a popup, menu, dialog or page, or repaints at least 20 pixels of the node itself. A DOM widget with buttons, fields or other controls inside it is clicked at the centre of each control, which the survey finds by name on both renderers, so the inset Litegraph gives DOM widgets does not move the click off the control. Pixels outside the node are not compared, so a live display just outside the node, such as the Crystools CPU and RAM bars, cannot count as a response; the saved screenshots keep a 16 px margin.
+ 
+ ## Changing the tests
+ 
+diff --git a/browser_tests/tests/nodes2Acceptance/layout.survey.spec.ts b/browser_tests/tests/nodes2Acceptance/layout.survey.spec.ts
+index b8cbe862bc..23b65752a2 100644
+--- a/browser_tests/tests/nodes2Acceptance/layout.survey.spec.ts
++++ b/browser_tests/tests/nodes2Acceptance/layout.survey.spec.ts
+@@ -8,11 +8,11 @@ import {
+   packNodeTypes,
+   placeSurveyNode,
+   probeNode,
+-  probeTargets,
+   surveyRenderer,
+   surveyTimingFile,
+   writeLayoutData
+ } from '@e2e/fixtures/helpers/nodes2LayoutSurvey'
++import { probeTargets } from '@e2e/fixtures/helpers/nodes2SurveySteps'
+ import {
+   SURVEY_WIDGET,
+   failSurveyWidgetRedraw,
+-- 
+2.50.1 (Apple Git-155)
+

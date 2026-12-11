@@ -1,0 +1,42 @@
+From da03209f9f14eec4d7ef99d58479f5138c5f4668 Mon Sep 17 00:00:00 2001
+From: benjcooley <benjcooley@gmail.com>
+Date: Thu, 10 Dec 2026 05:07:14 -0800
+Subject: [PATCH 37/45] test: leave a pack row out of the page when it is not
+ tested in the run
+
+A row with a not-tested reason and no results is left out, and the same
+row without the reason reads NO RESULT. The Preset Text Use Everywhere
+row relies on this in a run without the upstream patches.
+---
+ .../nodes2Acceptance/acceptancePage.test.ts       | 15 +++++++++++++++
+ 1 file changed, 15 insertions(+)
+
+diff --git a/browser_tests/reporters/nodes2Acceptance/acceptancePage.test.ts b/browser_tests/reporters/nodes2Acceptance/acceptancePage.test.ts
+index 4c1322cf37..6a27cf23e5 100644
+--- a/browser_tests/reporters/nodes2Acceptance/acceptancePage.test.ts
++++ b/browser_tests/reporters/nodes2Acceptance/acceptancePage.test.ts
+@@ -116,6 +116,21 @@ describe('acceptanceItems', () => {
+     ])
+   })
+ 
++  it('leaves out a pack feature whose tests run only in another run, and blocks one with no result', () => {
++    expect(
++      outcomes([
++        section(PACKS, [
++          row('notTested', {
++            text: 'other run only',
++            priority: 'NICE',
++            notTested: 'Runs only with the upstream patches applied.'
++          }),
++          row('notTested', { text: 'no result', priority: 'NICE' })
++        ])
++      ])
++    ).toEqual([['no result', 'NO RESULT', true]])
++  })
++
+   it.for([
+     ['still broken', true, broken(), 'FAIL', true],
+     ['fixed', false, broken(), 'PASS', false],
+-- 
+2.50.1 (Apple Git-155)
+

@@ -1,0 +1,66 @@
+From fa5e7ed68ce79553ba5dfe586eab793df647e0af Mon Sep 17 00:00:00 2001
+From: benjcooley <benjcooley@gmail.com>
+Date: Thu, 10 Dec 2026 00:29:16 -0800
+Subject: [PATCH 17/45] test: check each survey probe gets its target's index
+
+The popup screenshot path is built from the index probeEachTarget
+passes, so a wrong index would let the screenshots overwrite each
+other. The new test fails when every probe gets index 0.
+
+The failed-probe test now stubs the probe with one rejection and one
+result instead of branching on the target inside the test.
+---
+ .../helpers/nodes2SurveySteps.test.ts         | 32 ++++++++++++++++---
+ 1 file changed, 27 insertions(+), 5 deletions(-)
+
+diff --git a/browser_tests/fixtures/helpers/nodes2SurveySteps.test.ts b/browser_tests/fixtures/helpers/nodes2SurveySteps.test.ts
+index 09d692c2a0..0174fdd4e7 100644
+--- a/browser_tests/fixtures/helpers/nodes2SurveySteps.test.ts
++++ b/browser_tests/fixtures/helpers/nodes2SurveySteps.test.ts
+@@ -50,11 +50,15 @@ describe('probeEachTarget', () => {
+   it('keeps a failed probe as unavailable and records its error before later page errors', async () => {
+     const errors: string[] = []
+ 
+-    const probes = await probeEachTarget(targets, errors, async (target) => {
+-      if (target.target === 'first') throw new Error('first probe crashed')
+-      errors.push('page error during the second probe')
+-      return { ...target, changed: ['widget value'], popup: false, pixels: 9 }
+-    })
++    const probe = vi
++      .fn<Parameters<typeof probeEachTarget>[2]>()
++      .mockRejectedValueOnce(new Error('first probe crashed'))
++      .mockImplementationOnce(async (target) => {
++        errors.push('page error during the second probe')
++        return { ...target, changed: ['widget value'], popup: false, pixels: 9 }
++      })
++
++    const probes = await probeEachTarget(targets, errors, probe)
+ 
+     expect(errors).toEqual([
+       'Error: first probe crashed',
+@@ -71,4 +75,22 @@ describe('probeEachTarget', () => {
+       { ...targets[1], changed: ['widget value'], popup: false, pixels: 9 }
+     ])
+   })
++
++  it('gives each probe the index of its target', async () => {
++    const probe = vi
++      .fn<Parameters<typeof probeEachTarget>[2]>()
++      .mockImplementation(async (target) => ({
++        ...target,
++        changed: [],
++        popup: false,
++        pixels: 0
++      }))
++
++    await probeEachTarget(targets, [], probe)
++
++    expect(probe.mock.calls).toEqual([
++      [targets[0], 0],
++      [targets[1], 1]
++    ])
++  })
+ })
+-- 
+2.50.1 (Apple Git-155)
+

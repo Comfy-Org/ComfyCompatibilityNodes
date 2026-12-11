@@ -1,0 +1,59 @@
+
+ RUN  v5.0.5 /Users/ben/popbot/workspaces/comfyui-frontend/dirk-dirk4-rev2-in
+
+ ❯ |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts (116 tests | 2 failed) 575ms
+   ❯ LGraphCanvas pointer gestures (103)
+     ❯ press an extension forwards from DOM over a node (9)
+       × Vue nodes primary: the canvas holds the press: false 10ms
+       × Vue nodes: the release of a declined press reaches the node off its bounds 5ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > press an extension forwards from DOM over a node > Vue nodes primary: the canvas holds the press: false
+AssertionError: expected [ 'pointerup' ] to deeply equal [ 'pointerdown', 'pointerup' ]
+
+- Expected
++ Received
+
+  [
+-   "pointerdown",
+    "pointerup",
+  ]
+
+ ❯ src/lib/litegraph/src/LGraphCanvas.gesture.test.ts:1495:40
+    1493|         )
+    1494|
+    1495|         expect(forwarding.reachedNode).toEqual(reachedNode)
+       |                                        ^
+    1496|         expect(selectedTitles(canvas)).toEqual(selected)
+    1497|       }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  |frontend| src/lib/litegraph/src/LGraphCanvas.gesture.test.ts > LGraphCanvas pointer gestures > press an extension forwards from DOM over a node > Vue nodes: the release of a declined press reaches the node off its bounds
+AssertionError: expected [ 'pointerup' ] to deeply equal [ 'pointerdown', 'pointerup' ]
+
+- Expected
++ Received
+
+  [
+-   "pointerdown",
+    "pointerup",
+  ]
+
+ ❯ src/lib/litegraph/src/LGraphCanvas.gesture.test.ts:1511:38
+    1509|       )
+    1510|
+    1511|       expect(forwarding.reachedNode).toEqual(['pointerdown', 'pointeru…
+       |                                      ^
+    1512|     })
+    1513|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  2 failed | 121 passed (123)
+   Start at  10:28:30
+   Duration  9.62s (import 35%, setup 30%, transform 22%, environment 10%, tests 4%)
+

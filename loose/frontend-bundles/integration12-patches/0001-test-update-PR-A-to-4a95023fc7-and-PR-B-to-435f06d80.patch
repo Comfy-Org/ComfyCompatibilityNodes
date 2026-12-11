@@ -1,0 +1,2402 @@
+From 02fb01488b7ce7151a9d5d6ddfdbfcdaf8202226 Mon Sep 17 00:00:00 2001
+From: Ben Cooley <benjcooley@gmail.com>
+Date: Thu, 10 Dec 2026 12:35:32 -0800
+Subject: [PATCH 1/3] test: update PR A to 4a95023fc7 and PR B to 435f06d809
+ (integration-r4 325013f7ce)
+
+---
+ .../fixtures/data/nodeReplacements.ts         |  11 -
+ .../fixtures/helpers/NodeReplacementHelper.ts |  22 +-
+ browser_tests/tests/nodeReplacement.spec.ts   |  46 +-
+ .../tests/nodeReplacementAfterRestart.spec.ts |  62 +++
+ src/platform/graphRepair/repairMenu.test.ts   |  33 +-
+ src/platform/graphRepair/repairMenu.ts        |   4 +-
+ .../compatibilityOfferStore.test.ts           |   4 +-
+ .../compatibilityOfferStore.ts                |   6 +-
+ .../nodeReplacement/missingNodeScan.test.ts   |  13 +-
+ .../nodeReplacementService.test.ts            |   2 +-
+ .../nodeReplacement/nodeReplacementService.ts |   4 +-
+ .../nodeReplacementStore.test.ts              | 483 ++++++++++++++----
+ .../nodeReplacement/nodeReplacementStore.ts   | 152 ++++--
+ .../nodeReplacement/packSwapRepair.test.ts    |  45 +-
+ .../nodeReplacement/packSwapRepair.ts         |  28 +-
+ .../workflowErrors/nodeReplacement/types.ts   |   7 +-
+ .../useNodeReplacement.test.ts                | 438 +++++++++++++++-
+ .../nodeReplacement/useNodeReplacement.ts     |  95 ++--
+ src/scripts/app.test.ts                       |  27 +
+ src/scripts/app.ts                            |   1 +
+ .../litegraphService.lateRegistration.test.ts |  42 --
+ src/services/litegraphService.ts              |   2 -
+ src/stores/nodeDefStore.test.ts               |  10 -
+ src/stores/nodeDefStore.ts                    |  27 +-
+ 24 files changed, 1185 insertions(+), 379 deletions(-)
+ create mode 100644 browser_tests/tests/nodeReplacementAfterRestart.spec.ts
+
+diff --git a/browser_tests/fixtures/data/nodeReplacements.ts b/browser_tests/fixtures/data/nodeReplacements.ts
+index 8ca762a898..4bc48faf05 100644
+--- a/browser_tests/fixtures/data/nodeReplacements.ts
++++ b/browser_tests/fixtures/data/nodeReplacements.ts
+@@ -11,17 +11,6 @@ export const mockCompatibilityReplacements: NodeReplacementResponse = {
+       old_pack: 'e2e-sliders',
+       kind: 'compatibility'
+     }
+-  ],
+-  'E2E_Slider (Compat)': [
+-    {
+-      new_node_id: 'E2E_Slider',
+-      old_node_id: 'E2E_Slider (Compat)',
+-      old_widget_ids: null,
+-      input_mapping: null,
+-      output_mapping: null,
+-      old_pack: 'comfycompatibilitynodes',
+-      kind: 'restore'
+-    }
+   ]
+ }
+ 
+diff --git a/browser_tests/fixtures/helpers/NodeReplacementHelper.ts b/browser_tests/fixtures/helpers/NodeReplacementHelper.ts
+index 698fd461cc..5ffa99bd60 100644
+--- a/browser_tests/fixtures/helpers/NodeReplacementHelper.ts
++++ b/browser_tests/fixtures/helpers/NodeReplacementHelper.ts
+@@ -71,20 +71,25 @@ export async function setupNodeReplacement(
+     .toBe(true)
+ }
+ 
+-/** Adds E2E_Slider and its compatible stand-in to `/object_info`, as an
+- * installed pack and the ComfyCompatibilityNodes pack would. */
+-export function addCompatibleSliders(objectInfo: ObjectInfoResponse): void {
+-  for (const [name, python_module] of [
+-    ['E2E_Slider', 'custom_nodes.e2e-sliders'],
+-    ['E2E_Slider (Compat)', 'custom_nodes.ComfyCompatibilityNodes']
+-  ])
++const SLIDER_MODULES = {
++  E2E_Slider: 'custom_nodes.e2e-sliders',
++  'E2E_Slider (Compat)': 'custom_nodes.ComfyCompatibilityNodes'
++}
++
++/** Adds the named sliders to `/object_info`, as an installed pack serves
++ * E2E_Slider and the ComfyCompatibilityNodes pack serves its stand-in. */
++export function addSliders(
++  objectInfo: ObjectInfoResponse,
++  names: (keyof typeof SLIDER_MODULES)[]
++): void {
++  for (const name of names) {
+     objectInfo[name] = {
+       name,
+       display_name: name,
+       description: '',
+       category: 'utils',
+       output_node: false,
+-      python_module,
++      python_module: SLIDER_MODULES[name],
+       input: {
+         required: {
+           value: ['FLOAT', { default: 0.5, min: 0, max: 1, step: 0.01 }]
+@@ -94,6 +99,7 @@ export function addCompatibleSliders(objectInfo: ObjectInfoResponse): void {
+       output_is_list: [false],
+       output_name: ['FLOAT']
+     }
++  }
+ }
+ 
+ export function getSwapNodesGroup(page: Page): Locator {
+diff --git a/browser_tests/tests/nodeReplacement.spec.ts b/browser_tests/tests/nodeReplacement.spec.ts
+index e61eb44725..97b8c72a2a 100644
+--- a/browser_tests/tests/nodeReplacement.spec.ts
++++ b/browser_tests/tests/nodeReplacement.spec.ts
+@@ -15,7 +15,7 @@ import {
+   openErrorsTab
+ } from '@e2e/fixtures/helpers/ErrorsTabHelper'
+ import {
+-  addCompatibleSliders,
++  addSliders,
+   getDeprecatedNodesGroup,
+   getNodeClassWidget,
+   getSwapNodesGroup,
+@@ -26,7 +26,6 @@ import { TestIds } from '@e2e/fixtures/selectors'
+ import { getInputNames } from '@e2e/fixtures/utils/nodeInputLinks'
+ import { routeObjectInfoFromSetupApi } from '@e2e/fixtures/utils/objectInfo'
+ import { toNodeId } from '@comfyorg/graph-model/nodeId'
+-import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
+ 
+ const renderModes = [
+   { name: 'vue nodes', vueNodesEnabled: true },
+@@ -45,23 +44,22 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
+ 
+     test.describe('Installed nodes', () => {
+       test.beforeEach(async ({ comfyPage }) => {
+-        const definitions = [false, true].map((multiline): ComfyNodeDef => {
+-          const name = multiline ? 'JWStringMultiline' : 'JWString'
+-          return {
+-            name,
+-            display_name: name,
+-            description: '',
+-            category: 'utils',
+-            output_node: false,
+-            python_module: 'custom_nodes.comfyui-various',
+-            input: { required: { text: ['STRING', { multiline }] } },
+-            output: ['STRING']
++        await routeObjectInfoFromSetupApi(comfyPage.page, (objectInfo) => {
++          for (const multiline of [false, true]) {
++            const name = multiline ? 'JWStringMultiline' : 'JWString'
++            objectInfo[name] = {
++              name,
++              display_name: name,
++              description: '',
++              category: 'utils',
++              output_node: false,
++              python_module: 'custom_nodes.comfyui-various',
++              input: { required: { text: ['STRING', { multiline }] } },
++              output: ['STRING']
++            }
+           }
+         })
+-        await comfyPage.page.evaluate(async (defs) => {
+-          for (const def of defs)
+-            await window.app!.registerNodeDef(def.name, def)
+-        }, definitions)
++        await comfyPage.workflow.reloadAndWaitForApp()
+         await comfyPage.workflow.loadWorkflow(workflow)
+       })
+ 
+@@ -279,7 +277,9 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
+ 
+   test.describe('Compatible replacements', { tag: '@vue-nodes' }, () => {
+     test.beforeEach(async ({ comfyPage }) => {
+-      await routeObjectInfoFromSetupApi(comfyPage.page, addCompatibleSliders)
++      await routeObjectInfoFromSetupApi(comfyPage.page, (objectInfo) =>
++        addSliders(objectInfo, ['E2E_Slider', 'E2E_Slider (Compat)'])
++      )
+       await setupNodeReplacement(comfyPage, mockCompatibilityReplacements)
+       await comfyPage.workflow.loadWorkflow('nodes/compatible_sliders')
+     })
+@@ -329,16 +329,18 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
+     })
+   })
+ 
+-  test.describe('Compatible replacements offered on load', () => {
++  test.describe('Compatible replacements in the Issues tab', () => {
+     const workflow = 'nodes/compatible_sliders'
+ 
+     test.beforeEach(async ({ comfyPage }) => {
+-      await routeObjectInfoFromSetupApi(comfyPage.page, addCompatibleSliders)
++      await routeObjectInfoFromSetupApi(comfyPage.page, (objectInfo) =>
++        addSliders(objectInfo, ['E2E_Slider', 'E2E_Slider (Compat)'])
++      )
+       await setupNodeReplacement(comfyPage, mockCompatibilityReplacements)
+     })
+ 
+     test(
+-      'Offers compatible replacements on load and swaps them all in one undo step',
++      'Lists compatible replacements in the Issues tab and swaps them all in one undo step',
+       {
+         tag: '@vue-nodes'
+       },
+@@ -428,7 +430,7 @@ test.describe('Node replacement', { tag: ['@node', '@ui'] }, () => {
+       }
+     )
+ 
+-    test('Never offers compatible replacements on the classic canvas', async ({
++    test('Never lists compatible replacements on the classic canvas', async ({
+       comfyPage
+     }) => {
+       await comfyPage.workflow.loadWorkflow(workflow)
+diff --git a/browser_tests/tests/nodeReplacementAfterRestart.spec.ts b/browser_tests/tests/nodeReplacementAfterRestart.spec.ts
+new file mode 100644
+index 0000000000..3c4bf7a349
+--- /dev/null
++++ b/browser_tests/tests/nodeReplacementAfterRestart.spec.ts
+@@ -0,0 +1,62 @@
++import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
++import { mockCompatibilityReplacements } from '@e2e/fixtures/data/nodeReplacements'
++import {
++  addSliders,
++  setupNodeReplacement
++} from '@e2e/fixtures/helpers/NodeReplacementHelper'
++import { routeObjectInfoFromSetupApi } from '@e2e/fixtures/utils/objectInfo'
++import { restartableServerTest as test } from '@e2e/fixtures/restartableComfyServer'
++import type { NodeReplacementResponse } from '@/platform/workflowErrors/nodeReplacement/types'
++
++test.describe(
++  'Compatible replacements after a ComfyUI restart',
++  { tag: ['@node', '@vue-nodes'] },
++  () => {
++    test('Offers the compatible replacement once ComfyUI restarts with the compatibility pack, without a page reload', async ({
++      comfyPage,
++      server
++    }) => {
++      const installed: Parameters<typeof addSliders>[1] = ['E2E_Slider']
++      const replacements: NodeReplacementResponse = {}
++      await routeObjectInfoFromSetupApi(comfyPage.page, (objectInfo) =>
++        addSliders(objectInfo, installed)
++      )
++      await setupNodeReplacement(comfyPage, replacements)
++      await comfyPage.workflow.loadWorkflow('nodes/compatible_sliders')
++      const { header } =
++        await comfyPage.vueNodes.getFixtureByTitle(/^E2E_Slider$/)
++
++      await test.step('Without the compatibility pack, the node menu has no compatible replacement', async () => {
++        await comfyPage.contextMenu.openFor(header)
++        await expect(comfyPage.contextMenu.menuItem('Color')).toBeVisible()
++        await expect(
++          comfyPage.contextMenu.menuItem('Use Compatible Replacement')
++        ).toBeHidden()
++        await comfyPage.page.keyboard.press('Escape')
++        await comfyPage.contextMenu.waitForHidden()
++      })
++
++      await test.step('Install the compatibility pack and restart ComfyUI: it serves the stand-in and its entry together', async () => {
++        installed.push('E2E_Slider (Compat)')
++        Object.assign(replacements, mockCompatibilityReplacements)
++        await server.restart('missing')
++        await expect
++          .poll(() =>
++            comfyPage.page.evaluate(
++              () =>
++                'E2E_Slider (Compat)' in window.LiteGraph!.registered_node_types
++            )
++          )
++          .toBe(true)
++      })
++
++      await test.step('The node menu now offers the compatible replacement', async () => {
++        await comfyPage.contextMenu.openFor(header)
++        await expect(comfyPage.contextMenu.menuItem('Repair')).toBeVisible()
++        await expect(
++          comfyPage.contextMenu.menuItem('Use Compatible Replacement')
++        ).toBeVisible()
++      })
++    })
++  }
++)
+diff --git a/src/platform/graphRepair/repairMenu.test.ts b/src/platform/graphRepair/repairMenu.test.ts
+index e960713668..aecbb31936 100644
+--- a/src/platform/graphRepair/repairMenu.test.ts
++++ b/src/platform/graphRepair/repairMenu.test.ts
+@@ -12,6 +12,7 @@ import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplaceme
+ import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+ import { useNodeDefStore } from '@/stores/nodeDefStore'
+ import { toNodeId } from '@comfyorg/graph-model/nodeId'
++import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
+ 
+ import {
+   getCanvasRepairItems,
+@@ -151,15 +152,6 @@ describe('Repair menu items', () => {
+           old_pack: 'comfyui-mxtoolkit',
+           kind: 'compatibility'
+         }
+-      ],
+-      'mxSlider (Compat)': [
+-        {
+-          ...swap,
+-          old_node_id: 'mxSlider (Compat)',
+-          new_node_id: 'mxSlider',
+-          old_pack: 'comfycompatibilitynodes',
+-          kind: 'restore'
+-        }
+       ]
+     }
+     const graph = new LGraph()
+@@ -171,6 +163,29 @@ describe('Repair menu items', () => {
+     ).toEqual(expected)
+   })
+ 
++  it('offers nothing for a node whose class an extension replaced with its own', () => {
++    useSettingStore().settingValues['Comfy.NodeReplacement.Enabled'] = true
++    const definition: ComfyNodeDefV1 = {
++      name: 'Image Comparer (rgthree)',
++      display_name: 'Image Comparer (rgthree)',
++      description: '',
++      category: 'rgthree',
++      python_module: 'custom_nodes.rgthree-comfy',
++      input: { optional: { image_a: ['IMAGE'] } },
++      output: [],
++      output_node: true
++    }
++    useNodeDefStore().updateNodeDefs([definition])
++    const Override = Object.assign(class extends LGraphNode {}, {
++      nodeData: definition
++    })
++    const graph = new LGraph()
++    const target = new Override(definition.name, definition.name)
++    graph.add(target)
++
++    expect(getNodeRepairItems(canvasFor(graph), target)).toEqual([])
++  })
++
+   it.for([
+     {
+       fixture: 'branching.json',
+diff --git a/src/platform/graphRepair/repairMenu.ts b/src/platform/graphRepair/repairMenu.ts
+index e6648d3e94..fe2f8d0ed8 100644
+--- a/src/platform/graphRepair/repairMenu.ts
++++ b/src/platform/graphRepair/repairMenu.ts
+@@ -35,8 +35,8 @@ export function getNodeRepairItems(
+     : [node]
+   return compact([
+     coreEquivalentRepair(nodes),
+-    packSwapRepair(nodes, 'compatibility'),
+-    packSwapRepair(nodes, 'restore'),
++    packSwapRepair(nodes, 'useCompatibleReplacement'),
++    packSwapRepair(nodes, 'useOriginalNode'),
+     nodeRerouteRepair(graph, nodes)
+   ])
+ }
+diff --git a/src/platform/workflowErrors/nodeReplacement/compatibilityOfferStore.test.ts b/src/platform/workflowErrors/nodeReplacement/compatibilityOfferStore.test.ts
+index 2aecfb7a7c..e19aa7f326 100644
+--- a/src/platform/workflowErrors/nodeReplacement/compatibilityOfferStore.test.ts
++++ b/src/platform/workflowErrors/nodeReplacement/compatibilityOfferStore.test.ts
+@@ -80,7 +80,7 @@ describe('useCompatibilityOfferStore', () => {
+       when: 'when no replacement is a compatible one',
+       arrange: () => {
+         useNodeReplacementStore().replacements = {
+-          mxSlider: [{ ...COMPATIBLE_SLIDER, kind: 'restore' }]
++          mxSlider: [{ ...COMPATIBLE_SLIDER, kind: 'equivalent' }]
+         }
+       }
+     }
+@@ -173,7 +173,7 @@ describe('useCompatibilityOfferStore', () => {
+     const offer = useCompatibilityOfferStore()
+     const { graph, sliders } = loadedGraph()
+ 
+-    packSwapRepair([sliders[0]], 'compatibility')?.action()
++    packSwapRepair([sliders[0]], 'useCompatibleReplacement')?.action()
+ 
+     expect(types(graph)).toEqual(['mxSlider (Compat)', 'mxSlider', 'Other'])
+     expect(offer.nodes).toEqual([sliders[1]])
+diff --git a/src/platform/workflowErrors/nodeReplacement/compatibilityOfferStore.ts b/src/platform/workflowErrors/nodeReplacement/compatibilityOfferStore.ts
+index 56d840ef4e..48000681a7 100644
+--- a/src/platform/workflowErrors/nodeReplacement/compatibilityOfferStore.ts
++++ b/src/platform/workflowErrors/nodeReplacement/compatibilityOfferStore.ts
+@@ -9,8 +9,8 @@ import { useNodeReplacement } from '@/platform/workflowErrors/nodeReplacement/us
+ import { useApp } from '@/scripts/appInstance'
+ 
+ /**
+- * The root graph's nodes that have a compatible replacement, unless the active
+- * workflow skipped the offer.
++ * The root graph's nodes that have an installed compatible replacement, unless
++ * the active workflow skipped the offer.
+  */
+ export const useCompatibilityOfferStore = defineStore(
+   'compatibilityOffer',
+@@ -19,7 +19,7 @@ export const useCompatibilityOfferStore = defineStore(
+     const replacements = useNodeReplacementStore()
+ 
+     function compatibleSwap(node: LGraphNode) {
+-      return replacements.getInstalledPackSwap(node, 'compatibility')
++      return replacements.getInstalledPackSwap(node)
+     }
+ 
+     const nodes = computed(() => {
+diff --git a/src/platform/workflowErrors/nodeReplacement/missingNodeScan.test.ts b/src/platform/workflowErrors/nodeReplacement/missingNodeScan.test.ts
+index a01122748c..0d4ebf5862 100644
+--- a/src/platform/workflowErrors/nodeReplacement/missingNodeScan.test.ts
++++ b/src/platform/workflowErrors/nodeReplacement/missingNodeScan.test.ts
+@@ -261,18 +261,7 @@ describe('scanMissingNodes (via rescanAndSurfaceMissingNodes)', () => {
+ 
+   it('reports a missing stand-in with its original pack and no swap', () => {
+     useNodeReplacementStore().replacements = {
+-      mxSlider: [mxSliderCompatibility],
+-      'mxSlider (Compat)': [
+-        {
+-          old_node_id: 'mxSlider (Compat)',
+-          new_node_id: 'mxSlider',
+-          old_widget_ids: null,
+-          input_mapping: null,
+-          output_mapping: null,
+-          old_pack: 'comfycompatibilitynodes',
+-          kind: 'restore'
+-        }
+-      ]
++      mxSlider: [mxSliderCompatibility]
+     }
+     vi.mocked(collectAllNodes).mockReturnValue([
+       mockNode(1, 'mxSlider (Compat)', {
+diff --git a/src/platform/workflowErrors/nodeReplacement/nodeReplacementService.test.ts b/src/platform/workflowErrors/nodeReplacement/nodeReplacementService.test.ts
+index 0bfaaca21d..3967e69400 100644
+--- a/src/platform/workflowErrors/nodeReplacement/nodeReplacementService.test.ts
++++ b/src/platform/workflowErrors/nodeReplacement/nodeReplacementService.test.ts
+@@ -13,7 +13,7 @@ describe('fetchNodeReplacements', () => {
+     await fetchNodeReplacements()
+ 
+     expect(api.fetchApi).toHaveBeenCalledWith(
+-      '/node_replacements?kinds=compatibility,restore'
++      '/node_replacements?kinds=compatibility'
+     )
+   })
+ })
+diff --git a/src/platform/workflowErrors/nodeReplacement/nodeReplacementService.ts b/src/platform/workflowErrors/nodeReplacement/nodeReplacementService.ts
+index 9f5d72716a..e06c8a6d3c 100644
+--- a/src/platform/workflowErrors/nodeReplacement/nodeReplacementService.ts
++++ b/src/platform/workflowErrors/nodeReplacement/nodeReplacementService.ts
+@@ -1,11 +1,11 @@
+ import type { NodeReplacementResponse } from './types'
+-import { PACK_SWAP_KINDS } from './types'
++import { PACK_SWAP_KIND } from './types'
+ 
+ import { api } from '@/scripts/api'
+ 
+ export async function fetchNodeReplacements(): Promise<NodeReplacementResponse> {
+   const response = await api.fetchApi(
+-    `/node_replacements?kinds=${PACK_SWAP_KINDS.join(',')}`
++    `/node_replacements?kinds=${PACK_SWAP_KIND}`
+   )
+   if (!response.ok) {
+     throw new Error(
+diff --git a/src/platform/workflowErrors/nodeReplacement/nodeReplacementStore.test.ts b/src/platform/workflowErrors/nodeReplacement/nodeReplacementStore.test.ts
+index ff54c9f00e..bff8789565 100644
+--- a/src/platform/workflowErrors/nodeReplacement/nodeReplacementStore.test.ts
++++ b/src/platform/workflowErrors/nodeReplacement/nodeReplacementStore.test.ts
+@@ -1,5 +1,10 @@
+ import type { NodeReplacement, NodeReplacementResponse } from './types'
+ 
++import type {
++  ComfyInputsSpec,
++  ComfyNodeDef as ComfyNodeDefV1,
++  InputSpec as InputSpecV1
++} from '@comfyorg/object-info-parser'
+ import { reportError } from '@comfyorg/telemetry/reportError'
+ import {
+   assert,
+@@ -15,10 +20,14 @@ import { computed } from 'vue'
+ import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+ import { LGraph, LiteGraph } from '@/lib/litegraph/src/litegraph'
+ import { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
++import { isComboWidget } from '@/lib/litegraph/src/widgets/widgetMap'
+ import { ServerFeatureFlag } from '@/platform/remoteConfig/serverFeatureFlag'
+ import { useSettingStore } from '@/platform/settings/settingStore'
+ import { api } from '@/scripts/api'
++import { useLitegraphService } from '@/services/litegraphService'
+ import { useNodeDefStore } from '@/stores/nodeDefStore'
++import { useWidgetStore } from '@/stores/widgetStore'
++import { addToComboValues } from '@/utils/litegraphUtil'
+ import { fetchNodeReplacements } from './nodeReplacementService'
+ import { useNodeReplacementStore } from './nodeReplacementStore'
+ 
+@@ -43,20 +52,22 @@ function createStore(settingEnabled = true, serverFeatureEnabled = true) {
+   return useNodeReplacementStore()
+ }
+ 
++function booleanDef(name: string, python_module: string, output = ['BOOLEAN']) {
++  return new ComfyNodeDefImpl({
++    name,
++    display_name: name,
++    description: '',
++    category: 'utils',
++    python_module,
++    input: {},
++    output,
++    output_is_list: output.map(() => false),
++    output_name: output,
++    output_node: false
++  })
++}
++
+ function installBooleanFixture(source: string, target: string) {
+-  const booleanDef = (name: string, python_module: string) =>
+-    new ComfyNodeDefImpl({
+-      name,
+-      display_name: name,
+-      description: '',
+-      category: 'utils',
+-      python_module,
+-      input: {},
+-      output: ['BOOLEAN'],
+-      output_is_list: [false],
+-      output_name: ['BOOLEAN'],
+-      output_node: false
+-    })
+   class SourceNode extends LGraphNode {
+     static override nodeData = booleanDef('BooleanBasic', source)
+ 
+@@ -92,21 +103,9 @@ const packSwaps = {
+       kind: 'compatibility'
+     },
+     pythonModule: 'custom_nodes.ComfyUI-mxToolkit'
+-  },
+-  restore: {
+-    entry: {
+-      new_node_id: 'mxSlider',
+-      old_node_id: 'mxSlider (Compat)',
+-      old_widget_ids: null,
+-      input_mapping: null,
+-      output_mapping: null,
+-      old_pack: 'comfycompatibilitynodes',
+-      kind: 'restore'
+-    },
+-    pythonModule: 'custom_nodes.ComfyCompatibilityNodes'
+   }
+ } satisfies Record<
+-  'compatibility' | 'restore',
++  'compatibility',
+   { entry: NodeReplacement; pythonModule: string }
+ >
+ 
+@@ -171,6 +170,23 @@ describe('useNodeReplacementStore', () => {
+     }
+   )
+ 
++  it('offers no installed swap once the node’s definition is reloaded with slots it was not built with', () => {
++    const node = installBooleanFixture(
++      'custom_nodes.ControlAltAI-Nodes',
++      'comfy_extras.nodes_primitive'
++    )
++    const nodeDefStore = useNodeDefStore()
++    nodeDefStore.updateNodeDefs([
++      booleanDef('BooleanBasic', 'custom_nodes.ControlAltAI-Nodes', [
++        'BOOLEAN',
++        'STRING'
++      ]),
++      ...nodeDefStore.nodeDefs.filter(({ name }) => name === 'PrimitiveBoolean')
++    ])
++
++    expect(store.getInstalledNodeReplacement(node)).toBeNull()
++  })
++
+   it('omits the replacement and reports a custom serializer failure', () => {
+     const node = installBooleanFixture(
+       'custom_nodes.ControlAltAI-Nodes',
+@@ -576,7 +592,7 @@ describe('useNodeReplacementStore', () => {
+   })
+ 
+   describe('pack swaps', () => {
+-    it.for(['compatibility', 'restore'] as const)(
++    it.for(['compatibility'] as const)(
+       'offers an equivalent entry instead of a %s entry for a missing or installed node',
+       (kind) => {
+         const { entry, pythonModule } = packSwaps[kind]
+@@ -598,7 +614,7 @@ describe('useNodeReplacementStore', () => {
+       }
+     )
+ 
+-    it.for(['compatibility', 'restore'] as const)(
++    it.for(['compatibility'] as const)(
+       'offers nothing for a node whose only entry is a %s entry',
+       (kind) => {
+         const { entry } = packSwaps[kind]
+@@ -617,8 +633,7 @@ describe('useNodeReplacementStore', () => {
+   describe('getMissingNodePack', () => {
+     beforeEach(() => {
+       store.replacements = {
+-        mxSlider: [packSwaps.compatibility.entry],
+-        'mxSlider (Compat)': [packSwaps.restore.entry]
++        mxSlider: [packSwaps.compatibility.entry]
+       }
+     })
+ 
+@@ -724,20 +739,37 @@ describe('useNodeReplacementStore', () => {
+       expect(store.isLoaded).toBe(true)
+     })
+ 
+-    it('should log error but not throw when fetch fails', async () => {
++    it('reports a failed fetch without throwing', async () => {
+       const error = new Error('Network error')
+       vi.mocked(fetchNodeReplacements).mockRejectedValue(error)
+       store = createStore()
+ 
+       await expect(store.load()).resolves.toBeUndefined()
+ 
+-      expect(console.error).toHaveBeenCalledWith(
+-        'Failed to load node replacements:',
+-        error
+-      )
++      expect(reportError).toHaveBeenCalledWith(error, {
++        surface: 'platform',
++        errorType: 'failure_fetching_node_replacements'
++      })
+       expect(store.isLoaded).toBe(false)
+     })
+ 
++    it('keeps the loaded replacements and reports a failed refetch', async () => {
++      const error = new Error('Network error')
++      vi.mocked(fetchNodeReplacements)
++        .mockResolvedValueOnce(mockReplacements)
++        .mockRejectedValueOnce(error)
++      store = createStore()
++      await store.load()
++
++      await expect(store.reload()).resolves.toBeUndefined()
++
++      expect(reportError).toHaveBeenCalledWith(error, {
++        surface: 'platform',
++        errorType: 'failure_fetching_node_replacements'
++      })
++      expect(store.replacements).toEqual(mockReplacements)
++    })
++
+     it('should not fetch when setting is disabled', async () => {
+       vi.mocked(fetchNodeReplacements).mockResolvedValue({})
+       store = createStore(false)
+@@ -794,6 +826,24 @@ function sliderDef(
+   })
+ }
+ 
++type RequiredInputs = NonNullable<ComfyInputsSpec['required']>
++
++function dynamicCombo(files: string[], max: number): InputSpecV1 {
++  return [
++    'COMFY_DYNAMICCOMBO_V3',
++    {
++      options: [
++        {
++          key: 'file',
++          inputs: {
++            required: { file: [files], strength: ['FLOAT', { max }] }
++          }
++        }
++      ]
++    }
++  ]
++}
++
+ function compatTarget(options = {}) {
+   return sliderDef(
+     'mxSlider (Compat)',
+@@ -845,13 +895,73 @@ function createPackSwapStore(
+   return store
+ }
+ 
++function loaderDef(
++  name: string,
++  python_module: string,
++  input: ComfyInputsSpec
++): ComfyNodeDefV1 {
++  return {
++    name,
++    display_name: name,
++    description: '',
++    category: 'loaders',
++    python_module,
++    input,
++    output: ['IMAGE'],
++    output_is_list: [false],
++    output_name: ['IMAGE'],
++    output_node: false
++  }
++}
++
++function loaderDefs(
++  source: ComfyInputsSpec,
++  target: ComfyInputsSpec = structuredClone(source)
++) {
++  return [
++    loaderDef('VideoLoader', 'custom_nodes.video-pack', source),
++    loaderDef(
++      'VideoLoader (Compat)',
++      'custom_nodes.ComfyCompatibilityNodes',
++      target
++    )
++  ]
++}
++
++function installLoaderSwapFixture(
++  source: ComfyInputsSpec,
++  target?: ComfyInputsSpec
++) {
++  const [sourceDef, targetDef] = loaderDefs(source, target).map(
++    (definition) => new ComfyNodeDefImpl(definition)
++  )
++  return installPackSwapFixture({ source: sourceDef, target: targetDef })
++}
++
++async function registerNodeDefs(definitions: ComfyNodeDefV1[]) {
++  for (const definition of definitions) {
++    await useLitegraphService().registerNodeDef(definition.name, definition)
++    onTestFinished(() => {
++      delete LiteGraph.registered_node_types[definition.name]
++    })
++  }
++  useNodeDefStore().updateNodeDefs(definitions)
++}
++
++const loaderSwap: NodeReplacement = {
++  ...compatibility,
++  old_node_id: 'VideoLoader',
++  new_node_id: 'VideoLoader (Compat)',
++  old_pack: 'video-pack'
++}
++
+ describe('pack swaps', () => {
+   it('offers the compatible replacement for the installed pack’s node on Nodes 2.0', () => {
+     useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
+     const store = createPackSwapStore()
+-    expect(
+-      store.getInstalledPackSwap(installPackSwapFixture(), 'compatibility')
+-    ).toEqual(compatibility)
++    expect(store.getInstalledPackSwap(installPackSwapFixture())).toEqual(
++      compatibility
++    )
+   })
+ 
+   it.for([
+@@ -894,9 +1004,7 @@ describe('pack swaps', () => {
+       useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
+       const store = createPackSwapStore()
+       const node = installPackSwapFixture()
+-      const offer = computed(() =>
+-        store.getInstalledPackSwap(node, 'compatibility')
+-      )
++      const offer = computed(() => store.getInstalledPackSwap(node))
+       expect(offer.value).toEqual(compatibility)
+ 
+       LiteGraph.registered_node_types[node.type] = class extends LGraphNode {}
+@@ -906,64 +1014,226 @@ describe('pack swaps', () => {
+     }
+   )
+ 
+-  it('keeps the offer when a reload refreshes a file list', () => {
++  it('offers no compatible replacement for a node whose class carries the raw server definition', () => {
+     useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
+-    const loaderDef = (name: string, python_module: string, files: string[]) =>
+-      new ComfyNodeDefImpl({
+-        name,
+-        display_name: name,
+-        description: '',
+-        category: 'loaders',
+-        python_module,
+-        input: { required: { video: [files] } },
+-        output: ['IMAGE'],
+-        output_is_list: [false],
+-        output_name: ['IMAGE'],
+-        output_node: false
+-      })
+-    const definitions = (files: string[]) => [
+-      loaderDef('VideoLoader', 'custom_nodes.video-pack', files),
+-      loaderDef(
+-        'VideoLoader (Compat)',
+-        'custom_nodes.ComfyCompatibilityNodes',
+-        files
++    const store = createPackSwapStore()
++    installPackSwapFixture()
++    const Override = Object.assign(class extends LGraphNode {}, {
++      nodeData: loaderDef(
++        'mxSlider',
++        'custom_nodes.ComfyUI-mxToolkit@0.9.92',
++        {}
+       )
+-    ]
+-    const entry: NodeReplacement = {
+-      ...compatibility,
+-      old_node_id: 'VideoLoader',
+-      new_node_id: 'VideoLoader (Compat)',
+-      old_pack: 'video-pack'
+-    }
+-    const store = createPackSwapStore({ VideoLoader: [entry] })
+-    const [source, target] = definitions(['a.mp4'])
+-    const node = installPackSwapFixture({ source, target })
++    })
++    const node = new Override('mxSlider', 'mxSlider')
++    new LGraph().add(node)
++
++    expect(store.getInstalledPackSwap(node)).toBeNull()
++  })
++
++  it('keeps the offer when a reload refreshes a file list', () => {
++    useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
++    const store = createPackSwapStore({ VideoLoader: [loaderSwap] })
++    const node = installLoaderSwapFixture({
++      required: { video: [['a.mp4']] }
++    })
+ 
+     LiteGraph.registered_node_types[node.type] = class extends LGraphNode {}
+-    useNodeDefStore().updateNodeDefs(definitions(['a.mp4', 'b.mp4']))
++    useNodeDefStore().updateNodeDefs(
++      loaderDefs({ required: { video: [['a.mp4', 'b.mp4']] } })
++    )
++
++    expect(store.getInstalledPackSwap(node)).toEqual(loaderSwap)
++  })
++
++  it.for<{
++    differing: string
++    source: RequiredInputs
++    target: RequiredInputs
++    expected: NodeReplacement | null
++  }>([
++    {
++      differing: 'a combo’s files',
++      source: { file: [['a.mp4'], { default: 'a.mp4' }] },
++      target: { file: [['a.mp4', 'b.mp4'], { default: 'a.mp4' }] },
++      expected: loaderSwap
++    },
++    {
++      differing: 'the options of a COMBO-typed input',
++      source: { file: ['COMBO', { options: ['a.mp4'] }] },
++      target: { file: ['COMBO', { options: ['b.mp4'] }] },
++      expected: loaderSwap
++    },
++    {
++      differing: 'a combo’s files inside a dynamic combo',
++      source: { mode: dynamicCombo(['a.mp4'], 10) },
++      target: { mode: dynamicCombo(['b.mp4'], 10) },
++      expected: loaderSwap
++    },
++    {
++      differing: 'a default a pack set at runtime',
++      source: {
++        file: [['a.mp4'], { default: 'b.mp4' }],
++        value: ['FLOAT', { default: 2 }]
++      },
++      target: { file: [['a.mp4'], { default: 'a.mp4' }], value: ['FLOAT'] },
++      expected: loaderSwap
++    },
++    {
++      differing: 'the widget an input asks for',
++      source: {
++        color: ['COLOR', { default: '#fff', widgetType: 'MTB_COLOR' }]
++      },
++      target: { color: ['COLOR', { default: '#fff' }] },
++      expected: loaderSwap
++    },
++    {
++      differing: 'the type of an input that asks for the same widget',
++      source: { color: ['COLOR', { widgetType: 'MTB_COLOR' }] },
++      target: { color: ['STRING', { widgetType: 'MTB_COLOR' }] },
++      expected: null
++    },
++    {
++      differing: 'whether the input gets a widget',
++      source: { value: ['*', { default: '0', widgetType: 'STRING' }] },
++      target: { value: ['*', { default: '0' }] },
++      expected: null
++    },
++    {
++      differing: 'whether a combo uploads',
++      source: { file: [['a.mp4'], { video_upload: true }] },
++      target: { file: [['a.mp4'], {}] },
++      expected: null
++    },
++    {
++      differing: 'a number’s range inside a dynamic combo',
++      source: { mode: dynamicCombo(['a.mp4'], 10) },
++      target: { mode: dynamicCombo(['a.mp4'], 5) },
++      expected: null
++    }
++  ])(
++    'compares the installed and compatible inputs apart from combo files, defaults and which widget an input asks for: $differing',
++    ({ source, target, expected }) => {
++      useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
++      useWidgetStore().registerCustomWidgets({ MTB_COLOR: () => ({}) })
++      const store = createPackSwapStore({ VideoLoader: [loaderSwap] })
++      const node = installLoaderSwapFixture(
++        { required: source },
++        { required: target }
++      )
++
++      expect(store.getInstalledPackSwap(node)).toEqual(expected)
++    }
++  )
+ 
+-    expect(store.getInstalledPackSwap(node, 'compatibility')).toEqual(entry)
++  it('keeps the offer when a file is uploaded into the node’s optional combo', async () => {
++    useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
++    await registerNodeDefs(loaderDefs({ optional: { video: [['a.mp4'], {}] } }))
++    const store = createPackSwapStore({ VideoLoader: [loaderSwap] })
++    const node = LiteGraph.createNode('VideoLoader')
++    assert(node, 'VideoLoader was not created')
++    new LGraph().add(node)
++    const video = node.widgets?.find((widget) => widget.name === 'video')
++    assert(video && isComboWidget(video), 'VideoLoader has no video combo')
++    expect(store.getInstalledPackSwap(node)).toEqual(loaderSwap)
++
++    addToComboValues(video, 'uploaded.mp4')
++
++    expect(store.getInstalledPackSwap(node)).toEqual(loaderSwap)
+   })
+ 
+-  it('offers no compatible replacement on the classic canvas, but still offers the original back', () => {
++  function installStandInFixture(
++    original = sliderDef('mxSlider', 'custom_nodes.ComfyUI-mxToolkit@0.9.92'),
++    standIn = compatTarget()
++  ) {
++    return installPackSwapFixture({ source: standIn, target: original })
++  }
++
++  const original: NodeReplacement = {
++    ...compatibility,
++    new_node_id: 'mxSlider',
++    old_node_id: 'mxSlider (Compat)',
++    old_pack: 'comfycompatibilitynodes'
++  }
++
++  it('offers the original back from the compatibility entry, on the classic canvas too', () => {
+     useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = false
+-    const restore: NodeReplacement = {
+-      ...compatibility,
+-      new_node_id: 'mxSlider',
+-      old_node_id: 'mxSlider (Compat)',
+-      old_pack: 'comfycompatibilitynodes',
+-      kind: 'restore'
++    const store = createPackSwapStore()
++    const standIn = installStandInFixture()
++    expect(store.getInstalledPackSwap(standIn)).toBeNull()
++    expect(store.getInstalledOriginal(standIn)).toEqual(original)
++  })
++
++  it.for([
++    {
++      case: 'no compatibility entry names the stand-in',
++      entries: { mxSlider: [deprecated] }
++    },
++    {
++      case: 'the entry naming the stand-in is not a compatibility entry',
++      entries: {
++        mxSlider: [
++          { ...compatibility, kind: 'equivalent' } satisfies NodeReplacement
++        ]
++      }
++    },
++    {
++      case: 'the entry names no pack',
++      entries: { mxSlider: [{ ...compatibility, old_pack: undefined }] }
++    },
++    {
++      case: 'the original is a core node and the entry names no pack',
++      entries: { mxSlider: [{ ...compatibility, old_pack: undefined }] },
++      installed: sliderDef('mxSlider', 'comfy_extras.nodes_slider')
++    },
++    {
++      case: 'the stand-in is a core node',
++      standIn: sliderDef('mxSlider (Compat)', 'comfy_extras.nodes_slider')
++    },
++    {
++      case: 'the node’s type is named like an object method',
++      standIn: sliderDef('toString', 'custom_nodes.ComfyCompatibilityNodes')
++    },
++    {
++      case: 'the stand-in is a missing-node placeholder',
++      prepare: (node: LGraphNode) => {
++        node.last_serialization = node.serialize()
++      }
++    },
++    {
++      case: 'the stand-in is not on a graph',
++      prepare: (node: LGraphNode) => node.graph?.remove(node)
++    },
++    {
++      case: 'the original comes from another pack',
++      installed: sliderDef('mxSlider', 'custom_nodes.lookalike')
++    },
++    {
++      case: 'the original’s inputs differ',
++      installed: sliderDef('mxSlider', 'custom_nodes.ComfyUI-mxToolkit', {
++        max: 5
++      })
++    },
++    { case: 'node replacement is off', replacementsOn: false }
++  ])(
++    'offers no original when $case',
++    ({ entries, installed, standIn, prepare, replacementsOn = true }) => {
++      const store = createPackSwapStore(entries)
++      useSettingStore().settingValues['Comfy.NodeReplacement.Enabled'] =
++        replacementsOn
++      const node = installStandInFixture(installed, standIn)
++      prepare?.(node)
++      expect(store.getInstalledOriginal(node)).toBeNull()
+     }
+-    const store = createPackSwapStore({ 'mxSlider (Compat)': [restore] })
+-    const swapped = installPackSwapFixture({
+-      source: sliderDef(
+-        'mxSlider (Compat)',
+-        'custom_nodes.ComfyCompatibilityNodes'
+-      ),
+-      target: sliderDef('mxSlider', 'custom_nodes.ComfyUI-mxToolkit')
++  )
++
++  it('offers no original when the original is not installed', () => {
++    const store = createPackSwapStore()
++    const standIn = installPackSwapFixture({
++      source: compatTarget(),
++      registerTarget: false
+     })
+-    expect(store.getInstalledPackSwap(swapped, 'compatibility')).toBeNull()
+-    expect(store.getInstalledPackSwap(swapped, 'restore')).toEqual(restore)
++    expect(store.getInstalledOriginal(standIn)).toBeNull()
+   })
+ 
+   it.for([
+@@ -980,7 +1250,10 @@ describe('pack swaps', () => {
+       case: 'the entry names no pack',
+       entry: { ...compatibility, old_pack: undefined }
+     },
+-    { case: 'the entry is for the other direction', kind: 'restore' as const },
++    {
++      case: 'the entry is not a compatibility entry',
++      entry: { ...compatibility, kind: 'equivalent' as const }
++    },
+     { case: 'the replacement is not registered', registerTarget: false },
+     {
+       case: 'the replacement’s inputs differ',
+@@ -1013,7 +1286,6 @@ describe('pack swaps', () => {
+   ])(
+     'offers nothing when $case',
+     ({
+-      kind = 'compatibility' as const,
+       entry = compatibility,
+       nodes2 = true,
+       replacementsOn = true,
+@@ -1026,7 +1298,7 @@ describe('pack swaps', () => {
+         replacementsOn
+       const node = installPackSwapFixture(fixture)
+       prepare?.(node)
+-      expect(store.getInstalledPackSwap(node, kind)).toBeNull()
++      expect(store.getInstalledPackSwap(node)).toBeNull()
+     }
+   )
+ 
+@@ -1043,26 +1315,21 @@ describe('pack swaps', () => {
+           widgetsValues: []
+         })
+       ).toEqual(deprecated)
+-      expect(
+-        store.getInstalledPackSwap(installPackSwapFixture(), 'compatibility')
+-      ).toEqual(compatibility)
++      expect(store.getInstalledPackSwap(installPackSwapFixture())).toEqual(
++        compatibility
++      )
+     }
+   )
+ 
+-  it.for(['compatibility', 'restore'] as const)(
+-    'never offers a %s entry as the replacement for a missing node',
+-    (kind) => {
+-      const store = createPackSwapStore({
+-        mxSlider: [{ ...compatibility, kind }]
++  it('never offers a compatibility entry as the replacement for a missing node', () => {
++    const store = createPackSwapStore()
++    expect(
++      store.getReplacementForMissing('mxSlider', 'comfyui-mxtoolkit', {
++        widgetsValues: []
+       })
+-      expect(
+-        store.getReplacementForMissing('mxSlider', 'comfyui-mxtoolkit', {
+-          widgetsValues: []
+-        })
+-      ).toBeNull()
+-      expect(store.hasReplacement('mxSlider')).toBe(false)
+-    }
+-  )
++    ).toBeNull()
++    expect(store.hasReplacement('mxSlider')).toBe(false)
++  })
+ 
+   it("offers an entry of the backend's default unknown kind for a missing node", () => {
+     const unknown = { ...deprecated, kind: 'unknown' as const }
+diff --git a/src/platform/workflowErrors/nodeReplacement/nodeReplacementStore.ts b/src/platform/workflowErrors/nodeReplacement/nodeReplacementStore.ts
+index b35a03ba0d..ffd281505e 100644
+--- a/src/platform/workflowErrors/nodeReplacement/nodeReplacementStore.ts
++++ b/src/platform/workflowErrors/nodeReplacement/nodeReplacementStore.ts
+@@ -1,9 +1,9 @@
+-import { isEqual } from 'es-toolkit'
++import { groupBy, isEqual, isPlainObject, mapValues, omit } from 'es-toolkit'
+ import { defineStore } from 'pinia'
+-import { computed, ref } from 'vue'
++import { computed, ref, toRaw } from 'vue'
+ import { reportError } from '@comfyorg/telemetry/reportError'
+ 
+-import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
++import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+ import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+ import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
+ import { LiteGraph } from '@/lib/litegraph/src/litegraph'
+@@ -13,6 +13,7 @@ import { ServerFeatureFlag } from '@/platform/remoteConfig/serverFeatureFlag'
+ import { useSettingStore } from '@/platform/settings/settingStore'
+ import { api } from '@/scripts/api'
+ import { useNodeDefStore } from '@/stores/nodeDefStore'
++import { useWidgetStore } from '@/stores/widgetStore'
+ 
+ import { getRegistryCnrId } from './cnrIdUtil'
+ import {
+@@ -20,12 +21,12 @@ import {
+   getInstalledCoreEquivalent
+ } from './coreEquivalentAllowlist'
+ import { fetchNodeReplacements } from './nodeReplacementService'
+-import type {
+-  NodeReplacement,
+-  NodeReplacementResponse,
+-  PackSwapKind
+-} from './types'
+-import { PACK_SWAP_KINDS } from './types'
++import type { NodeReplacement, NodeReplacementResponse } from './types'
++import { PACK_SWAP_KIND } from './types'
++
++function packOf(definition: ComfyNodeDefImpl | null | undefined) {
++  return extractCustomNodeName(definition?.python_module)?.toLowerCase()
++}
+ 
+ /** A missing node's saved widgets: workflow `widgets_values`, or an API prompt's named inputs. */
+ export type SavedWidgets =
+@@ -60,15 +61,44 @@ function fitsSavedWidgets(
+ 
+ /** Whether the entry swaps between installed packs' nodes, which never applies to a missing node. */
+ export function isPackSwap(replacement: NodeReplacement): boolean {
+-  return PACK_SWAP_KINDS.some((kind) => kind === replacement.kind)
++  return replacement.kind === PACK_SWAP_KIND
++}
++
++const INPUT_SECTIONS = new Set<PropertyKey>(['required', 'optional'])
++
++function interfaceOf(value: unknown): unknown {
++  if (Array.isArray(value)) return value.map(interfaceOf)
++  if (!isPlainObject(value)) return value
++  return mapValues(value, (child, key) =>
++    INPUT_SECTIONS.has(key) && isPlainObject(child)
++      ? mapValues(child, inputInterface)
++      : interfaceOf(child)
++  )
++}
++
++function inputInterface(spec: unknown): unknown {
++  if (!Array.isArray(spec)) return spec
++  const [type, options] = spec
++  const isCombo = Array.isArray(type) || type === 'COMBO'
++  const settings = isPlainObject(options) ? options : {}
++  return [
++    isCombo ? 'COMBO' : type,
++    useWidgetStore().widgets.has(
++      String(settings.widgetType ?? (isCombo ? 'COMBO' : type))
++    ),
++    interfaceOf(
++      omit(settings, ['default', 'widgetType', ...(isCombo ? ['options'] : [])])
++    )
++  ]
+ }
+ 
+ function hasSameInterface(source: ComfyNodeDefImpl, target: ComfyNodeDefImpl) {
++  const [from, to] = [toRaw(source), toRaw(target)]
+   return (
+-    isEqual(source.input, target.input) &&
+-    isEqual(source.output, target.output) &&
+-    isEqual(source.output_is_list, target.output_is_list) &&
+-    isEqual(source.output_name, target.output_name)
++    isEqual(interfaceOf(from.input), interfaceOf(to.input)) &&
++    isEqual(from.output, to.output) &&
++    isEqual(from.output_is_list, to.output_is_list) &&
++    isEqual(from.output_name, to.output_name)
+   )
+ }
+ 
+@@ -103,19 +133,31 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
+   const nodeDefStore = useNodeDefStore()
+   const replacements = ref<NodeReplacementResponse>({})
+   const isLoaded = ref(false)
++  const standInEntries = computed(() =>
++    groupBy(
++      Object.values(replacements.value).flat().filter(isPackSwap),
++      (entry) => entry.new_node_id
++    )
++  )
+   const isEnabled = computed(() =>
+     settingStore.get('Comfy.NodeReplacement.Enabled')
+   )
+ 
+   async function load() {
+-    if (!isEnabled.value || isLoaded.value) return
+-    if (!hasNodeReplacementFeature()) return
++    if (!isLoaded.value) await reload()
++  }
++
++  async function reload() {
++    if (!isEnabled.value || !hasNodeReplacementFeature()) return
+ 
+     try {
+       replacements.value = await fetchNodeReplacements()
+       isLoaded.value = true
+     } catch (error) {
+-      console.error('Failed to load node replacements:', error)
++      reportError(error, {
++        surface: 'platform',
++        errorType: 'failure_fetching_node_replacements'
++      })
+     }
+   }
+ 
+@@ -128,9 +170,7 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
+       new Set(
+         isEnabled.value && settingStore.get('Comfy.VueNodes.Enabled')
+           ? Object.entries(replacements.value)
+-              .filter(([, entries]) =>
+-                entries.some((entry) => entry.kind === 'compatibility')
+-              )
++              .filter(([, entries]) => entries.some(isPackSwap))
+               .map(([type]) => type)
+           : []
+       )
+@@ -219,22 +259,32 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
+     )
+   }
+ 
+-  function liveDefinition(node: LGraphNode): ComfyNodeDefImpl | null {
+-    if (!node.graph || node.last_serialization) return null
+-    const installed = nodeDefStore.fromLGraphNode(node)
+-    const built = nodeDefinition(node)
+-    return installed && built && isEqual(slotsOf(built), slotsOf(installed))
+-      ? installed
++  function installedDefinition(node: LGraphNode): ComfyNodeDefImpl | null {
++    return node.graph && !node.last_serialization
++      ? nodeDefStore.fromLGraphNode(node)
+       : null
+   }
+ 
++  function isBuiltWith(node: LGraphNode, installed: ComfyNodeDefImpl) {
++    const built = nodeDefinition(node)
++    return (
++      built instanceof ComfyNodeDefImpl &&
++      isEqual(slotsOf(toRaw(built)), slotsOf(toRaw(installed)))
++    )
++  }
++
++  function liveDefinition(node: LGraphNode): ComfyNodeDefImpl | null {
++    const installed = installedDefinition(node)
++    return installed && isBuiltWith(node, installed) ? installed : null
++  }
++
+   function isCoreTarget(type: string): boolean {
+     return nodeDefStore.getNodeDefByName(type)?.isCoreNode === true
+   }
+ 
+   function getInstalledNodeReplacement(node: LGraphNode) {
+     if (!isEnabled.value) return null
+-    const source = liveDefinition(node)
++    const source = installedDefinition(node)
+     if (!source || source.output_node || source.output_is_list?.some(Boolean))
+       return null
+     const local = getInstalledCoreEquivalent(
+@@ -242,23 +292,16 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
+       source.python_module,
+       () => serializeForReplacement(node)
+     )
+-    if (!local) return null
++    if (!local || !isBuiltWith(node, source)) return null
+     return isCoreTarget(local.new_node_id) ? local : null
+   }
+ 
+-  function getInstalledPackSwap(
+-    node: LGraphNode,
+-    kind: PackSwapKind
+-  ): NodeReplacement | null {
+-    if (!isEnabled.value) return null
+-    if (kind === 'compatibility' && !compatibilityTypes.value.has(node.type))
+-      return null
+-    const candidates = allEntriesFor(node.type).filter(
+-      (candidate) => candidate.kind === kind
+-    )
++  function getInstalledPackSwap(node: LGraphNode): NodeReplacement | null {
++    if (!compatibilityTypes.value.has(node.type)) return null
++    const candidates = allEntriesFor(node.type).filter(isPackSwap)
+     if (!candidates.length) return null
+     const source = liveDefinition(node)
+-    const pack = extractCustomNodeName(source?.python_module)?.toLowerCase()
++    const pack = packOf(source)
+     if (!source || !pack) return null
+     const entry = candidates.find((candidate) => candidate.old_pack === pack)
+     const target = entry && nodeDefStore.getNodeDefByName(entry.new_node_id)
+@@ -271,7 +314,7 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
+         Object.values(replacements.value)
+           .flat()
+           .flatMap((entry) =>
+-            entry.kind === 'compatibility' && entry.old_pack
++            isPackSwap(entry) && entry.old_pack
+               ? [[entry.new_node_id, entry.old_pack] as const]
+               : []
+           )
+@@ -291,14 +334,43 @@ export const useNodeReplacementStore = defineStore('nodeReplacement', () => {
+     return getStandInOriginalPack(nodeType) ?? savedPack
+   }
+ 
++  function getInstalledOriginal(node: LGraphNode): NodeReplacement | null {
++    if (!isEnabled.value || !Object.hasOwn(standInEntries.value, node.type))
++      return null
++    const standIn = liveDefinition(node)
++    const pack = packOf(standIn)
++    if (!standIn || !pack) return null
++    const entry = standInEntries.value[node.type].find(
++      ({ old_node_id, old_pack }) => {
++        const original = nodeDefStore.getNodeDefByName(old_node_id)
++        return (
++          !!original &&
++          !!old_pack &&
++          packOf(original) === old_pack &&
++          hasSameInterface(standIn, original)
++        )
++      }
++    )
++    return entry
++      ? {
++          ...entry,
++          old_node_id: entry.new_node_id,
++          new_node_id: entry.old_node_id,
++          old_pack: pack
++        }
++      : null
++  }
++
+   return {
+     replacements,
+     isLoaded,
+     isEnabled,
+     compatibilityTypes,
+     load,
++    reload,
+     getInstalledNodeReplacement,
+     getInstalledPackSwap,
++    getInstalledOriginal,
+     getMissingNodeReplacement,
+     resolveMissingNodeReplacement,
+     getReplacementForInstalled,
+diff --git a/src/platform/workflowErrors/nodeReplacement/packSwapRepair.test.ts b/src/platform/workflowErrors/nodeReplacement/packSwapRepair.test.ts
+index 8677c72b30..c71452cb57 100644
+--- a/src/platform/workflowErrors/nodeReplacement/packSwapRepair.test.ts
++++ b/src/platform/workflowErrors/nodeReplacement/packSwapRepair.test.ts
+@@ -62,7 +62,7 @@ describe('packSwapRepair', () => {
+     useNodeReplacementStore().replacements = { mxSlider: [compatibility] }
+   })
+ 
+-  it('swaps only the selected nodes that have a replacement of its kind', () => {
++  it('swaps only the selected nodes that have its swap', () => {
+     const Slider = register('mxSlider', 'custom_nodes.ComfyUI-mxToolkit')
+     register('mxSlider (Compat)', 'custom_nodes.ComfyCompatibilityNodes')
+     const Other = register('Other', 'custom_nodes.another-pack')
+@@ -72,8 +72,8 @@ describe('packSwapRepair', () => {
+     graph.add(slider)
+     graph.add(other)
+ 
+-    expect(packSwapRepair([slider, other], 'restore')).toBeUndefined()
+-    const repair = packSwapRepair([slider, other], 'compatibility')
++    expect(packSwapRepair([slider, other], 'useOriginalNode')).toBeUndefined()
++    const repair = packSwapRepair([slider, other], 'useCompatibleReplacement')
+     expect(repair?.label).toBe('Use Compatible Replacement')
+     repair?.action()
+ 
+@@ -83,18 +83,39 @@ describe('packSwapRepair', () => {
+     expect(resolve?.(slider)).toEqual(compatibility)
+   })
+ 
++  it('swaps a stand-in back to its original', () => {
++    register('mxSlider', 'custom_nodes.ComfyUI-mxToolkit')
++    const StandIn = register(
++      'mxSlider (Compat)',
++      'custom_nodes.ComfyCompatibilityNodes'
++    )
++    const standIn = new StandIn('mxSlider (Compat)', 'mxSlider (Compat)')
++    new LGraph().add(standIn)
++
++    packSwapRepair([standIn], 'useOriginalNode')?.action()
++
++    expect(replaceInstalledNodes).toHaveBeenCalledOnce()
++    const [nodes, resolve] = replaceInstalledNodes.mock.calls[0]
++    expect(nodes).toEqual([standIn])
++    expect(resolve?.(standIn)).toEqual({
++      ...compatibility,
++      new_node_id: 'mxSlider',
++      old_node_id: 'mxSlider (Compat)',
++      old_pack: 'comfycompatibilitynodes'
++    })
++  })
++
+   it('counts the eligible nodes in the label', () => {
+     const Slider = register('mxSlider', 'custom_nodes.ComfyUI-mxToolkit')
+     register('mxSlider (Compat)', 'custom_nodes.ComfyCompatibilityNodes')
+     const graph = new LGraph()
+-    const sliders = [
+-      new Slider('mxSlider', 'mxSlider'),
+-      new Slider('mxSlider', 'mxSlider')
+-    ]
+-    for (const slider of sliders) graph.add(slider)
+-
+-    expect(packSwapRepair(sliders, 'compatibility')?.label).toBe(
+-      'Use Compatible Replacements for 2 Nodes'
+-    )
++    const first = new Slider('mxSlider', 'mxSlider')
++    const second = new Slider('mxSlider', 'mxSlider')
++    graph.add(first)
++    graph.add(second)
++
++    expect(
++      packSwapRepair([first, second], 'useCompatibleReplacement')?.label
++    ).toBe('Use Compatible Replacements for 2 Nodes')
+   })
+ })
+diff --git a/src/platform/workflowErrors/nodeReplacement/packSwapRepair.ts b/src/platform/workflowErrors/nodeReplacement/packSwapRepair.ts
+index e34c38776a..c87ca42d71 100644
+--- a/src/platform/workflowErrors/nodeReplacement/packSwapRepair.ts
++++ b/src/platform/workflowErrors/nodeReplacement/packSwapRepair.ts
+@@ -1,34 +1,32 @@
+ import { t } from '@/i18n'
+ import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+ import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
+-import type { PackSwapKind } from '@/platform/workflowErrors/nodeReplacement/types'
+ import { useNodeReplacement } from '@/platform/workflowErrors/nodeReplacement/useNodeReplacement'
+ 
+-const repairIds = {
+-  compatibility: 'useCompatibleReplacement',
+-  restore: 'useOriginalNode'
+-} as const satisfies Record<PackSwapKind, string>
++const swaps = {
++  useCompatibleReplacement(node: LGraphNode) {
++    return useNodeReplacementStore().getInstalledPackSwap(node)
++  },
++  useOriginalNode(node: LGraphNode) {
++    return useNodeReplacementStore().getInstalledOriginal(node)
++  }
++}
+ 
+ /** The Use Compatible Replacement or Use Original Node repair for the nodes that have one. */
+ export function packSwapRepair(
+   nodes: readonly LGraphNode[],
+-  kind: PackSwapKind
++  id: keyof typeof swaps
+ ) {
+-  const store = useNodeReplacementStore()
+-  const eligible = nodes.filter((node) =>
+-    store.getInstalledPackSwap(node, kind)
+-  )
++  const eligible = nodes.filter(swaps[id])
+   if (!eligible.length) return undefined
+   return {
+-    id: repairIds[kind],
++    id,
+     label: t(
+-      `nodeReplacement.${repairIds[kind]}`,
++      `nodeReplacement.${id}`,
+       { count: eligible.length },
+       eligible.length
+     ),
+     action: () =>
+-      useNodeReplacement().replaceInstalledNodes(eligible, (node) =>
+-        store.getInstalledPackSwap(node, kind)
+-      )
++      useNodeReplacement().replaceInstalledNodes(eligible, swaps[id])
+   }
+ }
+diff --git a/src/platform/workflowErrors/nodeReplacement/types.ts b/src/platform/workflowErrors/nodeReplacement/types.ts
+index 787053edd7..251abc479d 100644
+--- a/src/platform/workflowErrors/nodeReplacement/types.ts
++++ b/src/platform/workflowErrors/nodeReplacement/types.ts
+@@ -15,10 +15,7 @@ interface OutputMap {
+   old_idx: number
+ }
+ 
+-/** Kinds that only swap two installed nodes: the fetch asks for them and the missing and deprecated lookups skip them. */
+-export const PACK_SWAP_KINDS = ['compatibility', 'restore'] as const
+-
+-export type PackSwapKind = (typeof PACK_SWAP_KINDS)[number]
++export const PACK_SWAP_KIND = 'compatibility'
+ 
+ export interface NodeReplacement {
+   new_node_id: string
+@@ -27,7 +24,7 @@ export interface NodeReplacement {
+   input_mapping: InputMap[] | null
+   output_mapping: OutputMap[] | null
+   old_pack?: string | null
+-  kind?: 'unknown' | 'deprecated' | 'equivalent' | PackSwapKind
++  kind?: 'unknown' | 'deprecated' | 'equivalent' | typeof PACK_SWAP_KIND
+   editorOnly?: true
+ }
+ 
+diff --git a/src/platform/workflowErrors/nodeReplacement/useNodeReplacement.test.ts b/src/platform/workflowErrors/nodeReplacement/useNodeReplacement.test.ts
+index 87237871a7..24e5b702f9 100644
+--- a/src/platform/workflowErrors/nodeReplacement/useNodeReplacement.test.ts
++++ b/src/platform/workflowErrors/nodeReplacement/useNodeReplacement.test.ts
+@@ -1,4 +1,5 @@
+ import { fromPartial, fromAny } from '@total-typescript/shoehorn'
++import { omit } from 'es-toolkit'
+ import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+ import {
+   assert,
+@@ -17,6 +18,7 @@ import { CustomEventTarget } from '@/lib/litegraph/src/infrastructure/CustomEven
+ import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+ import { useSettingStore } from '@/platform/settings/settingStore'
+ import type { LGraphEventMap } from '@comfyorg/graph-model/LGraphEventMap'
++import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+ import {
+   canTransferReplacementOwnership,
+   transferReplacementOwnership
+@@ -44,6 +46,8 @@ import {
+   createTestSubgraphNode
+ } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+ import { applyTextReplacements } from '@/utils/searchAndReplace'
++import { addToComboValues } from '@/utils/litegraphUtil'
++import { isComboWidget } from '@/lib/litegraph/src/widgets/widgetMap'
+ import type { UUID } from '@/utils/uuid'
+ import type { MissingNodeType, NodeReplacement } from './types'
+ 
+@@ -242,6 +246,18 @@ function createReplacementGraph(): LGraph {
+   return graph
+ }
+ 
++function createCanvasGraph(): LGraph {
++  const graph = createReplacementGraph()
++  const previousCanvas = app.canvas
++  Object.assign(app, {
++    canvas: { graph, state: { readOnly: false }, selectedItems: new Set() }
++  })
++  onTestFinished(() => {
++    Object.assign(app, { canvas: previousCanvas })
++  })
++  return graph
++}
++
+ function createSlottedNode(
+   type: string,
+   inputs: string[] = [],
+@@ -332,6 +348,70 @@ function registerStringFixture(type: string, module: string, widget: string) {
+   return StringNode
+ }
+ 
++interface LoraRow {
++  on: boolean
++  lora: string
++  strength: number
++}
++
++function isLoraRow(value: unknown): value is LoraRow {
++  return typeof value === 'object' && value !== null && 'lora' in value
++}
++
++function addLoraStackWidgets(node: LGraphNode, rows: LoraRow[]) {
++  node.addWidget('text', 'header', 'Loras', () => {})
++  for (const [index, row] of rows.entries())
++    node.addWidget('custom', `lora_${index + 1}`, { ...row }, () => {})
++  node.addWidget('text', 'add_lora', '', () => {})
++}
++
++function registerLoraStackFixture(
++  type: string,
++  module: string,
++  serializesNamedValues: boolean
++) {
++  class LoraStackNode extends LGraphNode {
++    static override nodeData = new ComfyNodeDefImpl({
++      name: type,
++      display_name: type,
++      description: '',
++      category: 'loaders',
++      python_module: module,
++      input: { required: {} },
++      output: ['MODEL'],
++      output_is_list: [false],
++      output_name: ['MODEL'],
++      output_node: false
++    })
++
++    constructor() {
++      super(type, type)
++      this.serialize_widgets = true
++      addLoraStackWidgets(this, [])
++      this.addOutput('MODEL', 'MODEL')
++    }
++
++    override configure(info: ISerialisedNode): void {
++      while (this.widgets?.length) this.removeWidget(this.widgets[0])
++      super.configure(info)
++      addLoraStackWidgets(this, (info.widgets_values ?? []).filter(isLoraRow))
++    }
++
++    override serialize(): ISerialisedNode {
++      const serialised = super.serialize()
++      return serializesNamedValues
++        ? serialised
++        : omit(serialised, ['widgets_values_named'])
++    }
++  }
++  LiteGraph.registered_node_types[type] = LoraStackNode
++  useNodeDefStore().addNodeDef(LoraStackNode.nodeData)
++  onTestFinished(() => {
++    delete LiteGraph.registered_node_types[type]
++  })
++  return LoraStackNode
++}
++
+ describe('useNodeReplacement', () => {
+   it.for([
+     { readOnly: false, type: 'PrimitiveString', widget: 'value' },
+@@ -420,19 +500,18 @@ describe('useNodeReplacement', () => {
+       prepare: (nodes: {
+         source: LGraphNode
+         target: LGraphNode
+-      }) => void = () => {}
++      }) => void = () => {},
++      register: (type: string, module: string) => new () => LGraphNode = (
++        type,
++        module
++      ) => registerStringFixture(type, module, 'value')
+     ) {
+       useSettingStore().settingValues['Comfy.NodeReplacement.Enabled'] = true
+       useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
+-      const SourceNode = registerStringFixture(
+-        'mxSlider',
+-        'custom_nodes.ComfyUI-mxToolkit',
+-        'value'
+-      )
+-      const TargetNode = registerStringFixture(
++      const SourceNode = register('mxSlider', 'custom_nodes.ComfyUI-mxToolkit')
++      const TargetNode = register(
+         'mxSlider (Compat)',
+-        'custom_nodes.ComfyCompatibilityNodes',
+-        'value'
++        'custom_nodes.ComfyCompatibilityNodes'
+       )
+       const store = useNodeReplacementStore()
+       store.replacements = {
+@@ -448,14 +527,7 @@ describe('useNodeReplacement', () => {
+           }
+         ]
+       }
+-      const graph = createReplacementGraph()
+-      const previousCanvas = app.canvas
+-      Object.assign(app, {
+-        canvas: { graph, state: { readOnly: false }, selectedItems: new Set() }
+-      })
+-      onTestFinished(() => {
+-        Object.assign(app, { canvas: previousCanvas })
+-      })
++      const graph = createCanvasGraph()
+       const source = new SourceNode()
+       const target = new TargetNode()
+       prepare({ source, target })
+@@ -463,10 +535,16 @@ describe('useNodeReplacement', () => {
+       vi.mocked(LiteGraph.createNode).mockReturnValue(target)
+       function swap() {
+         return useNodeReplacement().replaceInstalledNodes([source], (node) =>
+-          store.getInstalledPackSwap(node, 'compatibility')
++          store.getInstalledPackSwap(node)
+         )
+       }
+-      return { graph, source, swap }
++      function swapBack() {
++        vi.mocked(LiteGraph.createNode).mockReturnValue(new SourceNode())
++        return useNodeReplacement().replaceInstalledNodes(graph.nodes, (node) =>
++          store.getInstalledOriginal(node)
++        )
++      }
++      return { graph, source, swap, swapBack }
+     }
+ 
+     function addConsumer(graph: LGraph) {
+@@ -561,14 +639,47 @@ describe('useNodeReplacement', () => {
+       expect(added).toEqual([swapped])
+     })
+ 
++    it('swaps and reports a stand-in onAdded that throws', () => {
++      const { graph, source, swap } = setUpCompatibilitySwap(({ target }) => {
++        target.onAdded = () => {
++          throw new Error('onAdded failed')
++        }
++      })
++
++      swap()
++
++      expect(graph.getNodeById(source.id)?.type).toBe('mxSlider (Compat)')
++      expect(reportError).toHaveBeenCalledWith(
++        expect.objectContaining({ message: 'onAdded failed' }),
++        expect.objectContaining({
++          errorType: 'failure_notifying_replacement_node_added'
++        })
++      )
++    })
++
++    it('swaps and reports a stand-in configure that throws', () => {
++      const { graph, source, swap } = setUpCompatibilitySwap(({ target }) => {
++        target.onConfigure = () => {
++          throw new Error('configure failed')
++        }
++      })
++
++      swap()
++
++      expect(graph.getNodeById(source.id)?.type).toBe('mxSlider (Compat)')
++      expect(reportError).toHaveBeenCalledWith(
++        expect.objectContaining({ message: 'configure failed' }),
++        expect.objectContaining({ errorType: 'failure_configuring_pack_swap' })
++      )
++    })
++
+     it('swaps the nodes of the graph it is given while the canvas shows another', () => {
+       const { graph, source } = setUpCompatibilitySwap()
+       Object.assign(app.canvas, { graph: new LGraph() })
+ 
+       useNodeReplacement().replaceInstalledNodes(
+         [source],
+-        (node) =>
+-          useNodeReplacementStore().getInstalledPackSwap(node, 'compatibility'),
++        (node) => useNodeReplacementStore().getInstalledPackSwap(node),
+         graph
+       )
+ 
+@@ -595,7 +706,7 @@ describe('useNodeReplacement', () => {
+       expect(outputLinks(graph, source.id, 0)).toEqual([])
+     })
+ 
+-    it('refuses a swap that would drop a link on a slot the stand-in lacks', () => {
++    it('keeps a link on an input the node added at runtime, as reloading the workflow would', () => {
+       const { graph, source, swap } = setUpCompatibilitySwap(({ source }) => {
+         source.addInput('extra', 'STRING')
+       })
+@@ -607,9 +718,131 @@ describe('useNodeReplacement', () => {
+ 
+       swap()
+ 
+-      expect(graph.getNodeById(source.id)).toBe(source)
+-      expect(graph.links.get(link.id)).toBe(link)
+-      expect(useToast().error).toHaveBeenCalled()
++      const swapped = graph.getNodeById(source.id)
++      expect(swapped?.type).toBe('mxSlider (Compat)')
++      expect(
++        swapped?.inputs.find((input) => input.name === 'extra')?.link
++      ).toBe(link.id)
++      expect(graph.links.get(link.id)?.target_id).toBe(source.id)
++      expect(useToast().error).not.toHaveBeenCalled()
++    })
++
++    it('keeps a link on a runtime input the stand-in removes whenever it is unconnected', () => {
++      const { graph, source, swap } = setUpCompatibilitySwap(
++        ({ source, target }) => {
++          source.addInput('extra', 'STRING')
++          target.onConnectionsChange = function () {
++            const extra = this.inputs.findIndex(({ name }) => name === 'extra')
++            if (extra !== -1 && !this.isInputConnected(extra))
++              this.removeInput(extra)
++          }
++        }
++      )
++      const upstream = new LGraphNode('Upstream')
++      upstream.addOutput('STRING', 'STRING')
++      graph.add(upstream)
++      const link = upstream.connect(0, source, 'extra')
++      assert.exists(link)
++
++      swap()
++
++      const swapped = graph.getNodeById(source.id)
++      expect(swapped?.type).toBe('mxSlider (Compat)')
++      expect(
++        swapped?.inputs.find((input) => input.name === 'extra')?.link
++      ).toBe(link.id)
++      expect(useToast().error).not.toHaveBeenCalled()
++    })
++
++    it('tells the stand-in about each linked input once, as reloading the workflow does', () => {
++      const onConnectionsChange = vi.fn()
++      const { graph, source, swap } = setUpCompatibilitySwap(
++        ({ source, target }) => {
++          source.addInput('extra', 'STRING')
++          target.onConnectionsChange = onConnectionsChange
++        }
++      )
++      const upstream = new LGraphNode('Upstream')
++      upstream.addOutput('STRING', 'STRING')
++      graph.add(upstream)
++      const link = upstream.connect(0, source, 'extra')
++      assert.exists(link)
++
++      swap()
++
++      const extra = source.inputs.findIndex(({ name }) => name === 'extra')
++      expect(
++        onConnectionsChange.mock.calls.filter(
++          ([type, slot, , linkInfo]) =>
++            type === NodeSlotType.INPUT && slot === extra && linkInfo === link
++        )
++      ).toHaveLength(1)
++    })
++
++    describe('a node whose configure adds a widget per saved row', () => {
++      const savedRows: LoraRow[] = [
++        { on: true, lora: 'detail.safetensors', strength: 0.8 },
++        { on: false, lora: 'style.safetensors', strength: 1.2 }
++      ]
++
++      function setUpLoraStackSwap(serializesNamedValues: boolean) {
++        return setUpCompatibilitySwap(
++          ({ source }) => {
++            source.configure({
++              ...source.serialize(),
++              widgets_values: ['Loras', ...savedRows, '']
++            })
++          },
++          (type, module) =>
++            registerLoraStackFixture(type, module, serializesNamedValues)
++        )
++      }
++
++      const savedForms = [
++        { saved: 'with widgets_values_named', serializesNamedValues: true },
++        { saved: 'without widgets_values_named', serializesNamedValues: false }
++      ]
++
++      it.for(savedForms)(
++        'keeps every row and the fixed widgets’ values when swapped to the stand-in, saved $saved',
++        ({ serializesNamedValues }) => {
++          const { graph, source, swap } = setUpLoraStackSwap(
++            serializesNamedValues
++          )
++
++          swap()
++
++          const swapped = graph.getNodeById(source.id)
++          expect(swapped?.type).toBe('mxSlider (Compat)')
++          expect(
++            swapped?.widgets?.map(({ name, value }) => ({ name, value }))
++          ).toEqual([
++            { name: 'header', value: 'Loras' },
++            { name: 'lora_1', value: savedRows[0] },
++            { name: 'lora_2', value: savedRows[1] },
++            { name: 'add_lora', value: '' }
++          ])
++        }
++      )
++
++      it.for(savedForms)(
++        'saves the same widget values after swapping to the stand-in and back with Use Original Node, saved $saved',
++        ({ serializesNamedValues }) => {
++          const { graph, source, swap, swapBack } = setUpLoraStackSwap(
++            serializesNamedValues
++          )
++          const original = source.serialize()
++
++          swap()
++          swapBack()
++
++          const restored = graph.getNodeById(source.id)
++          expect(restored?.type).toBe('mxSlider')
++          expect(restored?.serialize().widgets_values).toEqual(
++            original.widgets_values
++          )
++        }
++      )
+     })
+   })
+ 
+@@ -2450,3 +2683,158 @@ describe('useNodeReplacement', () => {
+     })
+   })
+ })
++
++function registerComboFixture(
++  type: string,
++  module: string,
++  values: string[] | ((node: LGraphNode) => string[])
++) {
++  class ComboNode extends LGraphNode {
++    static override nodeData = new ComfyNodeDefImpl({
++      name: type,
++      display_name: type,
++      description: '',
++      category: 'loaders',
++      python_module: module,
++      input: {
++        required: { file: [Array.isArray(values) ? values : [], {}] }
++      },
++      output: ['IMAGE'],
++      output_is_list: [false],
++      output_name: ['IMAGE'],
++      output_node: false
++    })
++
++    constructor() {
++      super(type, type)
++      this.serialize_widgets = true
++      this.addWidget('combo', 'file', 'a.mp4', () => {}, {
++        values: Array.isArray(values) ? values : () => values(this)
++      })
++      this.addOutput('IMAGE', 'IMAGE')
++    }
++  }
++  LiteGraph.registered_node_types[type] = ComboNode
++  useNodeDefStore().addNodeDef(ComboNode.nodeData)
++  onTestFinished(() => {
++    delete LiteGraph.registered_node_types[type]
++  })
++  return ComboNode
++}
++
++const comboPackSwap: NodeReplacement = {
++  new_node_id: 'ComboLoader (Compat)',
++  old_node_id: 'ComboLoader',
++  old_widget_ids: null,
++  input_mapping: null,
++  output_mapping: null,
++  old_pack: 'combo-pack',
++  kind: 'compatibility'
++}
++
++function setUpComboSwap(
++  replacement: NodeReplacement,
++  values: string[] | ((node: LGraphNode) => string[]) = ['a.mp4']
++) {
++  useSettingStore().settingValues['Comfy.NodeReplacement.Enabled'] = true
++  useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
++  const SourceNode = registerComboFixture(
++    replacement.old_node_id,
++    'custom_nodes.combo-pack',
++    values
++  )
++  const TargetNode = registerComboFixture(
++    replacement.new_node_id,
++    'custom_nodes.ComfyCompatibilityNodes',
++    ['a.mp4']
++  )
++  useNodeReplacementStore().replacements = {
++    [replacement.old_node_id]: [replacement]
++  }
++  const graph = createCanvasGraph()
++  const source = new SourceNode()
++  const target = new TargetNode()
++  graph.add(source)
++  vi.mocked(LiteGraph.createNode).mockReturnValue(target)
++  const file = source.widgets?.find((widget) => widget.name === 'file')
++  assert(file && isComboWidget(file), 'The source node has no file combo')
++  return { graph, source, target, file }
++}
++
++function swapInstalled(source: LGraphNode) {
++  useNodeReplacement().replaceInstalledNodes([source], (node) =>
++    useNodeReplacementStore().getInstalledPackSwap(node)
++  )
++}
++
++describe('swapping a node with a combo', () => {
++  it.for([
++    { value: 'uploaded.mp4', expected: ['a.mp4', 'uploaded.mp4'] },
++    { value: 'missing.mp4', expected: ['a.mp4'] }
++  ])(
++    'lists $value in the stand-in’s combo only if the node’s combo has it',
++    ({ value, expected }) => {
++      const { graph, source, file } = setUpComboSwap(comboPackSwap)
++      addToComboValues(file, 'uploaded.mp4')
++      file.value = value
++
++      swapInstalled(source)
++
++      expect(graph.getNodeById(source.id)?.widgets?.[0].options.values).toEqual(
++        expected
++      )
++    }
++  )
++
++  it('lists a value in the stand-in’s combo of the same name', () => {
++    const { graph, source, target } = setUpComboSwap(comboPackSwap)
++    const other = source.addWidget('combo', 'other', 'b.mp4', () => {}, {
++      values: ['b.mp4']
++    })
++    target.addWidget('combo', 'other', 'b.mp4', () => {}, {
++      values: ['b.mp4']
++    })
++    assert(isComboWidget(other), 'The source node has no other combo')
++    addToComboValues(other, 'uploaded.mp4')
++    other.value = 'uploaded.mp4'
++
++    swapInstalled(source)
++
++    expect(graph.getNodeById(source.id)?.widgets?.[1].options.values).toEqual([
++      'b.mp4',
++      'uploaded.mp4'
++    ])
++  })
++
++  it('leaves the target’s combo list alone in a swap that is not a pack swap', () => {
++    const equivalent: NodeReplacement = {
++      ...comboPackSwap,
++      new_node_id: 'LoadCombo',
++      old_pack: null,
++      kind: 'equivalent'
++    }
++    const { graph, source, target, file } = setUpComboSwap(equivalent)
++    addToComboValues(file, 'uploaded.mp4')
++    file.value = 'uploaded.mp4'
++
++    useNodeReplacement().replaceInstalledNodes([source], () => equivalent)
++
++    expect(graph.getNodeById(source.id)).toBe(target)
++    expect(target.widgets?.[0].options.values).toEqual(['a.mp4'])
++  })
++
++  it('finishes a pack swap when the node’s combo list reads its graph', () => {
++    const { graph, source, target } = setUpComboSwap(comboPackSwap, (node) => {
++      if (!node.graph) throw new TypeError('The node has no graph')
++      return node.graph.nodes.map(({ id }) => String(id))
++    })
++    const onAdded = vi.fn()
++    target.onAdded = onAdded
++
++    swapInstalled(source)
++
++    expect(graph.getNodeById(source.id)).toBe(target)
++    expect(onAdded).toHaveBeenCalledOnce()
++    expect(reportError).not.toHaveBeenCalled()
++  })
++})
+diff --git a/src/platform/workflowErrors/nodeReplacement/useNodeReplacement.ts b/src/platform/workflowErrors/nodeReplacement/useNodeReplacement.ts
+index 61a8551c7e..14ffe35c16 100644
+--- a/src/platform/workflowErrors/nodeReplacement/useNodeReplacement.ts
++++ b/src/platform/workflowErrors/nodeReplacement/useNodeReplacement.ts
+@@ -16,9 +16,11 @@ import {
+ import type { LLink } from '@/lib/litegraph/src/LLink'
+ import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+ import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
+-import type { TWidgetValue } from '@comfyorg/graph-model/widgets'
++import type { IBaseWidget, TWidgetValue } from '@comfyorg/graph-model/widgets'
+ import { holdsWidgetValue } from '@comfyorg/graph-model/valueWidget'
+ import { isNodeBindable } from '@/lib/litegraph/src/utils/type'
++import { isComboWidget } from '@/lib/litegraph/src/widgets/widgetMap'
++import { addToComboValues } from '@/utils/litegraphUtil'
+ import { reportError } from '@comfyorg/telemetry/reportError'
+ import { t } from '@/i18n'
+ import { useDeprecatedNodesStore } from '@/platform/workflowErrors/nodeReplacement/deprecatedNodesStore'
+@@ -306,18 +308,17 @@ function replaceWithMapping(
+       newNode.properties['Node name for S&R'] = replacement.new_node_id
+     }
+   }
+-  const assignedWidgets = assignMappedInputs(
+-    newNode,
+-    replacement,
+-    savedWidgetValues(serialized, replacement)
+-  )
++  const assignedWidgets = isPackSwap(replacement)
++    ? []
++    : assignMappedInputs(
++        newNode,
++        replacement,
++        savedWidgetValues(serialized, replacement)
++      )
+ 
+-  const topologyPlan = planReplacementTopology(
+-    node,
+-    newNode,
+-    replacement,
+-    nodeGraph
+-  )
++  const topologyPlan = isPackSwap(replacement)
++    ? { updates: [], removals: [] }
++    : planReplacementTopology(node, newNode, replacement, nodeGraph)
+   newNode.has_errors = false
+ 
+   if (isExactSwap && topologyPlan.removals.length) return false
+@@ -413,6 +414,8 @@ function replaceWithMapping(
+   nodeGraph.incrementVersion()
+   components.adoptNode(scope.rootGraphId, newNode.id, newNode.properties)
+ 
++  if (isPackSwap(replacement))
++    configureAsReloaded(node, newNode, serialized, nodeGraph)
+   for (const { name, value } of assignedWidgets) {
+     const widget = newNode.widgets?.find((w) => w.name === name)
+     if (!widget) continue
+@@ -435,10 +438,12 @@ function replaceWithMapping(
+       console.error(`Failed to bind replacement widget ${widget.name}`, error)
+     }
+   }
+-  const connectedInputs = newNode.inputs.flatMap((input, slot) => {
+-    const link = inputLink(nodeGraph, newNode.id, slot)
+-    return link ? [{ input, link }] : []
+-  })
++  const connectedInputs = isPackSwap(replacement)
++    ? []
++    : newNode.inputs.flatMap((input, slot) => {
++        const link = inputLink(nodeGraph, newNode.id, slot)
++        return link ? [{ input, link }] : []
++      })
+   for (const { input, link } of connectedInputs) {
+     try {
+       newNode.onConnectionsChange?.(
+@@ -457,17 +462,6 @@ function replaceWithMapping(
+     }
+   }
+ 
+-  if (isPackSwap(replacement)) {
+-    try {
+-      newNode.onAdded?.(nodeGraph)
+-    } catch (error) {
+-      reportError(error, {
+-        surface: 'graph',
+-        errorType: 'failure_notifying_replacement_node_added',
+-        tags: { node_type: replacement.new_node_id }
+-      })
+-    }
+-  }
+   try {
+     nodeGraph.onNodeAdded?.(newNode)
+   } catch (error) {
+@@ -491,6 +485,50 @@ function removeReplacedNodeWarnings(nodeIds: string[]): void {
+   }
+ }
+ 
++function configureAsReloaded(
++  node: LGraphNode,
++  newNode: LGraphNode,
++  serialized: ISerialisedNode,
++  graph: LGraph
++) {
++  for (const widget of newNode.widgets ?? []) keepComboEntry(node, widget)
++  try {
++    newNode.onAdded?.(graph)
++  } catch (error) {
++    reportError(error, {
++      surface: 'graph',
++      errorType: 'failure_notifying_replacement_node_added',
++      tags: { node_type: newNode.type }
++    })
++  }
++  try {
++    newNode.configure({
++      ...serialized,
++      type: newNode.type,
++      properties: omit(serialized.properties ?? {}, ['cnr_id', 'aux_id', 'ver'])
++    })
++  } catch (error) {
++    reportError(error, {
++      surface: 'graph',
++      errorType: 'failure_configuring_pack_swap',
++      tags: { node_type: newNode.type }
++    })
++  }
++}
++
++function keepComboEntry(source: LGraphNode, target: IBaseWidget) {
++  const from = source.widgets?.find((widget) => widget.name === target.name)
++  const listed = from && isComboWidget(from) ? from.options.values : undefined
++  const value = from?.value
++  if (
++    typeof value === 'string' &&
++    isComboWidget(target) &&
++    Array.isArray(listed) &&
++    listed.includes(value)
++  )
++    addToComboValues(target, value)
++}
++
+ function replacePlaceholder(
+   node: LGraphNode,
+   replacement: NodeReplacement
+@@ -515,8 +553,7 @@ function replacePlaceholder(
+         ...generateDefaultMapping(
+           node.last_serialization ?? node.serialize(),
+           newNode
+-        ),
+-        ...(isPackSwap(replacement) && { output_mapping: null })
++        )
+       }
+   return replaceWithMapping(node, newNode, effectiveReplacement, nodeGraph, idx)
+ }
+diff --git a/src/scripts/app.test.ts b/src/scripts/app.test.ts
+index 0038cecebb..37063bbec5 100644
+--- a/src/scripts/app.test.ts
++++ b/src/scripts/app.test.ts
+@@ -12,6 +12,7 @@ import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
+ import { useNodeOutputStore } from '@/stores/nodeOutputStore'
+ 
+ import { useSettingStore } from '@/platform/settings/settingStore'
++import { ServerFeatureFlag } from '@/platform/remoteConfig/serverFeatureFlag'
+ import { useAuthStore } from '@/platform/auth/stores/authStore'
+ import {
+   startDesktopHostSession,
+@@ -8596,6 +8597,32 @@ describe('ComfyApp', () => {
+       expect(useExtensionStore().takeOwedNodeDefHooks()).toBe(false)
+     })
+ 
++    it('fetches the node replacements again, for a restarted server that serves other packs', async () => {
++      const restarted: NodeReplacementResponse = {
++        mxSlider: [
++          fromPartial<NodeReplacement>({
++            new_node_id: 'mxSlider (Compat)',
++            old_node_id: 'mxSlider'
++          })
++        ]
++      }
++      Reflect.set(app, 'rootGraphInternal', createTestRootGraph())
++      useSettingStore().settingValues['Comfy.NodeReplacement.Enabled'] = true
++      vi.spyOn(api, 'getServerFeature').mockImplementation(
++        (flag, defaultValue) =>
++          flag === ServerFeatureFlag.NODE_REPLACEMENTS ? true : defaultValue
++      )
++      vi.spyOn(api, 'fetchApi')
++        .mockResolvedValueOnce(Response.json({}))
++        .mockResolvedValueOnce(Response.json(restarted))
++      const store = useNodeReplacementStore()
++      await store.load()
++
++      await app.reloadNodeDefs({})
++
++      expect(store.replacements).toEqual(restarted)
++    })
++
+     it('registers the definitions it is given without fetching them', async () => {
+       const defs: Record<string, ComfyNodeDef> = {
+         Custom: fromPartial<ComfyNodeDef>({ name: 'Custom' })
+diff --git a/src/scripts/app.ts b/src/scripts/app.ts
+index 6ac206da6f..714109f4a0 100644
+--- a/src/scripts/app.ts
++++ b/src/scripts/app.ts
+@@ -2637,6 +2637,7 @@ export class ComfyApp implements IComfyApp {
+   ): Promise<boolean> {
+     const defs = given ?? (await this.fetchReloadedNodeDefs())
+     if (!defs) return false
++    await useNodeReplacementStore().reload()
+     if (useExtensionStore().takeOwedNodeDefHooks())
+       await useExtensionService().invokeExtensionsAsync(
+         'addCustomNodeDefs',
+diff --git a/src/services/litegraphService.lateRegistration.test.ts b/src/services/litegraphService.lateRegistration.test.ts
+index 934c79ef88..515c77a6b5 100644
+--- a/src/services/litegraphService.lateRegistration.test.ts
++++ b/src/services/litegraphService.lateRegistration.test.ts
+@@ -10,8 +10,6 @@ import type { LayoutOperation } from '@/renderer/core/layout/types'
+ import { installErrorNodeWidgets } from '@/scripts/errorNodeWidgets'
+ import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
+ import { useLitegraphService } from '@/services/litegraphService'
+-import { useExtensionService } from '@/platform/extensions/services/extensionService'
+-import { useNodeDefStore } from '@/stores/nodeDefStore'
+ import { useWidgetValueStore } from '@/stores/widgetValueStore'
+ import { toNodeId } from '@comfyorg/graph-model/nodeId'
+ import { widgetId } from '@comfyorg/graph-model/widgetId'
+@@ -176,46 +174,6 @@ describe('registering a node definition while a graph is already loaded', () =>
+     expect(LiteGraph.registered_node_types[INSTALLED]).toBe(installedClass)
+   })
+ 
+-  it('adds the new definition to the loaded node definition store', async () => {
+-    useNodeDefStore().updateNodeDefs([nodeDef(INSTALLED)])
+-
+-    await installLateDefinition()
+-
+-    expect(useNodeDefStore().getNodeDefByName(LATE)).toMatchObject({
+-      name: LATE,
+-      python_module: 'nodes'
+-    })
+-  })
+-
+-  it('leaves the node definition store to its first load', async () => {
+-    await installLateDefinition()
+-
+-    expect(useNodeDefStore().getNodeDefByName(LATE)).toBeUndefined()
+-  })
+-
+-  it('keeps a definition the node definition store already holds', async () => {
+-    const nodeDefStore = useNodeDefStore()
+-    nodeDefStore.updateNodeDefs([{ ...nodeDef(LATE), display_name: 'Held' }])
+-
+-    await installLateDefinition()
+-
+-    expect(nodeDefStore.getNodeDefByName(LATE)?.display_name).toBe('Held')
+-  })
+-
+-  it('leaves out a type an extension hides from the node list', async () => {
+-    useNodeDefStore().updateNodeDefs([nodeDef(INSTALLED)])
+-    useExtensionService().registerExtension({
+-      name: 'test.hideLateType',
+-      beforeRegisterNodeDef(nodeType) {
+-        nodeType.skip_list = true
+-      }
+-    })
+-
+-    await installLateDefinition()
+-
+-    expect(useNodeDefStore().getNodeDefByName(LATE)).toBeUndefined()
+-  })
+-
+   it('creates no layout entity operations', async () => {
+     const graph = loadedSession()
+ 
+diff --git a/src/services/litegraphService.ts b/src/services/litegraphService.ts
+index 224ab38563..6bb007d8e6 100644
+--- a/src/services/litegraphService.ts
++++ b/src/services/litegraphService.ts
+@@ -78,7 +78,6 @@ import {
+   pasteFromClipspace
+ } from '@/scripts/clipspace'
+ import { useExecutionStore } from '@/stores/executionStore'
+-import { useNodeDefStore } from '@/stores/nodeDefStore'
+ import { useNodeOutputStore } from '@/stores/nodeOutputStore'
+ import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+ import {
+@@ -810,7 +809,6 @@ export const useLitegraphService = () => {
+     // because `registerNodeType` will overwrite the assignments.
+     node.category = nodeDef.category
+     node.title = nodeDef.display_name || nodeDef.name
+-    if (!node.skip_list) useNodeDefStore().addRegisteredNodeDef(nodeDef)
+ 
+     // Set skip_list for dev-only nodes based on current DevMode setting
+     // This ensures nodes registered after initial load respect the current setting
+diff --git a/src/stores/nodeDefStore.test.ts b/src/stores/nodeDefStore.test.ts
+index 786f847e7b..368295f4a2 100644
+--- a/src/stores/nodeDefStore.test.ts
++++ b/src/stores/nodeDefStore.test.ts
+@@ -39,16 +39,6 @@ describe('useNodeDefStore', () => {
+     ...overrides
+   })
+ 
+-  it('adds a registered type whose name every object inherits', () => {
+-    store.updateNodeDefs([])
+-
+-    store.addRegisteredNodeDef(createMockNodeDef({ name: 'constructor' }))
+-
+-    expect(store.getNodeDefByName('constructor')).toBeInstanceOf(
+-      ComfyNodeDefImpl
+-    )
+-  })
+-
+   describe('runtime node definitions', () => {
+     it.for([
+       {
+diff --git a/src/stores/nodeDefStore.ts b/src/stores/nodeDefStore.ts
+index 11d0f47e75..447b8de319 100644
+--- a/src/stores/nodeDefStore.ts
++++ b/src/stores/nodeDefStore.ts
+@@ -149,12 +149,6 @@ export interface DynamicComboSelection {
+ 
+ const TOP_NODE_DEF_LIMIT = 64
+ 
+-function toNodeDefImpl(nodeDef: ComfyNodeDefV1): ComfyNodeDefImpl {
+-  return nodeDef instanceof ComfyNodeDefImpl
+-    ? nodeDef
+-    : new ComfyNodeDefImpl(nodeDef)
+-}
+-
+ export const useNodeDefStore = defineStore('nodeDef', () => {
+   const settingStore = useSettingStore()
+ 
+@@ -225,27 +219,23 @@ export const useNodeDefStore = defineStore('nodeDef', () => {
+   )
+   const nodeTree = computed(() => buildNodeDefTree(visibleNodeDefs.value))
+ 
+-  let hasLoadedNodeDefs = false
+   function updateNodeDefs(nodeDefs: ComfyNodeDefV1[]) {
+     const newNodeDefsByName: Record<string, ComfyNodeDefImpl> = {}
+ 
+     for (const nodeDef of nodeDefs) {
+-      newNodeDefsByName[nodeDef.name] = toNodeDefImpl(nodeDef)
++      const nodeDefImpl =
++        nodeDef instanceof ComfyNodeDefImpl
++          ? nodeDef
++          : new ComfyNodeDefImpl(nodeDef)
++
++      newNodeDefsByName[nodeDef.name] = nodeDefImpl
+     }
+ 
+     nodeDefsByName.value = newNodeDefsByName
+-    hasLoadedNodeDefs = true
+   }
+   function addNodeDef(nodeDef: ComfyNodeDefV1) {
+-    nodeDefsByName.value[nodeDef.name] = toNodeDefImpl(nodeDef)
+-  }
+-  /**
+-   * Adds a type registered after the definitions were loaded, unless one is
+-   * held under its name: loads replace every definition at once.
+-   */
+-  function addRegisteredNodeDef(nodeDef: ComfyNodeDefV1) {
+-    if (hasLoadedNodeDefs && !Object.hasOwn(nodeDefsByName.value, nodeDef.name))
+-      addNodeDef(nodeDef)
++    const nodeDefImpl = new ComfyNodeDefImpl(nodeDef)
++    nodeDefsByName.value[nodeDef.name] = nodeDefImpl
+   }
+   function removeNodeDef(nodeName: string) {
+     delete nodeDefsByName.value[nodeName]
+@@ -419,7 +409,6 @@ export const useNodeDefStore = defineStore('nodeDef', () => {
+ 
+     updateNodeDefs,
+     addNodeDef,
+-    addRegisteredNodeDef,
+     removeNodeDef,
+     registerBlueprintNodeDef,
+     removeBlueprintNodeDef,
+-- 
+2.50.1 (Apple Git-155)
+

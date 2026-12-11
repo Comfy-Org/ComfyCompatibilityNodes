@@ -1,0 +1,10 @@
+path: /Users/ben/popbot/workspaces/dirk4/work/mx-makepatch
+HEAD: 7f7a0e584f12078a1c589645d866ae96bad0cc35
+branch: HEAD
+origin: /Users/ben/popbot/workspaces/dirk4/work/../upstream/ComfyUI-mxToolkit
+git-dir: /Users/ben/popbot/workspaces/dirk4/work/mx-makepatch/.git
+subject: Update pyproject.toml (Max Smirnov, 2025-05-07)
+
+recent commits:
+7f7a0e5 2025-05-07 Max Smirnov Update pyproject.toml
+local commits: 1 (in commits/)
