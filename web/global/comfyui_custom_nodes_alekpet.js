@@ -5,8 +5,10 @@ import { globalExtension, importPackScript } from '../compatExtension.js'
 const PACK_EXTENSION = 'alekpet.ExtrasNode.SpeechAndRecognationSpeech'
 const speechEnabled = JSON.parse(localStorage.getItem(`Comfy.Settings.${PACK_EXTENSION}`) ?? 'false') === true
 const spokenInputs = new Map()
+const reported = new Set()
 let packModule
 let packImport
+let listening
 
 function packSpeaksWithoutOwnActions() {
   const disabled = app.extensionManager.setting.get('Comfy.Extension.Disabled') ?? []
@@ -44,6 +46,44 @@ function recordSpokenWidgets(def) {
   spokenInputs.set(def.name, new Set(nodeIsMultiString ? textAreas.map(([input]) => input) : []))
 }
 
+function isSpokenWidget({ nodeType, widgetName }) {
+  const vueNodes = app.extensionManager.setting.get('Comfy.VueNodes.Enabled') === true
+  return vueNodes && spokenInputs.get(nodeType)?.has(widgetName) === true
+}
+
+function reportOnce(reason) {
+  if (reported.has(reason)) return
+  reported.add(reason)
+  console.warn(`${PACK_EXTENSION}: recognized speech was not written, because ${reason}`)
+}
+
+function writeRecognized({ nodeLocator, widgetName, valueAtClick }, transcript) {
+  const node = app.extensionManager.workflow.nodeLocatorIdToNode(nodeLocator)
+  const widget = node?.widgets?.find(({ name }) => name === widgetName)
+  if (!widget) return reportOnce('its node or widget is gone')
+  if (widget.value !== valueAtClick) return reportOnce('the text changed while listening')
+  app.canvas.emitBeforeChange()
+  try {
+    widget.value = transcript
+  } finally {
+    app.canvas.emitAfterChange()
+  }
+}
+
+function recognize(value, { widget }) {
+  const Recognition = globalThis.SpeechRecognition ?? globalThis.webkitSpeechRecognition
+  if (listening) listening.abort()
+  else if (Recognition && widget.nodeLocator) {
+    const recognition = new Recognition()
+    const request = { nodeLocator: widget.nodeLocator, widgetName: widget.widgetName, valueAtClick: value }
+    recognition.addEventListener('result', (event) => writeRecognized(request, event.results[0][0].transcript))
+    recognition.addEventListener('end', () => (listening = undefined))
+    listening = recognition
+    recognition.start()
+  }
+  return value
+}
+
 function speak(value) {
   const { SpeechSynthesis, speakSynthesisUtterance } = packModule ?? {}
   if (!SpeechSynthesis) return value
@@ -66,14 +106,20 @@ app.registerExtension(
         id: 'speak',
         kind: 'text-action',
         label: 'Speak text',
-        target({ nodeType, widgetName }) {
-          return (
-            globalThis.speechSynthesis !== undefined &&
-            app.extensionManager.setting.get('Comfy.VueNodes.Enabled') === true &&
-            spokenInputs.get(nodeType)?.has(widgetName) === true
-          )
+        target(widget) {
+          return globalThis.speechSynthesis !== undefined && isSpokenWidget(widget)
         },
         transform: speak
+      },
+      {
+        id: 'recognize',
+        kind: 'text-action',
+        label: 'Recognize speech',
+        target(widget) {
+          const Recognition = globalThis.SpeechRecognition ?? globalThis.webkitSpeechRecognition
+          return Recognition !== undefined && isSpokenWidget(widget)
+        },
+        transform: recognize
       }
     ]
   })

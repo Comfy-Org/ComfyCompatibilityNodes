@@ -32,11 +32,12 @@ export function globalModuleHost(file) {
   copyFileSync(join(web, 'global', file), served(modulePath))
 
   let loads = 0
-  async function load({ extensions, settings, scripts, defs }) {
+  async function load({ extensions, settings, scripts, defs, workflow, canvas }) {
     const registered = []
     globalThis.fakeApp = {
       extensions,
-      extensionManager: { setting: { get: (id) => settings.get(id) } },
+      canvas,
+      extensionManager: { setting: { get: (id) => settings.get(id) }, workflow },
       registerExtension: (extension) => registered.push(extension)
     }
     globalThis.fakeApi = { getExtensions: async () => [...scripts, modulePath], fileURL: url }

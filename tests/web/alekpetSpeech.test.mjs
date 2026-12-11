@@ -35,7 +35,9 @@ async function load({
   packExtension = PACK,
   disabledExtensions = [],
   vueNodes = true,
-  defs = [CLIP]
+  defs = [CLIP],
+  workflow,
+  canvas
 } = {}) {
   setGlobal('localStorage', {
     getItem: (key) => (key === `Comfy.Settings.${PACK.name}` ? String(enabled) : null)
@@ -49,10 +51,18 @@ async function load({
     extensions: packExtension ? [packExtension] : [],
     settings,
     scripts: PACK_SCRIPTS,
-    defs
+    defs,
+    workflow,
+    canvas
   })
-  const [action] = extension.widgetAugmentations
-  return { extension, action, settings, offered: (nodeType, widgetName) => action.target({ nodeType, widgetName }) }
+  const [action, recognize] = extension.widgetAugmentations
+  return {
+    extension,
+    action,
+    recognize,
+    settings,
+    offered: (nodeType, widgetName) => action.target({ nodeType, widgetName })
+  }
 }
 
 test('offers Speak text on the text areas the pack gives speech, on Vue nodes only', async () => {
@@ -123,4 +133,90 @@ test('speaks the text with the pack’s voice settings, or cancels speech alread
     { text: 'This field is empty!', voice: 'chosen in the pack' },
     'cancel'
   ])
+})
+
+class FakeRecognition extends EventTarget {
+  static started = []
+  start() {
+    FakeRecognition.started.push(this)
+  }
+  abort() {
+    this.aborted = true
+    this.dispatchEvent(new Event('end'))
+  }
+  hear(transcript) {
+    this.dispatchEvent(Object.assign(new Event('result'), { results: [[{ transcript }]] }))
+    this.dispatchEvent(new Event('end'))
+  }
+}
+
+const SUBGRAPH_PROMPT = '11111111-2222-4333-8444-555555555555:5'
+
+async function loadRecognition() {
+  setGlobal('webkitSpeechRecognition', FakeRecognition)
+  FakeRecognition.started = []
+  const changes = []
+  const prompt = {
+    name: 'text',
+    stored: 'a',
+    get value() {
+      return this.stored
+    },
+    set value(value) {
+      changes.push(`set ${value}`)
+      this.stored = value
+    }
+  }
+  const nodes = new Map([[SUBGRAPH_PROMPT, { widgets: [{ name: 'clip', value: null }, prompt] }]])
+  const { recognize } = await load({
+    workflow: { nodeLocatorIdToNode: (locator) => nodes.get(locator) ?? null },
+    canvas: { emitBeforeChange: () => changes.push('before'), emitAfterChange: () => changes.push('after') }
+  })
+  const widget = { nodeType: 'CLIPTextEncode', widgetName: 'text', nodeLocator: SUBGRAPH_PROMPT }
+  return { recognize, widget, prompt, nodes, changes }
+}
+
+test('writes recognized speech into the widget it was asked from, as one undo step', async () => {
+  const { recognize, widget, prompt, changes } = await loadRecognition()
+  assert.equal(recognize.label, 'Recognize speech')
+  assert.equal(recognize.target(widget), true)
+
+  assert.equal(recognize.transform('a', { widget }), 'a')
+  FakeRecognition.started[0].hear('a red fox')
+
+  assert.equal(prompt.value, 'a red fox')
+  assert.deepEqual(changes, ['before', 'set a red fox', 'after'])
+})
+
+test('leaves the widget alone when its node is gone or its text changed while listening', async (t) => {
+  const warn = t.mock.method(console, 'warn', () => {})
+  const { recognize, widget, prompt, nodes, changes } = await loadRecognition()
+
+  recognize.transform('a', { widget })
+  prompt.stored = 'typed meanwhile'
+  FakeRecognition.started[0].hear('a red fox')
+  recognize.transform('typed meanwhile', { widget })
+  nodes.delete(SUBGRAPH_PROMPT)
+  FakeRecognition.started[1].hear('a red fox')
+  recognize.transform('typed meanwhile', { widget })
+  FakeRecognition.started[2].hear('a red fox')
+
+  assert.equal(prompt.value, 'typed meanwhile')
+  assert.deepEqual(changes, [])
+  assert.deepEqual(
+    warn.mock.calls.map(({ arguments: [message] }) => message.replace(/^.*because /, '')),
+    ['the text changed while listening', 'its node or widget is gone']
+  )
+})
+
+test('a second click stops listening, and one without a node locator starts nothing', async () => {
+  const { recognize, widget } = await loadRecognition()
+  recognize.transform('a', { widget })
+  recognize.transform('a', { widget })
+  assert.equal(FakeRecognition.started.length, 1)
+  assert.equal(FakeRecognition.started[0].aborted, true)
+  recognize.transform('a', { widget: { ...widget, nodeLocator: undefined } })
+  assert.equal(FakeRecognition.started.length, 1)
+  setGlobal('webkitSpeechRecognition', undefined)
+  assert.equal(recognize.target(widget), false)
 })
