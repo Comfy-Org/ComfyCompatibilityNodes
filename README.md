@@ -68,12 +68,12 @@ app.registerExtension(
     pack: 'comfyui-custom-scripts',     // the file's name; registered as Comfy.Compat.global.comfyui-custom-scripts.<name>
     name: 'autocomplete',
     detect: packIsOnWithoutOwnCompletion,           // synchronous: the original pack is on and doesn't fix this itself
-    beforeRegisterNodeDef(nodeType, nodeData) {},   // read-only: record what the original pack would act on
+    beforeRegisterNodeDef() { return importPackWords() },   // one-off loading the module needs; the frontend waits for it
     widgetAugmentations: [{ id: 'words', kind: 'text-completion', target: isPackPrompt, suggest }]
   })
 )
 ```
-- `globalExtension` accepts only `beforeRegisterNodeDef`, which must be a function, and runs it only while `detect()` returns true. `detect` must be synchronous: a promise counts as true. It isn't given `setup` because `setup` runs once, before a pack turned on later has loaded, whereas the frontend calls `beforeRegisterNodeDef` again for every node definition when it loads more packs; do one-off work there, once. The frontend waits for a promise it returns. Each widget augmentation needs a `target` function, is checked and copied as `scopedExtension` does, and applies only while `detect()` is true.
+- `globalExtension` accepts only `beforeRegisterNodeDef` and `transformCanvasMenu`, each a function, and runs them only while `detect()` returns true; otherwise `transformCanvasMenu` returns the menu it was given. `transformCanvasMenu(items, canvas)` returns the canvas context menu's items, and needs a frontend with that hook (it is ignored on one without). `detect` must be synchronous: a promise counts as true. It isn't given `setup` because `setup` runs once, before a pack turned on later has loaded, whereas the frontend calls `beforeRegisterNodeDef` again for every node definition when it loads more packs; do one-off work there, once. The frontend waits for a promise it returns. Don't copy node definitions there: other extensions can still change a definition after this hook, so read what the pack would act on from `LiteGraph.registered_node_types[type].nodeData` when it is needed. Each widget augmentation needs a `target` function, is checked and copied as `scopedExtension` does, and applies only while `detect()` is true.
 - `importPackScript(api, entry, path)` imports `path` from the one pack folder ComfyUI serves that also serves `entry`, at the URL the frontend loaded it from, so the module shares the original pack's state instead of loading its own copy. It resolves undefined when no folder, or more than one, serves both, and rejects when the listing or the import fails.
 - No patching of LiteGraph, app or pack prototypes, and no listeners of its own: a global module only contributes through a frontend API.
 
@@ -82,6 +82,8 @@ Approved:
   - Not covered: widgets made at runtime rather than from a node definition (the Note node, a Primitive node's value, other packs' `ComfyWidgets.STRING` widgets); prompts promoted to a subgraph node, whose target names the subgraph rather than the inner node; App mode and the properties panel while Nodes 2.0 is off, because a target can't tell them from the classic textarea.
   - Not carried over: the per-word info dialogs, the hint, priority and value pills, the caret offset, the pack's Tab and Enter insertion settings (the frontend inserts on Enter and closes on Tab), and more than the frontend's 8 suggestions.
   - The filter repeats the pack's private `#getFilteredWords`, and finding the pack reads the deprecated `app.extensions`, so a change to either in the pack or the frontend needs this module changed too.
+- `web/global/comfyui-custom-scripts.js` also fixes the pack's canvas menu **Workflow Image › Export**, which draws the classic canvas and so exports no nodes while Nodes 2.0 is on. While Nodes 2.0 is on, its `png` and `png (no embedded workflow)` items run the frontend's `Comfy.ExportWorkflowImage` instead, with and without the workflow embedded. It acts only on the menu the pack builds at 609f3af, and leaves the menu as it is, with one console warning, if that menu changes; it stands down once the pack hands the export to core itself (its upstream patch).
+  - Not covered: the `svg` items, which still draw the classic canvas; the frontend has no SVG export.
 
 ## The contract for a compat folder
 ```python

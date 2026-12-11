@@ -81,6 +81,7 @@ async function load({
     },
     registerExtension: (extension) => registered.push(extension)
   }
+  globalThis.LiteGraph = { registered_node_types: {} }
   globalThis.fakeApi = {
     getExtensions: async () => [...PACK_SCRIPTS, '/extensions/ccn/global/comfyui-custom-scripts.js'],
     fileURL: (path) => pathToFileURL(served(path)).href
@@ -88,11 +89,15 @@ async function load({
   loads += 1
   await import(`${pathToFileURL(served('/extensions/ccn/global/comfyui-custom-scripts.js')).href}?load=${loads}`)
   const [extension] = registered
-  for (const def of defs) await extension.beforeRegisterNodeDef?.({}, def)
+  async function register(def) {
+    await extension.beforeRegisterNodeDef?.({}, def)
+    globalThis.LiteGraph.registered_node_types[def.name] = { nodeData: def }
+  }
+  for (const def of defs) await register(def)
   const [completion] = extension.widgetAugmentations
   const exporter = registered.find(({ name }) => name.endsWith('.export'))
   return {
-    extension,
+    register,
     settings,
     executed,
     menu: (items) => exporter.transformCanvasMenu(items, {}),
@@ -137,6 +142,12 @@ test('stands down when the pack is missing or brings its own completion', async 
   assert.equal(ownCompletion.offered('CLIPTextEncode', 'text'), false)
   const disabled = await load({ disabledExtensions: ['pysssss.AutoCompleter'] })
   assert.equal(disabled.offered('CLIPTextEncode', 'text'), false)
+})
+
+test('keeps the pack state it started with until the page reloads, as the frontend does', async () => {
+  const { offered, settings } = await load()
+  settings.set('Comfy.Extension.Disabled', ['pysssss.AutoCompleter'])
+  assert.equal(offered('CLIPTextEncode', 'text'), true)
 })
 
 test('suggests and inserts the pack’s words as the pack does', async () => {
@@ -208,22 +219,47 @@ test('orders priority, prefix and inner matches as the pack does, up to its sugg
   assert.deepEqual(labels('SKY'), ['skyscraper', 'skyline', 'Sky Tree'])
   TextAreaAutoComplete.globalWords = words('lora:', '<lora:detail:1.0>')
   assert.deepEqual(labels('detail'), ['<lora:detail:1.0>'])
+  TextAreaAutoComplete.globalWords = { skyb: { text: 'skyb', priority: 2 }, skya: { text: 'skya', priority: 2 } }
+  assert.deepEqual(labels('sky'), ['skya', 'skyb'])
+})
+
+test('follows the definition as later extensions leave it, not as it was when this module saw it', async () => {
+  const { register, offered } = await load()
+  const later = {
+    name: 'Later',
+    input: { required: { prompt: ['STRING', {}], notes: ['STRING', { multiline: true }] } }
+  }
+  await register(later)
+  later.input.required.prompt[1].multiline = true
+  later.input.required.notes[1]['pysssss.autocomplete'] = false
+  assert.deepEqual([offered('Later', 'prompt'), offered('Later', 'notes')], [true, false])
 })
 
 test('forgets an input a refreshed node definition no longer completes', async () => {
-  const { extension, offered } = await load()
-  await extension.beforeRegisterNodeDef({}, {
+  const { register, offered } = await load()
+  await register({
     name: 'CLIPTextEncode',
     input: { required: { text: ['STRING', { multiline: true, 'pysssss.autocomplete': false }] } }
   })
   assert.equal(offered('CLIPTextEncode', 'text'), false)
 })
 
+test('lists the pack’s scripts once, however many definitions register', async () => {
+  const { register } = await load()
+  let listings = 0
+  globalThis.fakeApi.getExtensions = async () => {
+    listings += 1
+    return []
+  }
+  await register(CLIP)
+  assert.equal(listings, 0)
+})
+
 test('offers the pack’s words when the pack turns on after start-up', async () => {
   TextAreaAutoComplete.globalWords = words('embedding:')
-  const { extension, offered, suggest } = await load({ packExtension: null })
+  const { register, offered, suggest } = await load({ packExtension: null })
   globalThis.fakeApp.extensions.push({ name: 'pysssss.AutoCompleter' })
-  await extension.beforeRegisterNodeDef({}, CLIP)
+  await register(CLIP)
   assert.equal(offered('CLIPTextEncode', 'text'), true)
   assert.deepEqual(suggest('embed'), [{ label: 'embedding:', insert: 'embedding:, ' }])
 })
@@ -274,7 +310,7 @@ test('routes the pack’s png exports to core on Vue nodes, as the pack builds t
   assert.equal(exportOptionsOf(menu(shown))[2].content, 'png')
 })
 
-test('leaves the export menu alone on the classic canvas, without the pack, or once the pack hands off to core', async () => {
+test('leaves the export menu alone on classic nodes, without the pack, or once the pack hands off', async () => {
   const items = canvasMenu(packExportFormats(['svg', 'png']))
   assert.equal((await load({ vueNodes: false })).menu(items), items)
   assert.equal((await load({ exportExtension: null })).menu(items), items)

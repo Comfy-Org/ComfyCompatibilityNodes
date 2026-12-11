@@ -11,14 +11,14 @@ const EMBEDS_WORKFLOW = new Map([
   ['png (no embedded workflow)', false]
 ])
 const SKIP_WIDGETS = new Set(['ttN xyPlot.x_values', 'ttN xyPlot.y_values'])
-const configs = new Map()
+const NOT_COMPLETED = { completed: false }
+const disabledAtLoad = app.extensionManager.setting.get('Comfy.Extension.Disabled')
 let packModule
 let packImport
 let exportReported = false
 
 function enabledPackExtension(name) {
-  const disabled = app.extensionManager.setting.get('Comfy.Extension.Disabled') ?? []
-  return disabled.includes(name) ? undefined : app.extensions.find((extension) => extension.name === name)
+  return disabledAtLoad.includes(name) ? undefined : app.extensions.find((extension) => extension.name === name)
 }
 
 function packIsOnWithoutOwnCompletion() {
@@ -41,13 +41,14 @@ function importPackWords() {
   return packImport
 }
 
-function recordAutocompletedInputs(def) {
-  for (const [input, [type, options] = []] of Object.entries({ ...def.input?.required, ...def.input?.optional })) {
-    const id = `${def.name}.${input}`
-    const config = options?.['pysssss.autocomplete']
-    if (type === 'STRING' && options?.multiline && config !== false && !SKIP_WIDGETS.has(id)) configs.set(id, config)
-    else configs.delete(id)
-  }
+function completion(nodeType, widgetName) {
+  const input = LiteGraph.registered_node_types[nodeType]?.nodeData?.input
+  const [type, options] = { ...input?.required, ...input?.optional }[widgetName] ?? []
+  const config = options?.['pysssss.autocomplete']
+  const id = `${nodeType}.${widgetName}`
+  return type === 'STRING' && options?.multiline && config !== false && !SKIP_WIDGETS.has(id)
+    ? { completed: true, id, config }
+    : NOT_COMPLETED
 }
 
 function isConfigObject(config) {
@@ -98,8 +99,8 @@ function insertedText(TextAreaAutoComplete, wordInfo) {
 function suggest(query, { widget, textAfter }) {
   const TextAreaAutoComplete = packModule?.TextAreaAutoComplete
   if (!TextAreaAutoComplete?.enabled) return []
-  const id = `${widget.nodeType}.${widget.widgetName}`
-  const config = configs.get(id)
+  const { completed, id, config } = completion(widget.nodeType, widget.widgetName)
+  if (!completed) return []
   const separator = (isConfigObject(config) ? config.separator : undefined) ?? TextAreaAutoComplete.globalSeparator
   const suffix = textAfter.trim().startsWith(separator.trim()) ? '' : separator
   return filteredWords(
@@ -124,7 +125,7 @@ function exportWithCore(embedWorkflow) {
 function reportUnknownExportMenu() {
   if (exportReported) return
   exportReported = true
-  console.warn(`${EXPORT_EXTENSION}: its Workflow Image export menu is not the one this module knows, so it is left as it is`)
+  console.warn(`${EXPORT_EXTENSION}: its Workflow Image export menu is new to this module, so it is left as it is`)
 }
 
 function exportMenuRoutedToCore(items) {
@@ -155,8 +156,7 @@ app.registerExtension(
     pack: 'comfyui-custom-scripts',
     name: 'autocomplete',
     detect: packIsOnWithoutOwnCompletion,
-    beforeRegisterNodeDef(nodeType, def) {
-      recordAutocompletedInputs(def)
+    beforeRegisterNodeDef() {
       return importPackWords()
     },
     widgetAugmentations: [
@@ -166,7 +166,7 @@ app.registerExtension(
         delimiters: ',;"|{}()\n',
         minQueryLength: 1,
         target({ nodeType, widgetName }) {
-          return vueNodesOn() && configs.has(`${nodeType}.${widgetName}`)
+          return vueNodesOn() && completion(nodeType, widgetName).completed
         },
         suggest
       }
