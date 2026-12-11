@@ -81,15 +81,19 @@ function checkedName(helper, prefix, pack, name) {
   return `${prefix}${pack}.${name}`
 }
 
-/** `scope.hookGate(hook)` is the predicate on a hook's arguments that lets it run, or undefined for a refused hook. */
+/**
+ * `scope.hookGate(hook)` is the predicate on a hook's arguments that lets it run, or undefined for a refused hook;
+ * `scope.skipped(hook)`, if given, gives the hook's result when the predicate stops it.
+ */
 function builtExtension(extensionName, hooks, widgetAugmentations, scope) {
   const extension = { name: extensionName }
   for (const [hook, run] of Object.entries(hooks)) {
     const reaches = scope.hookGate(hook)
     if (!reaches) throw new Error(`${extensionName}: ${hook} ${scope.refusedHook}`)
     if (typeof run !== 'function') throw new Error(`${extensionName}: ${hook} must be a function`)
+    const skipped = scope.skipped?.(hook) ?? (() => undefined)
     extension[hook] = function (...args) {
-      return reaches(...args) ? run.apply(this, args) : undefined
+      return reaches(...args) ? run.apply(this, args) : skipped(...args)
     }
   }
   if (widgetAugmentations !== undefined)
@@ -144,9 +148,15 @@ export function scopedExtension({ pack, name, types, widgetAugmentations, ...hoo
   })
 }
 
+const GLOBAL_HOOKS = new Map([
+  ['beforeRegisterNodeDef', () => undefined],
+  ['transformCanvasMenu', (items) => items]
+])
+
 /**
  * Named `Comfy.Compat.global.<pack>.<name>`, for a module README lists under global modules; its
- * beforeRegisterNodeDef and widgetAugmentations act only while the synchronous `detect()` returns true. The frontend calls
+ * beforeRegisterNodeDef, transformCanvasMenu and widgetAugmentations act only while the synchronous `detect()` returns
+ * true, and transformCanvasMenu otherwise returns the menu it was given. The frontend calls
  * beforeRegisterNodeDef again for every extension when a late pack arrives, so work that needs the pack belongs
  * there. Throws at load on a bad pack, name, detect, hook or widget augmentation.
  */
@@ -154,7 +164,8 @@ export function globalExtension({ pack, name, detect, widgetAugmentations, ...ho
   const extensionName = checkedName('globalExtension', 'Comfy.Compat.global.', pack, name)
   if (typeof detect !== 'function') throw new Error(`${extensionName}: detect must be a function`)
   return builtExtension(extensionName, hooks, widgetAugmentations, {
-    hookGate: (hook) => (hook === 'beforeRegisterNodeDef' ? () => detect() : undefined),
+    hookGate: (hook) => (GLOBAL_HOOKS.has(hook) ? () => detect() : undefined),
+    skipped: (hook) => GLOBAL_HOOKS.get(hook),
     refusedHook: 'is not a hook a global module may use',
     targetRule: globalTargetRule(detect)
   })

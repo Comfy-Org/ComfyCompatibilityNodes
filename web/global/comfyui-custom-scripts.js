@@ -3,15 +3,31 @@ import { app } from '../../../scripts/app.js'
 import { globalExtension, importPackScript } from '../compatExtension.js'
 
 const PACK_EXTENSION = 'pysssss.AutoCompleter'
+const EXPORT_EXTENSION = 'pysssss.WorkflowImage'
+const PACK_EXPORT_LABELS = ['svg', 'svg (no embedded workflow)', 'png', 'png (no embedded workflow)']
+const HANDED_OFF_EXPORT_LABELS = ['png', 'Other formats need the classic node renderer']
+const EMBEDS_WORKFLOW = new Map([
+  ['png', true],
+  ['png (no embedded workflow)', false]
+])
 const SKIP_WIDGETS = new Set(['ttN xyPlot.x_values', 'ttN xyPlot.y_values'])
 const configs = new Map()
 let packModule
 let packImport
+let exportReported = false
+
+function enabledPackExtension(name) {
+  const disabled = app.extensionManager.setting.get('Comfy.Extension.Disabled') ?? []
+  return disabled.includes(name) ? undefined : app.extensions.find((extension) => extension.name === name)
+}
 
 function packIsOnWithoutOwnCompletion() {
-  const disabled = app.extensionManager.setting.get('Comfy.Extension.Disabled') ?? []
-  const pack = app.extensions.find(({ name }) => name === PACK_EXTENSION)
-  return pack !== undefined && !disabled.includes(PACK_EXTENSION) && pack.widgetAugmentations === undefined
+  const pack = enabledPackExtension(PACK_EXTENSION)
+  return pack !== undefined && pack.widgetAugmentations === undefined
+}
+
+function vueNodesOn() {
+  return app.extensionManager.setting.get('Comfy.VueNodes.Enabled') === true
 }
 
 function importPackWords() {
@@ -93,6 +109,47 @@ function suggest(query, { widget, textAfter }) {
   ).map((wordInfo) => ({ label: wordInfo.text, insert: insertedText(TextAreaAutoComplete, wordInfo) + suffix }))
 }
 
+function sameLabels(items, labels) {
+  return items?.length === labels.length && items.every((item, index) => item?.content === labels[index])
+}
+
+function withSubmenuOptions(item, options) {
+  return { ...item, submenu: { ...item.submenu, options } }
+}
+
+function exportWithCore(embedWorkflow) {
+  app.extensionManager.command.execute('Comfy.ExportWorkflowImage', { metadata: { embedWorkflow } })
+}
+
+function reportUnknownExportMenu() {
+  if (exportReported) return
+  exportReported = true
+  console.warn(`${EXPORT_EXTENSION}: its Workflow Image export menu is not the one this module knows, so it is left as it is`)
+}
+
+function exportMenuRoutedToCore(items) {
+  if (!vueNodesOn()) return items
+  const image = items.find((item) => item?.content === 'Workflow Image')
+  if (!image) return items
+  const exportItem = image.submenu?.options?.find((item) => item?.content === 'Export')
+  const formats = exportItem?.submenu?.options
+  if (sameLabels(formats, HANDED_OFF_EXPORT_LABELS)) return items
+  if (!sameLabels(formats, PACK_EXPORT_LABELS)) {
+    reportUnknownExportMenu()
+    return items
+  }
+  const routedFormats = formats.map((item) =>
+    EMBEDS_WORKFLOW.has(item.content)
+      ? { ...item, callback: () => exportWithCore(EMBEDS_WORKFLOW.get(item.content)) }
+      : item
+  )
+  const routedImage = withSubmenuOptions(
+    image,
+    image.submenu.options.map((item) => (item === exportItem ? withSubmenuOptions(exportItem, routedFormats) : item))
+  )
+  return items.map((item) => (item === image ? routedImage : item))
+}
+
 app.registerExtension(
   globalExtension({
     pack: 'comfyui-custom-scripts',
@@ -109,13 +166,19 @@ app.registerExtension(
         delimiters: ',;"|{}()\n',
         minQueryLength: 1,
         target({ nodeType, widgetName }) {
-          return (
-            app.extensionManager.setting.get('Comfy.VueNodes.Enabled') === true &&
-            configs.has(`${nodeType}.${widgetName}`)
-          )
+          return vueNodesOn() && configs.has(`${nodeType}.${widgetName}`)
         },
         suggest
       }
     ]
+  })
+)
+
+app.registerExtension(
+  globalExtension({
+    pack: 'comfyui-custom-scripts',
+    name: 'export',
+    detect: () => enabledPackExtension(EXPORT_EXTENSION) !== undefined,
+    transformCanvasMenu: exportMenuRoutedToCore
   })
 )

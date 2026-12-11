@@ -318,17 +318,21 @@ test('a global module acts only while its pack is detected', async () => {
     name: 'n',
     detect: () => detected,
     beforeRegisterNodeDef: (nodeType, nodeData) => calls.push(nodeData.name),
+    transformCanvasMenu: (items) => [...items, { content: 'Added' }],
     widgetAugmentations: [{ ...hint, id: 'h', target: (widget) => widget.widgetName === 'text' }]
   })
   const widget = { nodeType: 'KSampler', widgetName: 'text' }
+  const menu = [{ content: 'Paste' }]
   assert.equal(extension.name, 'Comfy.Compat.global.p.n')
   await extension.beforeRegisterNodeDef({}, { name: 'KSampler' })
   assert.deepEqual(hostWithWidgetAugmentations(extension, widget), [])
+  assert.equal(extension.transformCanvasMenu(menu, {}), menu)
   detected = true
   await extension.beforeRegisterNodeDef({}, { name: 'KSampler' })
   assert.deepEqual(calls, ['KSampler'])
   assert.deepEqual(hostWithWidgetAugmentations(extension, widget), ['h'])
   assert.deepEqual(hostWithWidgetAugmentations(extension, { ...widget, widgetName: 'seed' }), [])
+  assert.deepEqual(extension.transformCanvasMenu(menu, {}), [{ content: 'Paste' }, { content: 'Added' }])
 })
 
 test('refuses a global module without detection, with other hooks or with a fixed target', () => {
