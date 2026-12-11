@@ -43,7 +43,7 @@ function scopedAugmentation(augmentation, own) {
   const scoped = { id, kind, target: scopedTarget(target, own) }
   for (const field of Object.keys(AUGMENTATION_FIELDS.get(kind) ?? {})) {
     const value = augmentation[field]
-    scoped[field] = typeof value === 'function' ? value.bind(augmentation) : value
+    scoped[field] = typeof value === 'function' ? Function.prototype.bind.call(value, augmentation) : value
   }
   return Object.freeze(scoped)
 }

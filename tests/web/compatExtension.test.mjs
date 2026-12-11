@@ -204,6 +204,14 @@ test('a frontend with widget augmentations gets the fields its kind uses and onl
     hostWithWidgetAugmentations(extension, { nodeType: 'A (Compat)', widgetName: 'text' }),
     ['action', 'fixed']
   )
+  const ownBind = Object.assign(() => 'own bind', { bind: () => 'not a function' })
+  const [bound] = scopedExtension({
+    pack: 'p',
+    name: 'n',
+    types: ['A (Compat)'],
+    widgetAugmentations: [{ ...hint, id: 'h', text: ownBind, target: () => true }]
+  }).widgetAugmentations
+  assert.equal(bound.text(''), 'own bind')
 })
 
 test('a frontend without widget augmentations runs only the declared hooks', () => {
