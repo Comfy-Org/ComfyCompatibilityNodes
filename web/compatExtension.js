@@ -64,7 +64,7 @@ function scopedAugmentationList(extensionName, own, augmentations) {
 }
 
 /**
- * Named `Comfy.Compat.<pack>.<name>`; its hooks and widgetAugmentations reach only nodes of a type in `types`.
+ * Named `Comfy.Compat.<pack>.<name>`; its hooks and widgetAugmentations run only for nodes of a type in `types`.
  * Throws at load on a bad pack, name, `types`, hook or widget augmentation.
  */
 export function scopedExtension({ pack, name, types, widgetAugmentations, ...hooks }) {
