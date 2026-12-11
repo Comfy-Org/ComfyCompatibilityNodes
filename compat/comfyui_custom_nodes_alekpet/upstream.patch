@@ -1,0 +1,172 @@
+From 485f243470b06d17e32e7422a9b47682825627e4 Mon Sep 17 00:00:00 2001
+From: Comfy Compatibility <compat@comfy.org>
+Date: Fri, 11 Dec 2026 11:05:17 -0800
+Subject: [PATCH] fix: speak and recognize speech on Nodes 2.0 prompts
+
+---
+ .../extras_speech_and_recognition.js          | 101 +++++++++++++++++-
+ .../extras_speech_and_recognation_widget.js   |   8 +-
+ 2 files changed, 107 insertions(+), 2 deletions(-)
+
+diff --git a/web_alekpet_nodes/extras_speech_and_recognition.js b/web_alekpet_nodes/extras_speech_and_recognition.js
+index 148f59e..8e4302b 100644
+--- a/web_alekpet_nodes/extras_speech_and_recognition.js
++++ b/web_alekpet_nodes/extras_speech_and_recognition.js
+@@ -10,7 +10,9 @@ import {
+   SpeechWidget,
+   speechRect,
+   SpeechSynthesis,
++  speakSynthesisUtterance,
+   checkboxLSCheckedByKey,
++  vueNodesOn,
+ } from "./lib/extrasnode/extras_speech_and_recognation_widget.js";
+ import { RecognationSpeechDialog } from "./lib/extrasnode/extras_speech_and_recognation_dialog.js";
+ 
+@@ -33,10 +35,107 @@ let SpeechAndRecognationSpeech = SpeechAndRecognationSpeechLS
+     false
+   );
+ 
++// -- Nodes 2.0: Speak text & Recognition speech as text actions on the prompt --
++const isTextArea = ([type, options] = []) =>
++  type === "STRING" && options?.multiline === true && !options.forceInput;
++
++function isSpokenWidget({ nodeType, widgetName }) {
++  if (!SpeechAndRecognationSpeech || !vueNodesOn()) return false;
++  const nodeData = LiteGraph.registered_node_types[nodeType]?.nodeData;
++  const inputs = { ...nodeData?.input?.required, ...nodeData?.input?.optional };
++  if (!Object.hasOwn(inputs, widgetName) || !isTextArea(inputs[widgetName]))
++    return false;
++  return (
++    Object.values(nodeData.input.required ?? {}).some(isTextArea) ||
++    nodeData.output?.includes("STRING") === true
++  );
++}
++
++function speak(value, { widget }) {
++  if (SpeechSynthesis.speaking) SpeechSynthesis.cancel();
++  else
++    SpeechSynthesis.speak(
++      speakSynthesisUtterance(
++        value.trim() === "" ? `${widget.widgetName}, field is empty!` : value
++      )
++    );
++  return value;
++}
++
++const notWritten = new Set();
++function reportNotWritten(reason) {
++  if (notWritten.has(reason)) return;
++  notWritten.add(reason);
++  console.warn(`${idExt}: recognized speech was not written, because ${reason}`);
++}
++
++function writeRecognized({ nodeLocator, widgetName, valueAtClick }, heard) {
++  const node = app.extensionManager.workflow.nodeLocatorIdToNode(nodeLocator);
++  const widget = node?.widgets?.find((w) => w.name === widgetName);
++  if (!widget) return reportNotWritten("its node or widget is gone");
++  if (widget.value !== valueAtClick)
++    return reportNotWritten("the text changed while listening");
++  const clearText =
++    node.widgets.find((w) => w.type === "speak_and_recognation_type")
++      ?.value?.[1] ?? true;
++  app.canvas.emitBeforeChange();
++  try {
++    widget.value = clearText ? heard : `${widget.value} ${heard}`;
++  } finally {
++    app.canvas.emitAfterChange();
++  }
++}
++
++let listening;
++function recognize(value, { widget }) {
++  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
++  if (listening) {
++    listening.abort();
++    listening = undefined;
++  } else if (Recognition && widget.nodeLocator) {
++    const recognition = new Recognition();
++    const request = {
++      nodeLocator: widget.nodeLocator,
++      widgetName: widget.widgetName,
++      valueAtClick: value,
++    };
++    recognition.addEventListener("result", (event) => {
++      const heard = event?.results[0][0]?.transcript;
++      if (heard) writeRecognized(request, heard);
++    });
++    recognition.addEventListener("end", () => {
++      if (listening === recognition) listening = undefined;
++    });
++    listening = recognition;
++    recognition.start();
++  }
++  return value;
++}
++
+ // -- Extension: Speak text & Recognition speech --
+ app.registerExtension({
+   name: `${idExt}.SpeechAndRecognationSpeech`,
+ 
++  widgetAugmentations: [
++    {
++      id: "speak",
++      kind: "text-action",
++      label: "Speak text",
++      target: (widget) => !!SpeechSynthesis && isSpokenWidget(widget),
++      transform: speak,
++    },
++    {
++      id: "recognize",
++      kind: "text-action",
++      label: "Recognize speech",
++      target: (widget) =>
++        !!(window.SpeechRecognition || window.webkitSpeechRecognition) &&
++        widget.nodeLocator !== undefined &&
++        isSpokenWidget(widget),
++      transform: recognize,
++    },
++  ],
++
+   init() {
+     addStylesheet(
+       "css/extrasnode/extras_node_speech_recognition_style.css",
+@@ -189,7 +288,7 @@ app.registerExtension({
+           }
+         }
+ 
+-        if (!nodeIsMultiString) return ret;
++        if (!nodeIsMultiString || vueNodesOn()) return ret;
+ 
+         // Find all widget type customtext
+         const widgetsTextMulti = this?.widgets?.filter((w) =>
+diff --git a/web_alekpet_nodes/lib/extrasnode/extras_speech_and_recognation_widget.js b/web_alekpet_nodes/lib/extrasnode/extras_speech_and_recognation_widget.js
+index db53e5b..b7d9188 100644
+--- a/web_alekpet_nodes/lib/extrasnode/extras_speech_and_recognation_widget.js
++++ b/web_alekpet_nodes/lib/extrasnode/extras_speech_and_recognation_widget.js
+@@ -120,6 +120,10 @@ if (!SpeechSynthesis) {
+   console.warn("Your browser does not support: speechSynthesis");
+ }
+ 
++// Nodes 2.0 shows the speech buttons as text actions on the prompt instead
++const vueNodesOn = () =>
++  app.extensionManager?.setting?.get("Comfy.VueNodes.Enabled") === true;
++
+ // Get position speech SpeechRecognition widget
+ function getPostition(ctx, w_width, y, n_height, wInput) {
+   const MARGIN = 10;
+@@ -214,7 +218,8 @@ function SpeechWidget(node, inputName, inputData, widgetsText) {
+     options: { hideOnZoom: true },
+     text_element: widgetsText?.inputEl,
+     draw(ctx, node, widget_width, y, widget_height) {
+-      const hidden = widgetsText?.element?.hidden || widgetsText.hidden;
++      const hidden =
++        widgetsText?.element?.hidden || widgetsText.hidden || vueNodesOn();
+ 
+       widget.element.style.display =
+         hidden || app.canvas.ds.scale < 0.6 ? "none" : "flex";
+@@ -688,4 +693,5 @@ export {
+   SpeechSynthesis,
+   speakSynthesisUtterance,
+   checkboxLSCheckedByKey,
++  vueNodesOn,
+ };
