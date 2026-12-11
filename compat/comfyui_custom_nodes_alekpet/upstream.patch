@@ -1,15 +1,15 @@
-From 485f243470b06d17e32e7422a9b47682825627e4 Mon Sep 17 00:00:00 2001
+From c82e76e14b36a85bb119adb9fd2723c823f5a529 Mon Sep 17 00:00:00 2001
 From: Comfy Compatibility <compat@comfy.org>
-Date: Fri, 11 Dec 2026 11:05:17 -0800
+Date: Fri, 11 Dec 2026 11:42:51 -0800
 Subject: [PATCH] fix: speak and recognize speech on Nodes 2.0 prompts
 
 ---
- .../extras_speech_and_recognition.js          | 101 +++++++++++++++++-
+ .../extras_speech_and_recognition.js          | 107 +++++++++++++++++-
  .../extras_speech_and_recognation_widget.js   |   8 +-
- 2 files changed, 107 insertions(+), 2 deletions(-)
+ 2 files changed, 113 insertions(+), 2 deletions(-)
 
 diff --git a/web_alekpet_nodes/extras_speech_and_recognition.js b/web_alekpet_nodes/extras_speech_and_recognition.js
-index 148f59e..8e4302b 100644
+index 148f59e..5608efb 100644
 --- a/web_alekpet_nodes/extras_speech_and_recognition.js
 +++ b/web_alekpet_nodes/extras_speech_and_recognition.js
 @@ -10,7 +10,9 @@ import {
@@ -22,7 +22,7 @@ index 148f59e..8e4302b 100644
  } from "./lib/extrasnode/extras_speech_and_recognation_widget.js";
  import { RecognationSpeechDialog } from "./lib/extrasnode/extras_speech_and_recognation_dialog.js";
  
-@@ -33,10 +35,107 @@ let SpeechAndRecognationSpeech = SpeechAndRecognationSpeechLS
+@@ -33,10 +35,113 @@ let SpeechAndRecognationSpeech = SpeechAndRecognationSpeechLS
      false
    );
  
@@ -60,7 +60,12 @@ index 148f59e..8e4302b 100644
 +  console.warn(`${idExt}: recognized speech was not written, because ${reason}`);
 +}
 +
-+function writeRecognized({ nodeLocator, widgetName, valueAtClick }, heard) {
++function writeRecognized(
++  { workflow, nodeLocator, widgetName, valueAtClick },
++  heard
++) {
++  if (app.extensionManager.workflow.activeWorkflow !== workflow)
++    return reportNotWritten("the workflow changed while listening");
 +  const node = app.extensionManager.workflow.nodeLocatorIdToNode(nodeLocator);
 +  const widget = node?.widgets?.find((w) => w.name === widgetName);
 +  if (!widget) return reportNotWritten("its node or widget is gone");
@@ -86,6 +91,7 @@ index 148f59e..8e4302b 100644
 +  } else if (Recognition && widget.nodeLocator) {
 +    const recognition = new Recognition();
 +    const request = {
++      workflow: app.extensionManager.workflow.activeWorkflow,
 +      nodeLocator: widget.nodeLocator,
 +      widgetName: widget.widgetName,
 +      valueAtClick: value,
@@ -130,7 +136,7 @@ index 148f59e..8e4302b 100644
    init() {
      addStylesheet(
        "css/extrasnode/extras_node_speech_recognition_style.css",
-@@ -189,7 +288,7 @@ app.registerExtension({
+@@ -189,7 +294,7 @@ app.registerExtension({
            }
          }
  
