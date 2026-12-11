@@ -62,6 +62,7 @@ const CLIP = {
 let loads = 0
 async function load({
   packExtension = { name: 'pysssss.AutoCompleter' },
+  exportExtension = { name: 'pysssss.WorkflowImage' },
   disabledExtensions = [],
   vueNodes = true,
   defs = [CLIP]
@@ -71,9 +72,13 @@ async function load({
     ['Comfy.VueNodes.Enabled', vueNodes],
     ['Comfy.Extension.Disabled', disabledExtensions]
   ])
+  const executed = []
   globalThis.fakeApp = {
-    extensions: packExtension ? [packExtension] : [],
-    extensionManager: { setting: { get: (id) => settings.get(id) } },
+    extensions: [packExtension, exportExtension].filter(Boolean),
+    extensionManager: {
+      setting: { get: (id) => settings.get(id) },
+      command: { execute: (command, options) => executed.push([command, options]) }
+    },
     registerExtension: (extension) => registered.push(extension)
   }
   globalThis.fakeApi = {
@@ -85,9 +90,12 @@ async function load({
   const [extension] = registered
   for (const def of defs) await extension.beforeRegisterNodeDef?.({}, def)
   const [completion] = extension.widgetAugmentations
+  const exporter = registered.find(({ name }) => name.endsWith('.export'))
   return {
     extension,
     settings,
+    executed,
+    menu: (items) => exporter.transformCanvasMenu(items, {}),
     offered: (nodeType, widgetName) => completion.target({ nodeType, widgetName }),
     suggest: (query, widget = { nodeType: 'CLIPTextEncode', widgetName: 'text' }, textAfter = '') =>
       completion.suggest(query, { widget, textAfter })
@@ -218,4 +226,87 @@ test('offers the pack’s words when the pack turns on after start-up', async ()
   await extension.beforeRegisterNodeDef({}, CLIP)
   assert.equal(offered('CLIPTextEncode', 'text'), true)
   assert.deepEqual(suggest('embed'), [{ label: 'embedding:', insert: 'embedding:, ' }])
+})
+
+function packExportFormats(formats) {
+  return formats.flatMap((format) => [
+    { content: format, callback: () => `pack ${format}` },
+    { content: `${format} (no embedded workflow)`, callback: () => `pack ${format} bare` }
+  ])
+}
+
+function canvasMenu(exportOptions) {
+  return [
+    { content: 'Add Group' },
+    null,
+    {
+      content: 'Workflow Image',
+      submenu: {
+        options: [
+          { content: 'Import', callback: () => 'pack import' },
+          { content: 'Export', submenu: { options: exportOptions } }
+        ]
+      }
+    }
+  ]
+}
+
+function exportOptionsOf(items) {
+  return items[2].submenu.options[1].submenu.options
+}
+
+test('routes the pack’s png exports to core on Vue nodes, as the pack builds them at 609f3af', async () => {
+  const { menu, executed } = await load()
+  const items = canvasMenu(packExportFormats(['svg', 'png']))
+
+  const shown = menu(items)
+  const [svg, svgBare, png, pngBare] = exportOptionsOf(shown)
+  png.callback()
+  pngBare.callback()
+
+  assert.deepEqual(executed, [
+    ['Comfy.ExportWorkflowImage', { metadata: { embedWorkflow: true } }],
+    ['Comfy.ExportWorkflowImage', { metadata: { embedWorkflow: false } }]
+  ])
+  assert.deepEqual([svg, svgBare], exportOptionsOf(items).slice(0, 2))
+  assert.equal(shown[2].submenu.options[0], items[2].submenu.options[0])
+  assert.equal(exportOptionsOf(items)[2].callback(), 'pack png')
+  assert.equal(exportOptionsOf(menu(shown))[2].content, 'png')
+})
+
+test('leaves the export menu alone on the classic canvas, without the pack, or once the pack hands off to core', async () => {
+  const items = canvasMenu(packExportFormats(['svg', 'png']))
+  assert.equal((await load({ vueNodes: false })).menu(items), items)
+  assert.equal((await load({ exportExtension: null })).menu(items), items)
+  assert.equal((await load({ disabledExtensions: ['pysssss.WorkflowImage'] })).menu(items), items)
+  const handedOff = canvasMenu([
+    { content: 'png', callback: () => 'core' },
+    { content: 'Other formats need the classic node renderer', disabled: true }
+  ])
+  const warnings = []
+  const warn = console.warn
+  console.warn = (message) => warnings.push(message)
+  try {
+    assert.equal((await load()).menu(handedOff), handedOff)
+  } finally {
+    console.warn = warn
+  }
+  assert.deepEqual(warnings, [])
+})
+
+test('reports a changed export menu once and leaves it as it is', async () => {
+  const { menu, executed } = await load()
+  const changed = canvasMenu(packExportFormats(['png', 'webp']))
+  const warnings = []
+  const warn = console.warn
+  console.warn = (message) => warnings.push(message)
+  try {
+    assert.equal(menu(changed), changed)
+    assert.equal(menu(changed), changed)
+  } finally {
+    console.warn = warn
+  }
+  assert.equal(warnings.length, 1)
+  assert.match(warnings[0], /pysssss\.WorkflowImage/)
+  assert.deepEqual(executed, [])
 })
