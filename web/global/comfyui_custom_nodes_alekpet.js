@@ -4,17 +4,16 @@ import { globalExtension, importPackScript } from '../compatExtension.js'
 
 const PACK_EXTENSION = 'alekpet.ExtrasNode.SpeechAndRecognationSpeech'
 const speechEnabled = JSON.parse(localStorage.getItem(`Comfy.Settings.${PACK_EXTENSION}`) ?? 'false') === true
-const spokenInputs = new Map()
+const disabledAtLoad = app.extensionManager.setting.get('Comfy.Extension.Disabled')
 const reported = new Set()
 let packModule
 let packImport
 let listening
 
 function packSpeaksWithoutOwnActions() {
-  const disabled = app.extensionManager.setting.get('Comfy.Extension.Disabled') ?? []
   const pack = app.extensions.find(({ name }) => name === PACK_EXTENSION)
   return (
-    speechEnabled && pack !== undefined && !disabled.includes(PACK_EXTENSION) && pack.widgetAugmentations === undefined
+    speechEnabled && pack !== undefined && !disabledAtLoad.includes(PACK_EXTENSION) && pack.widgetAugmentations === undefined
   )
 }
 
@@ -37,18 +36,16 @@ function isTextArea([type, options] = []) {
   return type === 'STRING' && options?.multiline === true && !options.forceInput
 }
 
-function recordSpokenWidgets(def) {
-  const required = Object.values(def.input?.required ?? {})
-  const textAreas = Object.entries({ ...def.input?.required, ...def.input?.optional }).filter(([, spec]) =>
-    isTextArea(spec)
-  )
-  const nodeIsMultiString = required.some(isTextArea) || (textAreas.length > 0 && def.output?.includes('STRING'))
-  spokenInputs.set(def.name, new Set(nodeIsMultiString ? textAreas.map(([input]) => input) : []))
+function isSpokenInput(nodeType, widgetName) {
+  const def = LiteGraph.registered_node_types[nodeType]?.nodeData
+  const inputs = { ...def?.input?.required, ...def?.input?.optional }
+  if (!isTextArea(inputs[widgetName])) return false
+  return Object.values(def.input.required ?? {}).some(isTextArea) || def.output?.includes('STRING') === true
 }
 
 function isSpokenWidget({ nodeType, widgetName }) {
   const vueNodes = app.extensionManager.setting.get('Comfy.VueNodes.Enabled') === true
-  return vueNodes && spokenInputs.get(nodeType)?.has(widgetName) === true
+  return vueNodes && isSpokenInput(nodeType, widgetName)
 }
 
 function reportOnce(reason) {
@@ -97,8 +94,7 @@ app.registerExtension(
     pack: 'comfyui_custom_nodes_alekpet',
     name: 'speech',
     detect: packSpeaksWithoutOwnActions,
-    beforeRegisterNodeDef(nodeType, def) {
-      recordSpokenWidgets(def)
+    beforeRegisterNodeDef() {
       return importPackSpeech()
     },
     widgetAugmentations: [

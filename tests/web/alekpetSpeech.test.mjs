@@ -47,7 +47,7 @@ async function load({
     ['Comfy.VueNodes.Enabled', vueNodes],
     ['Comfy.Extension.Disabled', disabledExtensions]
   ])
-  const extension = await host.load({
+  const { extension, register } = await host.load({
     extensions: packExtension ? [packExtension] : [],
     settings,
     scripts: PACK_SCRIPTS,
@@ -57,7 +57,7 @@ async function load({
   })
   const [action, recognize] = extension.widgetAugmentations
   return {
-    extension,
+    register,
     action,
     recognize,
     settings,
@@ -103,16 +103,30 @@ test('stands down unless the pack is installed with speech on and brings no acti
   assert.equal((await load({ disabledExtensions: [PACK.name] })).offered('CLIPTextEncode', 'text'), false)
 })
 
+test('keeps the pack state it started with until the page reloads, as the frontend does', async () => {
+  const { offered, settings } = await load()
+  settings.set('Comfy.Extension.Disabled', [PACK.name])
+  assert.equal(offered('CLIPTextEncode', 'text'), true)
+})
+
+test('follows the definition as later extensions leave it, not as it was when this module saw it', async () => {
+  const { register, offered } = await load()
+  const later = { name: 'Later', input: { required: { prompt: ['STRING', {}] } } }
+  await register(later)
+  later.input.required.prompt[1].multiline = true
+  assert.equal(offered('Later', 'prompt'), true)
+})
+
 test('forgets a text area a refreshed node definition no longer has', async () => {
-  const { extension, offered } = await load()
-  await extension.beforeRegisterNodeDef({}, { name: 'CLIPTextEncode', input: { required: { clip: ['CLIP'] } } })
+  const { register, offered } = await load()
+  await register({ name: 'CLIPTextEncode', input: { required: { clip: ['CLIP'] } } })
   assert.equal(offered('CLIPTextEncode', 'text'), false)
 })
 
 test('speaks when the pack turns on after start-up', async () => {
-  const { extension, action, offered } = await load({ packExtension: null })
+  const { register, action, offered } = await load({ packExtension: null })
   globalThis.fakeApp.extensions.push(PACK)
-  await extension.beforeRegisterNodeDef({}, CLIP)
+  await register(CLIP)
   spoken.length = 0
   assert.equal(offered('CLIPTextEncode', 'text'), true)
   action.transform('a red fox')
