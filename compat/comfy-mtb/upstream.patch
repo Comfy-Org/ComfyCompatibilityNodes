@@ -1,7 +1,7 @@
 From e956cd7090eba789f081d4a357e40bbe0b628be9 Mon Sep 17 00:00:00 2001
 From: Comfy Compatibility <compat@comfy.org>
 Date: Thu, 10 Dec 2026 05:23:27 -0800
-Subject: [PATCH] Keep Curve handles inside the widget and open one colour
+Subject: [PATCH] Keep Curve handles inside the widget and open one color
  picker per click on Nodes 2.0
 
 ---
