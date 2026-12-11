@@ -1,0 +1,26 @@
+From 255fcc60388bd129f42fd9111d7df220e52af42a Mon Sep 17 00:00:00 2001
+From: Comfy Integration <integration@localhost>
+Date: Tue, 8 Dec 2026 11:51:19 -0800
+Subject: [PATCH] Local integration only: tolerate replacements registered
+ without installed_only
+
+---
+ app/node_replace_manager.py | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/app/node_replace_manager.py b/app/node_replace_manager.py
+index cfe38a8d8..e30d8f546 100644
+--- a/app/node_replace_manager.py
++++ b/app/node_replace_manager.py
+@@ -143,7 +143,7 @@ class NodeReplaceManager:
+     def as_dict(self, kinds: Collection[str] = ()):
+         """Serialize the replacements, with installed-only entries only for the listed kinds."""
+         serialized = {
+-            k: [v.as_dict() for v in v_list if not v.installed_only or v.kind in kinds]
++            k: [v.as_dict() for v in v_list if not getattr(v, "installed_only", False) or getattr(v, "kind", None) in kinds]
+             for k, v_list in self._replacements.items()
+         }
+         return {k: v_list for k, v_list in serialized.items() if v_list}
+-- 
+2.50.1 (Apple Git-155)
+
