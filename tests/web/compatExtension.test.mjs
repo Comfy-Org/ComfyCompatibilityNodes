@@ -177,7 +177,8 @@ test('a frontend with widget augmentations gets the fields its kind uses and onl
     widgetAugmentations: [original, fixed, rewriting]
   })
   const [action, offered, rewritten] = extension.widgetAugmentations
-  Object.assign(original, { id: 'renamed', kind: 'hint' })
+  Object.defineProperty(original, 'label', { value: 'Renamed' })
+  Object.assign(original, { id: 'renamed', kind: 'hint', transform: () => 'replaced' })
   assert.equal(action.id, 'action')
   assert.equal(action.kind, 'text-action')
   assert.equal(action.label, 'Trim')
