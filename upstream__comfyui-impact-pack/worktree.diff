@@ -1,0 +1,56 @@
+diff --git a/js/impact-pack.js b/js/impact-pack.js
+index 6a492194..1490ab20 100644
+--- a/js/impact-pack.js
++++ b/js/impact-pack.js
+@@ -128,6 +128,19 @@ export function get_wildcards_list() {
+ 
+ export { load_wildcard_status };
+ 
++function addStatusRow(node) {
++	const bar = document.createElement("div");
++	bar.style.cssText = "position:absolute;inset:0 auto 0 0;";
++	const label = document.createElement("span");
++	label.style.cssText = "position:relative;";
++	const element = document.createElement("div");
++	element.style.cssText = "position:relative;overflow:hidden;border-radius:5px;font:12px sans-serif;line-height:20px;height:20px;padding:0 6px;white-space:nowrap;text-overflow:ellipsis;";
++	element.append(bar, label);
++	const widget = node.addDOMWidget("impact_status", "div", element, { serialize: false, getMinHeight: () => 20 });
++	widget.serialize = false;
++	return { widget, bar, label };
++}
++
+ // temporary implementation (copying from https://github.com/pythongosssss/ComfyUI-WD14-Tagger)
+ class ImpactProgressBadge {
+ 	constructor() {
+@@ -146,6 +159,23 @@ class ImpactProgressBadge {
+ 		app.canvas.setDirty(true);
+ 	}
+ 
++	showStatusRow(node) {
++		const state = this.getState(node);
++		const { fgColor, bgColor, text, progress, progressColor } = state.status;
++		if (!LiteGraph.vueNodesMode || !(text || state.statusRow)) {
++			return;
++		}
++
++		state.statusRow ??= addStatusRow(node);
++		const { widget, bar, label } = state.statusRow;
++		widget.hidden = !text;
++		widget.element.style.background = bgColor || "dodgerblue";
++		widget.element.style.color = fgColor || "#fff";
++		bar.style.background = progressColor || "green";
++		bar.style.width = `${(progress || 0) * 100}%`;
++		label.textContent = text || "";
++	}
++
+ 	addStatusHandler(nodeType) {
+ 		if (nodeType[this.symbol]?.statusTagHandler) {
+ 			return;
+@@ -164,6 +194,7 @@ class ImpactProgressBadge {
+ 			const state = this.getState(n);
+ 			state.status = Object.assign(state.status || {}, { progress: text ? progress : null, text: text || null });
+ 			this.setState(n, state);
++			this.showStatusRow(n);
+ 		});
+ 
+ 		const self = this;

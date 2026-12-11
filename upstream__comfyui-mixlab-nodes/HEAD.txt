@@ -1,0 +1,2 @@
+e8c9ff55c78da92ed8dc06c3943d7a149f7111a3
+https://github.com/shadowcz007/comfyui-mixlab-nodes

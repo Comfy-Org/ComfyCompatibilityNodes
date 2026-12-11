@@ -1,0 +1,2 @@
+ae36fec6354d32a4d609e7b4c632646f0104ca2b
+https://github.com/ltdrdata/ComfyUI-Impact-Pack

@@ -1,0 +1,24 @@
+diff --git a/web/js/workflowImage.js b/web/js/workflowImage.js
+index ff19c6a..9ccbed0 100644
+--- a/web/js/workflowImage.js
++++ b/web/js/workflowImage.js
+@@ -612,7 +612,18 @@ app.registerExtension({
+ 							{
+ 								content: "Export",
+ 								submenu: {
+-									options: formats.flatMap((f) => [
++									options: LiteGraph.vueNodesMode ? [
++										{
++											content: "png",
++											callback: () => {
++												app.extensionManager.command.execute("Comfy.ExportWorkflowImage");
++											},
++										},
++										{
++											content: "Other formats need the classic node renderer",
++											disabled: true,
++										},
++									] : formats.flatMap((f) => [
+ 										{
+ 											content: f.name.replace("WorkflowImage", "").toLocaleLowerCase(),
+ 											callback: () => {

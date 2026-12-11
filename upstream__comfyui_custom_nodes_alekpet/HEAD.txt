@@ -1,0 +1,2 @@
+ea54b958126a04ab50d440f660fd642e3b937a68
+https://github.com/AlekPet/ComfyUI_Custom_Nodes_AlekPet.git

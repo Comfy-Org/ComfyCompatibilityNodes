@@ -1,0 +1,117 @@
+diff --git a/web/js/autocompleter.js b/web/js/autocompleter.js
+index 20d6920..9b1ae23 100644
+--- a/web/js/autocompleter.js
++++ b/web/js/autocompleter.js
+@@ -271,9 +271,21 @@ class CustomWordsDialog extends ComfyDialog {
+ }
+ 
+ const id = "pysssss.AutoCompleter";
++const autocompletedWidgets = new Set();
+ 
+ app.registerExtension({
+ 	name: id,
++	widgetAugmentations: [
++		{
++			id: "words",
++			kind: "text-completion",
++			delimiters: ',;"|{}()\n',
++			minQueryLength: 1,
++			target: ({ nodeType, widgetName }) =>
++				!!app.ui.settings.getSettingValue("Comfy.VueNodes.Enabled") && autocompletedWidgets.has(`${nodeType}.${widgetName}`),
++			suggest: TextAreaAutoComplete.suggest,
++		},
++	],
+ 	init() {
+ 		const STRING = ComfyWidgets.STRING;
+ 		const SKIP_WIDGETS = new Set(["ttN xyPlot.x_values", "ttN xyPlot.y_values"]);
+@@ -311,6 +323,7 @@ app.registerExtension({
+ 				}
+ 
+ 				new TextAreaAutoComplete(r.widget.inputEl ?? r.widget.element, words, separator);
++				if (!words) autocompletedWidgets.add(id);
+ 			}
+ 
+ 			return r;
+diff --git a/web/js/common/autocomplete.js b/web/js/common/autocomplete.js
+index ac5fb1d..70aece8 100644
+--- a/web/js/common/autocomplete.js
++++ b/web/js/common/autocomplete.js
+@@ -493,13 +493,13 @@ export class TextAreaAutoComplete {
+ 		this.selected.el.click();
+ 	}
+ 
+-	#getFilteredWords(term) {
++	static filterWords(words, term) {
+ 		term = term.toLocaleLowerCase();
+ 
+ 		const priorityMatches = [];
+ 		const prefixMatches = [];
+ 		const includesMatches = [];
+-		for (const word of Object.keys(this.words)) {
++		for (const word of Object.keys(words)) {
+ 			const lowerWord = word.toLocaleLowerCase();
+ 			if (lowerWord === term) {
+ 				// Dont include exact matches
+@@ -512,7 +512,7 @@ export class TextAreaAutoComplete {
+ 				continue;
+ 			}
+ 
+-			const wordInfo = this.words[word];
++			const wordInfo = words[word];
+ 			if (wordInfo.priority) {
+ 				priorityMatches.push({ pos, wordInfo });
+ 			} else if (pos) {
+@@ -551,7 +551,7 @@ export class TextAreaAutoComplete {
+ 			return;
+ 		}
+ 
+-		this.currentWords = this.#getFilteredWords(before);
++		this.currentWords = TextAreaAutoComplete.filterWords(this.words, before);
+ 		if (!this.currentWords.length) {
+ 			this.#hide();
+ 			return;
+@@ -615,12 +615,7 @@ export class TextAreaAutoComplete {
+ 				{
+ 				  onclick: () => {
+ 					this.el.focus();
+-					let value = wordInfo.value ?? wordInfo.text;
+-					const use_replacer = wordInfo.use_replacer ?? true;
+-					if (TextAreaAutoComplete.replacer && use_replacer) {
+-					  value = TextAreaAutoComplete.replacer(value);
+-					}
+-					value = this.#escapeParentheses(value);
++					const value = TextAreaAutoComplete.insertText(wordInfo);
+ 					
+ 					const afterCursor = this.helper.getAfterCursor();
+ 					const shouldAddSeparator = !afterCursor.trim().startsWith(this.separator.trim());
+@@ -660,9 +655,27 @@ export class TextAreaAutoComplete {
+ 		this.dropdown.style.maxHeight = (window.innerHeight - position.top) + "px";
+ 	}
+ 
+-	#escapeParentheses(text) {
+-		return text.replace(/\(/g, '\\(').replace(/\)/g, '\\)');
+-	  }
++	static insertText(wordInfo) {
++		let value = wordInfo.value ?? wordInfo.text;
++		const use_replacer = wordInfo.use_replacer ?? true;
++		if (TextAreaAutoComplete.replacer && use_replacer) {
++			value = TextAreaAutoComplete.replacer(value);
++		}
++		return value.replace(/\(/g, "\\(").replace(/\)/g, "\\)");
++	}
++
++	/**
++	 * Suggestions for a Nodes 2.0 text-completion widget augmentation: each shows the word and inserts its value and the separator.
++	 */
++	static suggest(query, { textAfter }) {
++		if (!TextAreaAutoComplete.enabled) return [];
++		const separator = TextAreaAutoComplete.globalSeparator;
++		const suffix = textAfter.trim().startsWith(separator.trim()) ? "" : separator;
++		return TextAreaAutoComplete.filterWords(TextAreaAutoComplete.globalWords, query.replace(/\s/g, "_")).map(({ wordInfo }) => ({
++			label: wordInfo.text,
++			insert: TextAreaAutoComplete.insertText(wordInfo) + suffix,
++		}));
++	}
+ 
+ 	#hide() {
+ 		this.selected = null;

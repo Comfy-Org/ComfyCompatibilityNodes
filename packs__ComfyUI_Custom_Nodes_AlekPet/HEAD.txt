@@ -1,0 +1,2 @@
+7bc4c10f2407ee63d5900b0e69c13cee41a11a1a
+/Users/ben/popbot/workspaces/comfyui-frontend/comfyui-frontend-nodes2-acceptance/temp/nodes2-acceptance/packs/custom_nodes/ComfyUI_Custom_Nodes_AlekPet

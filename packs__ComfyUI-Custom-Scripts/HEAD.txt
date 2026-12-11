@@ -1,0 +1,2 @@
+609f3afaa74b2f88ef9ce8d939626065e3247469
+/Users/ben/popbot/workspaces/comfyui-frontend/comfyui-frontend-nodes2-acceptance/temp/nodes2-acceptance/packs/custom_nodes/ComfyUI-Custom-Scripts

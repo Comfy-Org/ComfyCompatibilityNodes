@@ -1,0 +1,53 @@
+diff --git a/js/impact-pack.js b/js/impact-pack.js
+index e4a9812..a2f7181 100644
+--- a/js/impact-pack.js
++++ b/js/impact-pack.js
+@@ -149,6 +149,40 @@ class ImpactProgressBadge {
+ 		app.canvas.setDirty(true);
+ 	}
+ 
++	// Nodes 2.0 never calls onDrawForeground, so there the status is shown in
++	// a DOM widget row instead. The classic canvas keeps the drawn badge.
++	showStatusBadge(node) {
++		if (!LiteGraph.vueNodesMode || !node.addDOMWidget) return;
++		const state = this.getState(node);
++		const status = state.status || {};
++		if (!state.statusElement) {
++			if (!status.text) return;
++			const element = document.createElement("div");
++			element.className = "impact-progress-status";
++			element.style.cssText = "position:relative;overflow:hidden;border-radius:5px;font:12px sans-serif;line-height:20px;height:20px;padding:0 6px;white-space:nowrap;text-overflow:ellipsis;";
++			const bar = document.createElement("div");
++			bar.style.cssText = "position:absolute;inset:0 auto 0 0;";
++			const label = document.createElement("span");
++			label.style.cssText = "position:relative;";
++			element.append(bar, label);
++			const widget = node.addDOMWidget("impact_status", "impact.status", element, {
++				serialize: false,
++				hideOnZoom: false,
++				getMinHeight: () => 20,
++			});
++			widget.serialize = false;
++			state.statusElement = { element, bar, label, widget };
++		}
++		const { element, bar, label, widget } = state.statusElement;
++		widget.hidden = !status.text;
++		element.style.background = status.bgColor || "dodgerblue";
++		element.style.color = status.fgColor || "#fff";
++		bar.style.background = status.progressColor || "green";
++		bar.style.width = `${Math.round((status.progress || 0) * 100)}%`;
++		label.textContent = status.text || "";
++		node.setDirtyCanvas?.(true, true);
++	}
++
+ 	addStatusHandler(nodeType) {
+ 		if (nodeType[this.symbol]?.statusTagHandler) {
+ 			return;
+@@ -167,6 +201,7 @@ class ImpactProgressBadge {
+ 			const state = this.getState(n);
+ 			state.status = Object.assign(state.status || {}, { progress: text ? progress : null, text: text || null });
+ 			this.setState(n, state);
++			this.showStatusBadge(n);
+ 		});
+ 
+ 		const self = this;

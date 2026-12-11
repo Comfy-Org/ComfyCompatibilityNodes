@@ -1,0 +1,161 @@
+diff --git a/browser_tests/fixtures/data/nodes2LayoutBaseline.json b/browser_tests/fixtures/data/nodes2LayoutBaseline.json
+index b6e376c05e..37a946e3f4 100644
+--- a/browser_tests/fixtures/data/nodes2LayoutBaseline.json
++++ b/browser_tests/fixtures/data/nodes2LayoutBaseline.json
+@@ -596,33 +596,33 @@
+       "pack": "ComfyUI_Fill-Nodes",
+       "type": "FL_BulletHellGame",
+       "kind": "drawingMissing",
+-      "status": "broken",
+-      "summary": "The game board is not drawn; clicks do nothing.",
+-      "ticket": null
++      "status": "by-design",
++      "summary": "punted: game whose Python node does nothing; 0 Comfy Cloud users (FRONT-5112).",
++      "ticket": "FRONT-5112"
+     },
+     {
+       "pack": "ComfyUI_Fill-Nodes",
+       "type": "FL_BulletHellGame",
+       "kind": "noResponse",
+-      "status": "broken",
+-      "summary": "The game board is not drawn; clicks do nothing.",
+-      "ticket": null
++      "status": "by-design",
++      "summary": "punted: game whose Python node does nothing; 0 Comfy Cloud users (FRONT-5112).",
++      "ticket": "FRONT-5112"
+     },
+     {
+       "pack": "ComfyUI_Fill-Nodes",
+       "type": "FL_TetrisGame",
+       "kind": "drawingMissing",
+-      "status": "broken",
+-      "summary": "The game board is not drawn; clicks do nothing.",
+-      "ticket": null
++      "status": "by-design",
++      "summary": "punted: game whose Python node does nothing; 0 Comfy Cloud users (FRONT-5112).",
++      "ticket": "FRONT-5112"
+     },
+     {
+       "pack": "comfy_mtb",
+       "type": "Curve (mtb)",
+       "kind": "clipped",
+-      "status": "broken",
+-      "summary": "The curve end handles are clipped at the corners.",
+-      "ticket": null
++      "status": "by-design",
++      "summary": "punted: dragging works on Nodes 2.0; only the end handles are clipped at the corners. Upstream patch insets the plot (FRONT-5114).",
++      "ticket": "FRONT-5114"
+     },
+     {
+       "pack": "comfy_mtb",
+@@ -740,9 +740,9 @@
+       "pack": "radiance",
+       "type": "RadianceCinematicPromptEncoder",
+       "kind": "differentResponse",
+-      "status": "broken",
+-      "summary": "On Nodes 2.0 the node adds and removes input and output sockets each time its prompt text boxes are clicked (16 of 25 clicks), so its sockets and layout jump; on classic the sockets change only when a prompt tab is clicked.",
+-      "ticket": null
++      "status": "by-design",
++      "summary": "punted: 1 Comfy Cloud user; the node does not load on our ComfyUI checkout (needs comfy_extras.nodes_minimax_h3), so it cannot be fixed or verified here (FRONT-5123).",
++      "ticket": "FRONT-5123"
+     },
+     {
+       "pack": "radiance",
+@@ -828,9 +828,9 @@
+       "pack": "ComfyUI_tinyterraNodes",
+       "type": "ttN advanced xyPlot",
+       "kind": "differentResponse",
+-      "status": "broken",
+-      "summary": "Clicking or typing in x_plot, y_plot or z_plot never opens the pack's node and widget autocomplete menu, and the \"Example:\" placeholder is gone. The pack listens on the widget's inputEl, which Nodes 2.0 does not render.",
+-      "ticket": null
++      "status": "by-design",
++      "summary": "punted: 0 Comfy Cloud users; revisit once the widget augmentation API (frontend #23413) lands (FRONT-5123).",
++      "ticket": "FRONT-5123"
+     },
+     {
+       "pack": "Comfyui_TTP_Toolset",
+@@ -999,6 +999,22 @@
+       "status": "by-design",
+       "summary": "The label is laid out at the minimum node width; its text looks the same.",
+       "ticket": null
++    },
++    {
++      "pack": "radiance",
++      "type": "RadianceViewer",
++      "kind": "noResponse",
++      "status": "by-design",
++      "summary": "punted: 1 Comfy Cloud user; the viewer click lands on a differently placed control, and the node cannot be verified on our ComfyUI checkout (FRONT-5123).",
++      "ticket": "FRONT-5123"
++    },
++    {
++      "pack": "radiance",
++      "type": "RadianceWrite",
++      "kind": "drawingMissing",
++      "status": "by-design",
++      "summary": "punted: 1 Comfy Cloud user; only the output path line drawn in onDrawForeground is missing (FRONT-5123).",
++      "ticket": "FRONT-5123"
+     }
+   ]
+ }
+diff --git a/browser_tests/reporters/nodes2Acceptance/requirements.ts b/browser_tests/reporters/nodes2Acceptance/requirements.ts
+index ddbc191d02..724e7d2204 100644
+--- a/browser_tests/reporters/nodes2Acceptance/requirements.ts
++++ b/browser_tests/reporters/nodes2Acceptance/requirements.ts
+@@ -25,6 +25,7 @@ const ACCEPTED = 'Marked DONE: the team accepted the Nodes 2.0 behaviour.'
+ const DOES_NOT_MATTER =
+   'Marked DON’T CARE: the team agreed this difference does not matter.'
+ const KNOB_NOT_USED = 'Marked SKIP: knob widgets are not used.'
++const punted = (reason: string) => `Marked SKIP, punted: ${reason}`
+ 
+ const DECIDE =
+   'Nodes 2.0 differs in a way that may be better; tested once the team records whether to accept it.'
+@@ -451,6 +452,9 @@ const PACKS: Requirement[] = [
+   {
+     group: 'comfyui-custom-scripts',
+     text: 'Workflow Image export (PNG) contains the nodes',
++    decision: punted(
++      "core equivalent. The core Export Workflow Image command renders Nodes 2.0 nodes; the pack's upstream patch routes PNG export to it on Nodes 2.0 (FRONT-5113)."
++    ),
+     tests: [t('Workflow Image export (PNG) contains the nodes of the graph')]
+   },
+   {
+@@ -470,6 +474,9 @@ const PACKS: Requirement[] = [
+   {
+     group: 'comfyui-custom-scripts',
+     text: 'Preset Text missing-preset warning',
++    decision: punted(
++      'cosmetic; the queue error still names the missing preset. Nodes 2.0 has no frontend node-warning API yet (FRONT-5113).'
++    ),
+     tests: [
+       t('Preset Text marks itself red when its preset is missing at queue time')
+     ]
+@@ -522,6 +529,9 @@ const PACKS: Requirement[] = [
+   {
+     group: 'comfyui_custom_nodes_alekpet',
+     text: 'Speech / recognition overlay',
++    decision: punted(
++      'off by default and spans every text widget, so a node replacement does not fit. Upstream patch makes it a widget row (FRONT-5115).'
++    ),
+     tests: [
+       t(
+         'Speech and recognition buttons overlay the CLIP Text Encode prompt (enabled by its setting)'
+@@ -587,6 +597,9 @@ const PACKS: Requirement[] = [
+   {
+     group: 'comfy-mtb',
+     text: 'Help "?" popup',
++    decision: punted(
++      'core equivalent. The core node help panel and header tooltip show the same description (FRONT-5114).'
++    ),
+     tests: [t('Help "?" in the title opens the node documentation popup')]
+   },
+   {
+@@ -602,6 +615,9 @@ const PACKS: Requirement[] = [
+   {
+     group: 'comfyui_fill-nodes',
+     text: 'Bullet Hell and Tetris games',
++    decision: punted(
++      'games whose Python nodes do nothing; 0 Comfy Cloud users (FRONT-5112).'
++    ),
+     tests: [
+       t('Bullet Hell draws its game field with the ship and enemies'),
+       t('Tetris draws its playfield with a falling piece')

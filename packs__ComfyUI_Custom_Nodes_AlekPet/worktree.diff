@@ -1,0 +1,460 @@
+diff --git a/__init__.py b/__init__.py
+index adb327c..e3db2bf 100644
+--- a/__init__.py
++++ b/__init__.py
+@@ -294,7 +294,7 @@ WEB_DIRECTORY = f"./{extension_dirs[0]}"
+ 
+ 
+ # Install nodes
+-installNodes()
++pass
+ 
+ # Import classes nodes and add in mappings
+ # ArgosTranslateNode
+diff --git a/web_alekpet_nodes/extras_speech_and_recognition.js b/web_alekpet_nodes/extras_speech_and_recognition.js
+index 148f59e..c4bf64c 100644
+--- a/web_alekpet_nodes/extras_speech_and_recognition.js
++++ b/web_alekpet_nodes/extras_speech_and_recognition.js
+@@ -201,10 +201,8 @@ app.registerExtension({
+         );
+ 
+         if (!isIncludesSpeech && widgetsTextMulti?.length) {
+-          widgetsTextMulti.forEach(async (w) => {
+-            this.addCustomWidget(
+-              SpeechWidget(this, "speak_and_recognation", [false, true], w)
+-            );
++          widgetsTextMulti.forEach((w) => {
++            SpeechWidget(this, "speak_and_recognation", [false, true], w);
+           });
+         }
+ 
+diff --git a/web_alekpet_nodes/ide_node.js b/web_alekpet_nodes/ide_node.js
+index 59abc4e..a737161 100644
+--- a/web_alekpet_nodes/ide_node.js
++++ b/web_alekpet_nodes/ide_node.js
+@@ -21,6 +21,29 @@ ace.config.set(
+ 
+ const extensionName = "alekpet.IDENode";
+ 
++const CORE_INPUTS = ["language", "pycode", "theme_highlight"];
++const TYPE_LABEL = /^(.*) \[[^\]]*\]$/;
++
++function typeLabel(slot) {
++  const type = slot.type === "*" ? "any" : String(slot.type).toLowerCase();
++  return `${slot.name} [${type}]`;
++}
++
++// Labels each variable slot "name [type]". A label the user set by hand is
++// left alone; only an unset label or one this function wrote is replaced.
++function syncTypeLabels(node) {
++  const slots = [
++    ...(node.inputs ?? []).filter((slot) => !CORE_INPUTS.includes(slot.name)),
++    ...(node.outputs ?? []),
++  ];
++  for (const slot of slots) {
++    if (!slot.label || TYPE_LABEL.exec(slot.label)?.[1] === slot.name) {
++      slot.label = typeLabel(slot);
++    }
++  }
++  node.setDirtyCanvas?.(true, true);
++}
++
+ // IDENode localStorage settings
+ const SyntaxHighlightTheme =
+   localStorage.getItem(`${extensionName}.SyntaxHighlightTheme`) ?? "monokai";
+@@ -142,9 +165,6 @@ app.registerExtension({
+   async beforeRegisterNodeDef(nodeType, nodeData, app) {
+     // --- IDENode
+     if (nodeData.name === "IDENode") {
+-      // Node custom properties
+-      nodeType.prototype.toggleEnabled = true;
+-
+       // Node Created
+       const onNodeCreated = nodeType.prototype.onNodeCreated;
+       nodeType.prototype.onNodeCreated = async function () {
+@@ -179,6 +199,23 @@ app.registerExtension({
+         );
+         update_widget.hidden = true;
+ 
++        // UPDATE switch: a standard toggle widget so it works on the classic
++        // canvas and on Nodes 2.0. Its state stays in node.toggleEnabled (saved
++        // by onSerialize), so it is not part of widgets_values.
++        const update_toggle = this.addWidget(
++          "toggle",
++          "UPDATE",
++          this.toggleEnabled,
++          (v) => {
++            this.toggleEnabled = !!v;
++          },
++          { on: "on", off: "off", serialize: false }
++        );
++        update_toggle.serialize = false;
++        this._updateToggle = update_toggle;
++
++        syncTypeLabels(this);
++
+         // Python run code
+         const executionPyRunHandler = async ({ detail }) => {
+           if (this._destroyed || this._pyProcessing) return;
+@@ -267,113 +304,33 @@ app.registerExtension({
+         onRemoved?.apply(this, arguments);
+       };
+ 
+-      // Node onDrawForeground
+-      const onDrawForeground = nodeType.prototype.onDrawForeground;
+-      nodeType.prototype.onDrawForeground = function (ctx) {
+-        onDrawForeground?.apply?.(this, arguments);
+-
+-        if (this.flags?.collapsed) return r;
+-
+-        if (this?.outputs?.length) {
+-          for (let o = 0; o < this.outputs.length; o++) {
+-            const { name, type } = this.outputs[o];
+-            const colorType = LGraphCanvas.link_type_colors[type.toUpperCase()];
+-            const nameSize = ctx.measureText(name);
+-            const typeSize = ctx.measureText(
+-              `[${type === "*" ? "any" : type.toLowerCase()}]`
+-            );
+-
+-            ctx.fillStyle = colorType === "" ? "#AAA" : colorType;
+-            ctx.font = "12px Arial, sans-serif";
+-            ctx.textAlign = "right";
+-            ctx.fillText(
+-              `[${type === "*" ? "any" : type.toLowerCase()}]`,
+-              this.size[0] - nameSize.width - typeSize.width,
+-              o * 20 + 19
+-            );
+-          }
+-        }
+-
+-        if (this?.inputs?.length) {
+-          const not_showing = ["language", "pycode", "theme_highlight"];
+-          for (let i = 0; i < this.inputs.length; i++) {
+-            const { name, type } = this.inputs[i];
+-            if (not_showing.includes(name)) continue;
+-            const colorType = LGraphCanvas.link_type_colors[type.toUpperCase()];
+-            const nameSize = ctx.measureText(name);
+-            ctx.fillStyle = !colorType || colorType === "" ? "#AAA" : colorType;
+-            ctx.font = "12px Arial, sans-serif";
+-            ctx.textAlign = "left";
+-            ctx.fillText(
+-              `[${type === "*" ? "any" : type.toLowerCase()}]`,
+-              nameSize.width + 25,
+-              i * 20 + 13 * not_showing.length - not_showing.length * 20
+-            );
+-          }
+-        }
+-
+-        // Switch update_node
+-        const x = this.size[0] - 50;
+-        const y = -LiteGraph.NODE_TITLE_HEIGHT + 6;
+-
+-        // Text and badge
+-        ctx.fillStyle = this.toggleEnabled ? "#58AF3E" : "#777";
+-        ctx.beginPath();
+-        ctx.roundRect(x - 65, y - 2, 106, 22, 6);
+-        ctx.fill();
+-
+-        ctx.save();
+-        ctx.fillStyle = this.toggleEnabled ? "#fff" : "#444";
+-        ctx.textAlign = "right";
+-        ctx.textBaseline = "middle";
+-        ctx.fillText("UPDATE", x - 10, y + 10);
+-        ctx.restore();
+-
+-        // background
+-        ctx.fillStyle = this.toggleEnabled ? "#2c8801" : "#444";
+-        ctx.beginPath();
+-        ctx.roundRect(x, y, 36, 18, 9);
+-        ctx.fill();
+-
+-        // circle
+-        ctx.fillStyle = "#fff";
+-        ctx.beginPath();
+-
+-        ctx.arc(this.toggleEnabled ? x + 27 : x + 9, y + 9, 7, 0, Math.PI * 2);
+-
+-        ctx.fill();
+-
+-        // save area
+-        this._toggleBounds = [x, y, 36, 18];
+-      };
+-
++      Object.defineProperty(nodeType.prototype, "toggleEnabled", {
++        configurable: true,
++        get() {
++          return this._toggleEnabled ?? true;
++        },
++        set(value) {
++          this._toggleEnabled = value;
++          if (this._updateToggle) this._updateToggle.value = value;
++        },
++      });
++
++      const onSerialize = nodeType.prototype.onSerialize;
+       nodeType.prototype.onSerialize = function (o) {
++        onSerialize?.apply(this, arguments);
+         o.toggleEnabled = this.toggleEnabled;
+       };
+ 
+-      // Node MouseDown
+-      const onMouseDown = nodeType.prototype.onMouseDown;
+-      nodeType.prototype.onMouseDown = function (e, localPos, graphCanvas) {
+-        if (this._toggleBounds) {
+-          const [x, y, w, h] = this._toggleBounds;
+-
+-          if (
+-            localPos[0] >= x &&
+-            localPos[0] <= x + w &&
+-            localPos[1] >= y &&
+-            localPos[1] <= y + h
+-          ) {
+-            this.toggleEnabled = !this.toggleEnabled;
+-
+-            this.setDirtyCanvas(true, true);
+-            return true;
+-          }
+-        }
+-
+-        if (onMouseDown) {
+-          return onMouseDown.apply(this, arguments);
+-        }
+-      };
++      // Show each slot's type in its label ("name [type]"), which both the
++      // classic canvas and Nodes 2.0 render.
++      for (const callback of ["onInputAdded", "onOutputAdded"]) {
++        const original = nodeType.prototype[callback];
++        nodeType.prototype[callback] = function () {
++          const r = original?.apply(this, arguments);
++          syncTypeLabels(this);
++          return r;
++        };
++      }
+ 
+       // Node Configure
+       const onConfigure = nodeType.prototype.onConfigure;
+@@ -381,6 +338,7 @@ app.registerExtension({
+         onConfigure?.apply(this, arguments);
+ 
+         this.toggleEnabled = node.toggleEnabled ?? true;
++        syncTypeLabels(this);
+ 
+         if (node?.widgets_values?.length) {
+           const widget_code_id = findWidget(
+diff --git a/web_alekpet_nodes/lib/extrasnode/extras_speech_and_recognation_widget.js b/web_alekpet_nodes/lib/extrasnode/extras_speech_and_recognation_widget.js
+index db53e5b..392668f 100644
+--- a/web_alekpet_nodes/lib/extrasnode/extras_speech_and_recognation_widget.js
++++ b/web_alekpet_nodes/lib/extrasnode/extras_speech_and_recognation_widget.js
+@@ -120,31 +120,6 @@ if (!SpeechSynthesis) {
+   console.warn("Your browser does not support: speechSynthesis");
+ }
+ 
+-// Get position speech SpeechRecognition widget
+-function getPostition(ctx, w_width, y, n_height, wInput) {
+-  const MARGIN = 10;
+-
+-  const rect = ctx.canvas.getBoundingClientRect();
+-  const transform = new DOMMatrix()
+-    .scaleSelf(rect.width / ctx.canvas.width, rect.height / ctx.canvas.height)
+-    .multiplySelf(ctx.getTransform())
+-    .translateSelf(MARGIN, MARGIN);
+-  const scale = new DOMMatrix().scaleSelf(transform.a, transform.d);
+-
+-  return {
+-    transformOrigin: "0 0",
+-    transform: scale,
+-    transform: transform,
+-    left: `${transform.a * w_width - 70 * scale.a + rect.left}px`,
+-    top: `${(wInput.last_y - 15) * scale.d + scale.f + rect.top}px`,
+-    maxWidth: `${w_width - MARGIN * 2}px`,
+-    maxHeight: `${n_height - MARGIN * 2}px`,
+-    zIndex: wInput?.inputEl?.style?.zIndex
+-      ? +wInput?.inputEl.style.zIndex + 1
+-      : 20,
+-  };
+-}
+-
+ function getVoiceAndSettings() {
+   const voices = speechSynthesis.getVoices();
+ 
+@@ -206,57 +181,47 @@ const setStylesAllElements = (selector, exclude = null, styles = {}) => {
+ };
+ 
+ function SpeechWidget(node, inputName, inputData, widgetsText) {
+-  const widget = {
+-    type: "speak_and_recognation_type",
+-    name: inputName,
+-    value: inputData,
+-    size: [22, 1],
+-    options: { hideOnZoom: true },
+-    text_element: widgetsText?.inputEl,
+-    draw(ctx, node, widget_width, y, widget_height) {
+-      const hidden = widgetsText?.element?.hidden || widgetsText.hidden;
+-
+-      widget.element.style.display =
+-        hidden || app.canvas.ds.scale < 0.6 ? "none" : "flex";
+-      if (hidden) {
+-        widget.options.onHide?.(widget);
+-      }
+-
+-      if (hidden) {
+-        return;
+-      }
+-
+-      Object.assign(
+-        widget.element.style,
+-        getPostition(ctx, widget_width, y, node.size[1], widgetsText)
+-      );
++  // The text is read and written through the text widget's value, which is
++  // the value both the classic canvas and Nodes 2.0 show and save.
++  const textValue = {
++    get value() {
++      return widgetsText?.value ?? "";
+     },
+-    computeSize(...args) {
+-      return [22, 1];
++    set value(text) {
++      widgetsText.value = text;
++      widgetsText.callback?.(text);
++      node.setDirtyCanvas?.(true, true);
+     },
+-    async callback(v) {
+-      if (widgetsText?.element?.hasAttribute("readonly")) return;
++  };
+ 
+-      widget.value = v ?? inputData ?? [false, true];
++  const isReadOnly = () =>
++    !!(
++      widgetsText?.options?.read_only ||
++      widgetsText?.element?.hasAttribute("readonly")
++    );
+ 
+-      const checkboxSave = widget.element.querySelector(
+-        ".alekpet_extras_node_recognition_save"
+-      );
+-      const checkboxClear = widget.element.querySelector(
+-        ".alekpet_extras_node_recognition_clear"
+-      );
++  let value = inputData ?? [false, true];
++  let widget;
+ 
+-      if (checkboxClear) checkboxClear.checked = widget.value[1] ?? false;
+-      if (checkboxSave) checkboxSave.checked = widget.value[0] ?? false;
+-    },
+-    onRemove() {
+-      widget.element?.remove();
+-    },
+-  };
++  function applyValue(v) {
++    if (isReadOnly()) return;
++
++    value = v ?? inputData ?? [false, true];
++
++    const checkboxSave = element.querySelector(
++      ".alekpet_extras_node_recognition_save"
++    );
++    const checkboxClear = element.querySelector(
++      ".alekpet_extras_node_recognition_clear"
++    );
++
++    if (checkboxClear) checkboxClear.checked = value[1] ?? false;
++    if (checkboxSave) checkboxSave.checked = value[0] ?? false;
++  }
+ 
+   const buttons = [];
+ 
+-  if (speechRect && !widgetsText?.element?.hasAttribute("readonly")) {
++  if (speechRect && !isReadOnly()) {
+     buttons.push(
+       $el("div.alekpet_extras_node_recognition_icon_box", [
+         $el("span.alekpet_extras_node_recognition_aborted", {
+@@ -381,7 +346,7 @@ function SpeechWidget(node, inputName, inputData, widgetsText) {
+               }
+               // end - Record audio
+ 
+-              speechRect.elements = [widget.element, widgetsText.inputEl];
++              speechRect.elements = [widget.element, textValue];
+               info.textContent = "recognition";
+               this.classList.add("alekpet_extras_node_recognition_icon_active");
+               speechRect.start();
+@@ -463,9 +428,9 @@ function SpeechWidget(node, inputName, inputData, widgetsText) {
+                     "input.alekpet_extras_node_speech_recognition_settings_props_input.alekpet_extras_node_speech_recognition_checkbox.alekpet_extras_node_recognition_save",
+                     {
+                       type: "checkbox",
+-                      checked: widget.value[0] ?? false,
++                      checked: value[0] ?? false,
+                       onchange: (e) =>
+-                        widget?.callback([!!e.target.checked, widget.value[1]]),
++                        applyValue([!!e.target.checked, value[1]]),
+                     }
+                   ),
+                 ]
+@@ -484,9 +449,9 @@ function SpeechWidget(node, inputName, inputData, widgetsText) {
+                     "input.alekpet_extras_node_speech_recognition_settings_props_input.alekpet_extras_node_speech_recognition_checkbox.alekpet_extras_node_recognition_clear",
+                     {
+                       type: "checkbox",
+-                      checked: widget.value[1] ?? true,
++                      checked: value[1] ?? true,
+                       onchange: (e) =>
+-                        widget?.callback([widget.value[0], !!e.target.checked]),
++                        applyValue([value[0], !!e.target.checked]),
+                     }
+                   ),
+                 ]
+@@ -594,7 +559,7 @@ function SpeechWidget(node, inputName, inputData, widgetsText) {
+             }
+ 
+             // Start playing text
+-            const text = widgetsText?.element?.value;
++            const text = textValue.value;
+             if (text.trim() !== "") {
+               const utterance = speakSynthesisUtterance(text, {
+                 onend: (e) => {
+@@ -642,9 +607,10 @@ function SpeechWidget(node, inputName, inputData, widgetsText) {
+     );
+   }
+ 
+-  widget.element = $el(
++  const element = $el(
+     "div.alekpet_extras_node_speechrecognition_box",
+-    { style: { display: "none" } },
++    // Laid out by the frontend as a DOM widget row, so not absolute.
++    { style: { position: "relative", marginLeft: "auto" } },
+     [
+       $el("div.alekpet_extras_node_speechrecognition_row", [...buttons]),
+       $el("div.alekpet_extras_node_info", [
+@@ -656,27 +622,13 @@ function SpeechWidget(node, inputName, inputData, widgetsText) {
+     ]
+   );
+ 
+-  const collapse = node.collapse;
+-  node.collapse = function () {
+-    collapse.apply(this, arguments);
+-    if (this.flags?.collapsed) {
+-      widget.element.hidden = true;
+-      widget.element.style.display = "none";
+-    }
+-    widget.element.dataset.collapsed = this.flags?.collapsed ? "true" : "false";
+-  };
+-
+-  const onRemovedOrig = node.onRemoved;
+-  node.onRemoved = function () {
+-    node?.widgets?.forEach((w) => {
+-      if (w.type === "speak_and_recognation_type") {
+-        w?.onRemove();
+-      }
+-    });
+-    onRemovedOrig?.apply(node, arguments);
+-  };
+-
+-  document.body.appendChild(widget.element);
++  widget = node.addDOMWidget(inputName, "speak_and_recognation_type", element, {
++    hideOnZoom: true,
++    getValue: () => value,
++    setValue: (v) => applyValue(v),
++    getMinHeight: () => 28,
++  });
++  widget.callback = applyValue;
+ 
+   return widget;
+ }

@@ -1,0 +1,2 @@
+609f3afaa74b2f88ef9ce8d939626065e3247469
+https://github.com/pythongosssss/ComfyUI-Custom-Scripts

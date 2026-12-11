@@ -1,0 +1,117 @@
+From 48422feca9cdccf2c57dbba89e4c49d6712b3c93 Mon Sep 17 00:00:00 2001
+From: Comfy Compatibility <compat@comfy.org>
+Date: Thu, 10 Dec 2026 01:19:43 -0800
+Subject: [PATCH 3/5] Move a Tetris piece only after its board is clicked
+
+Tetris acted on every arrow keydown on the page, so arrows typed in a
+text field or used anywhere else in ComfyUI also moved the piece, and
+every Tetris node moved at once. A primary-button press on a game's
+widget now makes it the active game. Only the game pressed last gets
+keys, and removing it leaves no game active. Keys typed into an input,
+textarea, select or contenteditable element are ignored. An arrow key
+the game acts on is prevented; any other key is left alone. The piece
+still falls without a press.
+
+The rule lives in canvas_game.js, so every game made with the helper
+follows it.
+---
+ web/nodes/games/FL_TetrisGame.js |  6 ++++--
+ web/nodes/games/canvas_game.js   | 24 +++++++++++++++++++-----
+ 2 files changed, 23 insertions(+), 7 deletions(-)
+
+diff --git a/web/nodes/games/FL_TetrisGame.js b/web/nodes/games/FL_TetrisGame.js
+index 51cd7e7..5f39c49 100644
+--- a/web/nodes/games/FL_TetrisGame.js
++++ b/web/nodes/games/FL_TetrisGame.js
+@@ -15,6 +15,7 @@ function addTetrisGame(node) {
+     const PADDING = 10;
+     const BORDER_WIDTH = 2;
+     const MIN_GRID = 8;
++    const ARROW_KEYS = [37, 38, 39, 40];
+     let fieldWidth, fieldHeight, boardWidth, boardHeight, grid, tetrominoSequence, playfield, tetrominos, colors;
+     let count, tetromino, gameOver;
+ 
+@@ -193,7 +194,7 @@ function addTetrisGame(node) {
+     }
+ 
+     function handleKeyDown(e) {
+-        if (gameOver) return;
++        if (gameOver || !ARROW_KEYS.includes(e.which)) return false;
+ 
+         if (e.which === 37 || e.which === 39) {
+             const col = e.which === 37 ? tetromino.col - 1 : tetromino.col + 1;
+@@ -214,10 +215,11 @@ function addTetrisGame(node) {
+             if (!isValidMove(tetromino.matrix, row, tetromino.col)) {
+                 tetromino.row = row - 1;
+                 placeTetromino();
+-                return;
++                return true;
+             }
+             tetromino.row = row;
+         }
++        return true;
+     }
+ 
+     addCanvasGame(node, {
+diff --git a/web/nodes/games/canvas_game.js b/web/nodes/games/canvas_game.js
+index 212c13b..8e05ff7 100644
+--- a/web/nodes/games/canvas_game.js
++++ b/web/nodes/games/canvas_game.js
+@@ -1,11 +1,21 @@
+ const STEP_MS = 1000 / 60;
+ const MAX_LAG_MS = STEP_MS * 4;
++const EDITABLE = "input, textarea, select";
++
++let activeNode = null;
++
++function isTypedIntoEditable(event) {
++    const target = event.target;
++    return Boolean(target?.isContentEditable || target?.closest?.(EDITABLE));
++}
+ 
+ /**
+  * Adds `game` to `node` as a canvas widget that fills the rest of the node, inset by `game.padding`.
+- * While the node is in a graph, the game steps 60 times a second and gets `keydown` from the document.
+- * A primary-button press inside the field calls `press` and starts a hold: `drag` follows the pointer
+- * until the button is released, the pointer is cancelled or a move arrives with no button held.
++ * While the node is in a graph, the game steps 60 times a second. A primary-button press on the widget
++ * makes it the active game; only the active game gets `keydown` events that are not typed into an
++ * editable element, and an event its `keydown` returns true for is prevented.
++ * A primary-button press inside the field also calls `press` and starts a hold: `drag` follows the
++ * pointer until the button is released, the pointer is cancelled or a move arrives with no button held.
+  */
+ export function addCanvasGame(node, game) {
+     let field = null;
+@@ -29,7 +39,8 @@ export function addCanvasGame(node, game) {
+     }
+ 
+     function onKeyDown(event) {
+-        if (field) game.keydown(event);
++        if (!field || activeNode !== node || isTypedIntoEditable(event)) return;
++        if (game.keydown(event)) event.preventDefault();
+     }
+ 
+     function start() {
+@@ -45,6 +56,7 @@ export function addCanvasGame(node, game) {
+         cancelAnimationFrame(frame);
+         frame = null;
+         document.removeEventListener("keydown", onKeyDown);
++        if (activeNode === node) activeNode = null;
+         endHold();
+     }
+ 
+@@ -84,8 +96,10 @@ export function addCanvasGame(node, game) {
+             const y = pos[1] - field.y;
+             if (event.type === "pointerdown") {
+                 endHold();
++                if (event.button !== 0) return false;
++                activeNode = node;
+                 const inside = x >= 0 && x <= field.width && y >= 0 && y <= field.height;
+-                if (event.button !== 0 || !game.press || !inside) return false;
++                if (!game.press || !inside) return false;
+                 holding = true;
+                 game.press(x, y);
+                 return true;
+-- 
+2.50.1 (Apple Git-155)
+

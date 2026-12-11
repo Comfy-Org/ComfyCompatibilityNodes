@@ -1,0 +1,2 @@
+c5392aa23762a440834c056c3e22cf99ccf52703
+/Users/ben/popbot/workspaces/comfyui-frontend/comfyui-frontend-nodes2-acceptance/temp/nodes2-acceptance/packs/custom_nodes/comfyui-mixlab-nodes

@@ -1,0 +1,2 @@
+33df2097ed893156a8e2465a0eade094b0316240
+/Users/ben/popbot/workspaces/comfyui-frontend/comfyui-frontend-nodes2-acceptance/temp/nodes2-acceptance/packs/custom_nodes/ComfyUI-Impact-Pack

@@ -1,0 +1,2 @@
+ffc99037eea8eac4d4ad20bb72a12a87740279a9
+/Users/ben/popbot/workspaces/comfyui-frontend/comfyui-frontend-nodes2-acceptance/temp/nodes2-acceptance/packs/custom_nodes/cg-use-everywhere

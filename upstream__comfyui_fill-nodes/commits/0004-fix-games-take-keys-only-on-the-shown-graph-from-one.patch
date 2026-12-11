@@ -1,0 +1,218 @@
+From 266b0eebf3c9da43e567766d673ecbaeb9fb32ab Mon Sep 17 00:00:00 2001
+From: Comfy Compatibility <compat@comfy.org>
+Date: Thu, 10 Dec 2026 15:09:15 -0800
+Subject: [PATCH 4/5] fix: games take keys only on the shown graph, from one
+ active game, and redraw only while drawn
+
+canvas_game.js:
+- A board pressed in a workflow tab that is no longer shown, or in a
+  subgraph the user has left, kept taking arrow keys. A game now acts
+  on a key only while its graph has a canvas attached.
+- The active game was module state, so the copy of canvas_game.js
+  that ComfyCompatibilityNodes ships kept a second one. A press now
+  dispatches a fill-nodes-canvas-game-activate event on document,
+  which every running game clears its own flag on.
+- A keydown another handler already prevented, such as an arrow in an
+  open dropdown, is left alone.
+- The loop asks for a canvas redraw only if the field was drawn since
+  the previous frame, so an offscreen or collapsed game no longer
+  redraws the canvas every frame.
+- The lag cap is kept in steps, so a stalled loop catches up exactly
+  4 steps instead of 3.
+- An unused release hook, a start branch the host never reaches, and
+  guards no caller needs are removed, and the JSDoc is two lines.
+
+FL_BulletHell.js: drawGame no longer carries the section comments.
+---
+ web/nodes/games/FL_BulletHell.js |  7 ---
+ web/nodes/games/canvas_game.js   | 74 +++++++++++++++-----------------
+ 2 files changed, 35 insertions(+), 46 deletions(-)
+
+diff --git a/web/nodes/games/FL_BulletHell.js b/web/nodes/games/FL_BulletHell.js
+index b1d9392..59f2fa3 100644
+--- a/web/nodes/games/FL_BulletHell.js
++++ b/web/nodes/games/FL_BulletHell.js
+@@ -68,26 +68,21 @@ function addBulletHellGame(node) {
+     }
+ 
+     function drawGame(ctx) {
+-        // Clear the game area
+         ctx.fillStyle = 'black';
+         ctx.fillRect(0, 0, gameWidth, gameHeight);
+ 
+-        // Flash effect
+         if (flashTimer > 0) {
+             ctx.fillStyle = `rgba(255, 255, 255, ${flashTimer / 10})`;
+             ctx.fillRect(0, 0, gameWidth, gameHeight);
+             flashTimer--;
+         }
+ 
+-        // Draw ship
+         drawArrow(ctx, ship.x, ship.y, ship.size, ship.angle, 'lime');
+ 
+-        // Draw enemies
+         enemies.forEach(enemy => {
+             drawArrow(ctx, enemy.x, enemy.y, enemy.size, enemy.angle, 'red');
+         });
+ 
+-        // Draw player bullets
+         ctx.fillStyle = 'cyan';
+         playerBullets.forEach(bullet => {
+             ctx.beginPath();
+@@ -95,7 +90,6 @@ function addBulletHellGame(node) {
+             ctx.fill();
+         });
+ 
+-        // Draw enemy bullets
+         ctx.fillStyle = 'yellow';
+         enemyBullets.forEach(bullet => {
+             ctx.beginPath();
+@@ -103,7 +97,6 @@ function addBulletHellGame(node) {
+             ctx.fill();
+         });
+ 
+-        // Draw score, lives, and level
+         ctx.fillStyle = 'white';
+         ctx.font = `${Math.max(12, gameHeight * 0.05)}px Arial`;
+         ctx.fillText(`Score: ${score}`, 10, 20);
+diff --git a/web/nodes/games/canvas_game.js b/web/nodes/games/canvas_game.js
+index 8e05ff7..3c1302e 100644
+--- a/web/nodes/games/canvas_game.js
++++ b/web/nodes/games/canvas_game.js
+@@ -1,63 +1,60 @@
+-const STEP_MS = 1000 / 60;
+-const MAX_LAG_MS = STEP_MS * 4;
++const STEPS_PER_MS = 60 / 1000;
++const MAX_LAG_STEPS = 4;
+ const EDITABLE = "input, textarea, select";
+-
+-let activeNode = null;
++const ACTIVATE = "fill-nodes-canvas-game-activate";
+ 
+ function isTypedIntoEditable(event) {
+     const target = event.target;
+     return Boolean(target?.isContentEditable || target?.closest?.(EDITABLE));
+ }
+ 
+-/**
+- * Adds `game` to `node` as a canvas widget that fills the rest of the node, inset by `game.padding`.
+- * While the node is in a graph, the game steps 60 times a second. A primary-button press on the widget
+- * makes it the active game; only the active game gets `keydown` events that are not typed into an
+- * editable element, and an event its `keydown` returns true for is prevented.
+- * A primary-button press inside the field also calls `press` and starts a hold: `drag` follows the
+- * pointer until the button is released, the pointer is cancelled or a move arrives with no button held.
+- */
++function isOnCanvas(node) {
++    return Boolean(node.graph.list_of_graphcanvas?.length);
++}
++
++/** Adds `game` to `node` as one canvas widget that steps while the node is in a graph.
++ * Keys go only to the game pressed last, while its graph is on the canvas. */
+ export function addCanvasGame(node, game) {
+     let field = null;
++    let drawn = false;
+     let holding = false;
+-    let frame = null;
+-    let lastTime = null;
+-    let lag = 0;
+-
+-    function endHold() {
+-        if (!holding) return;
+-        holding = false;
+-        game.release?.();
+-    }
++    let active = false;
++    let frame;
++    let lastTime;
++    let lag;
+ 
+     function tick(time) {
+         frame = requestAnimationFrame(tick);
+-        lag = Math.min(lag + time - (lastTime ?? time), MAX_LAG_MS);
++        lag = Math.min(lag + (time - (lastTime ?? time)) * STEPS_PER_MS, MAX_LAG_STEPS);
+         lastTime = time;
+-        for (; field && lag >= STEP_MS; lag -= STEP_MS) game.step();
+-        node.setDirtyCanvas(true, false);
++        for (; field && lag >= 1; lag -= 1) game.step();
++        if (drawn) node.setDirtyCanvas(true, false);
++        drawn = false;
+     }
+ 
+     function onKeyDown(event) {
+-        if (!field || activeNode !== node || isTypedIntoEditable(event)) return;
++        if (event.defaultPrevented || !active || !isOnCanvas(node) || isTypedIntoEditable(event)) return;
+         if (game.keydown(event)) event.preventDefault();
+     }
+ 
++    function deactivate() {
++        active = false;
++    }
++
+     function start() {
+-        if (frame !== null) return;
+         lastTime = null;
+         lag = 0;
+         frame = requestAnimationFrame(tick);
++        document.addEventListener(ACTIVATE, deactivate);
+         if (game.keydown) document.addEventListener("keydown", onKeyDown);
+     }
+ 
+     function stop() {
+-        if (frame === null) return;
+         cancelAnimationFrame(frame);
+-        frame = null;
++        document.removeEventListener(ACTIVATE, deactivate);
+         document.removeEventListener("keydown", onKeyDown);
+-        if (activeNode === node) activeNode = null;
+-        endHold();
++        active = false;
++        holding = false;
+     }
+ 
+     const { onAdded, onRemoved } = node;
+@@ -78,12 +75,12 @@ export function addCanvasGame(node, game) {
+         computeLayoutSize() {
+             return { minWidth, minHeight };
+         },
+-        draw(ctx, _node, width, y, height) {
+-            const rowHeight = Math.max(this.computedHeight ?? 0, height, minHeight);
++        draw(ctx, _node, width, y) {
+             const fieldWidth = width - game.padding * 2;
+-            const fieldHeight = rowHeight - game.padding * 2;
++            const fieldHeight = Math.max(this.computedHeight ?? 0, minHeight) - game.padding * 2;
+             if (fieldWidth !== field?.width || fieldHeight !== field?.height) game.resize(fieldWidth, fieldHeight);
+             field = { x: game.padding, y: y + game.padding, width: fieldWidth, height: fieldHeight };
++            drawn = true;
+ 
+             ctx.save();
+             ctx.translate(field.x, field.y);
+@@ -95,9 +92,10 @@ export function addCanvasGame(node, game) {
+             const x = pos[0] - field.x;
+             const y = pos[1] - field.y;
+             if (event.type === "pointerdown") {
+-                endHold();
++                holding = false;
+                 if (event.button !== 0) return false;
+-                activeNode = node;
++                document.dispatchEvent(new Event(ACTIVATE));
++                active = true;
+                 const inside = x >= 0 && x <= field.width && y >= 0 && y <= field.height;
+                 if (!game.press || !inside) return false;
+                 holding = true;
+@@ -105,11 +103,9 @@ export function addCanvasGame(node, game) {
+                 return true;
+             }
+             if (!holding) return false;
+-            if (event.type === "pointermove" && event.buttons !== 0) game.drag?.(x, y);
+-            else endHold();
++            if (event.type === "pointermove" && event.buttons !== 0) game.drag(x, y);
++            else holding = false;
+             return true;
+         }
+     });
+-
+-    if (node.graph) start();
+ }
+-- 
+2.50.1 (Apple Git-155)
+

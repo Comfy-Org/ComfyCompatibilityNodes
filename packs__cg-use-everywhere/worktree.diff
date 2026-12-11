@@ -1,0 +1,12 @@
+diff --git a/js/ue_nodes2.js b/js/ue_nodes2.js
+index 658858b..0a578b2 100644
+--- a/js/ue_nodes2.js
++++ b/js/ue_nodes2.js
+@@ -38,6 +38,7 @@ export function addMouseEvents(node) {
+     element.addEventListener("click", (e) => {
+         if (e.detail==2) {
+             if (header?.contains(e.target)) return; 
++            if (e.target?.closest?.('.lg-slot, .lg-node-widget')) return;
+             if (node_can_broadcast(node)) {
+                 edit_restrictions(node)
+             } 

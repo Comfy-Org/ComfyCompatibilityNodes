@@ -1,0 +1,170 @@
+diff --git a/__init__.py b/__init__.py
+index ae43dd2..d73c9f5 100644
+--- a/__init__.py
++++ b/__init__.py
+@@ -2,24 +2,21 @@ import importlib.util
+ import glob
+ import os
+ import sys
+-from .pysssss import init, get_ext_dir
+ 
+ NODE_CLASS_MAPPINGS = {}
+ NODE_DISPLAY_NAME_MAPPINGS = {}
+ 
+-if init():
+-    py = get_ext_dir("py")
+-    files = glob.glob(os.path.join(py, "*.py"), recursive=False)
+-    for file in files:
+-        name = os.path.splitext(file)[0]
+-        spec = importlib.util.spec_from_file_location(name, file)
+-        module = importlib.util.module_from_spec(spec)
+-        sys.modules[name] = module
+-        spec.loader.exec_module(module)
+-        if hasattr(module, "NODE_CLASS_MAPPINGS") and getattr(module, "NODE_CLASS_MAPPINGS") is not None:
+-            NODE_CLASS_MAPPINGS.update(module.NODE_CLASS_MAPPINGS)
+-            if hasattr(module, "NODE_DISPLAY_NAME_MAPPINGS") and getattr(module, "NODE_DISPLAY_NAME_MAPPINGS") is not None:
+-                NODE_DISPLAY_NAME_MAPPINGS.update(module.NODE_DISPLAY_NAME_MAPPINGS)
++_py = os.path.join(os.path.dirname(os.path.abspath(__file__)), "py")
++for _file in glob.glob(os.path.join(_py, "*.py")):
++    _name = os.path.splitext(_file)[0]
++    _spec = importlib.util.spec_from_file_location(_name, _file)
++    _module = importlib.util.module_from_spec(_spec)
++    sys.modules[_name] = _module
++    _spec.loader.exec_module(_module)
++    if getattr(_module, "NODE_CLASS_MAPPINGS", None) is not None:
++        NODE_CLASS_MAPPINGS.update(_module.NODE_CLASS_MAPPINGS)
++        if getattr(_module, "NODE_DISPLAY_NAME_MAPPINGS", None) is not None:
++            NODE_DISPLAY_NAME_MAPPINGS.update(_module.NODE_DISPLAY_NAME_MAPPINGS)
+ 
+ WEB_DIRECTORY = "./web"
+ __all__ = ["NODE_CLASS_MAPPINGS", "NODE_DISPLAY_NAME_MAPPINGS", "WEB_DIRECTORY"]
+diff --git a/web/js/mathExpression.js b/web/js/mathExpression.js
+index d0dde50..0bbe6bb 100644
+--- a/web/js/mathExpression.js
++++ b/web/js/mathExpression.js
+@@ -13,30 +13,34 @@ app.registerExtension({
+ 	},
+ 	beforeRegisterNodeDef(nodeType) {
+ 		if (nodeType.comfyClass === "MathExpression|pysssss") {
+-			const onDrawForeground = nodeType.prototype.onDrawForeground;
+-
++			const onNodeCreated = nodeType.prototype.onNodeCreated;
+ 			nodeType.prototype.onNodeCreated = function() {
++				const r = onNodeCreated?.apply(this, arguments);
+ 				// These are typed as any to bypass backend validation
+ 				// update frontend to restrict types
+ 				for(const input of this.inputs) {
+ 					input.type = "INT,FLOAT,IMAGE,LATENT";
+ 				}
+-			}
+ 
+-			nodeType.prototype.onDrawForeground = function (ctx) {
+-				const r = onDrawForeground?.apply?.(this, arguments);
++				const result = document.createElement("div");
++				result.className = "pysssss-math-result";
++				result.style.cssText = "font:bold 12px sans-serif;color:dodgerblue;text-align:right;min-height:16px;line-height:16px;padding:0 5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;";
++				const widget = this.addDOMWidget("result", "pysssss.math_result", result, {
++					serialize: false,
++					hideOnZoom: false,
++					getMinHeight: () => 16,
++				});
++				widget.serialize = false;
++				this.pysssssMathResult = result;
++				return r;
++			};
+ 
+-				const v = app.nodeOutputs?.[this.id + ""];
+-				if (!this.flags.collapsed && v) {
+-					const text = v.value[0] + "";
+-					ctx.save();
+-					ctx.font = "bold 12px sans-serif";
+-					ctx.fillStyle = "dodgerblue";
+-					const sz = ctx.measureText(text);
+-					ctx.fillText(text, this.size[0] - sz.width - 5, LiteGraph.NODE_SLOT_HEIGHT * 3);
+-					ctx.restore();
++			const onExecuted = nodeType.prototype.onExecuted;
++			nodeType.prototype.onExecuted = function (message) {
++				const r = onExecuted?.apply(this, arguments);
++				if (this.pysssssMathResult && message?.value?.length) {
++					this.pysssssMathResult.textContent = message.value[0] + "";
+ 				}
+-
+ 				return r;
+ 			};
+ 		}
+diff --git a/web/js/presetText.js b/web/js/presetText.js
+index 472f11b..f48cc2e 100644
+--- a/web/js/presetText.js
++++ b/web/js/presetText.js
+@@ -6,6 +6,17 @@ import { app } from "../../../scripts/app.js";
+ let replaceRegex;
+ const id = "pysssss.PresetText.Presets";
+ const MISSING = Symbol();
++const ORIGINAL_BGCOLOR = Symbol();
++
++function markMissing(node, missing) {
++	if (missing && LiteGraph.vueNodesMode && !(ORIGINAL_BGCOLOR in node)) {
++		node[ORIGINAL_BGCOLOR] = node.bgcolor;
++		node.bgcolor = "red";
++	} else if (!missing && ORIGINAL_BGCOLOR in node) {
++		node.bgcolor = node[ORIGINAL_BGCOLOR];
++		delete node[ORIGINAL_BGCOLOR];
++	}
++}
+ 
+ const getPresets = () => {
+ 	let items;
+@@ -68,6 +79,12 @@ app.registerExtension({
+ 				super();
+ 				this.title = "Preset Text 🐍";
+ 				this.isVirtualNode = true;
++				this.onSerialize = function (o) {
++					if (ORIGINAL_BGCOLOR in this) {
++						if (this[ORIGINAL_BGCOLOR] === undefined) delete o.bgcolor;
++						else o.bgcolor = this[ORIGINAL_BGCOLOR];
++					}
++				};
+ 				this.serialize_widgets = true;
+ 				this.addOutput("text", "STRING");
+ 
+@@ -170,11 +187,13 @@ app.registerExtension({
+ 								const preset = presets.find((p) => p.name === widget.value);
+ 								if (!preset) {
+ 									this[MISSING] = true;
++									markMissing(this, true);
+ 									app.graph.setDirtyCanvas(true, true);
+ 									const msg = `Preset text '${widget.value}' not found. Please fix this and queue again.`;
+ 									throw new Error(msg);
+ 								}
+ 								delete this[MISSING];
++								markMissing(this, false);
+ 								w.value = preset.value;
+ 							}
+ 						}
+diff --git a/web/js/workflowImage.js b/web/js/workflowImage.js
+index ff19c6a..2cba331 100644
+--- a/web/js/workflowImage.js
++++ b/web/js/workflowImage.js
+@@ -612,7 +612,21 @@ app.registerExtension({
+ 							{
+ 								content: "Export",
+ 								submenu: {
+-									options: formats.flatMap((f) => [
++									// Nodes 2.0 nodes are page elements that a canvas repaint
++									// cannot capture, so there the core exporter (which renders
++									// the node elements) is used for png.
++									options: LiteGraph.vueNodesMode ? [
++										{
++											content: "png",
++											callback: () => {
++												app.extensionManager.command.execute("Comfy.ExportWorkflowImage");
++											},
++										},
++										{
++											content: "svg and images without the embedded workflow need the classic node renderer",
++											disabled: true,
++										},
++									] : formats.flatMap((f) => [
+ 										{
+ 											content: f.name.replace("WorkflowImage", "").toLocaleLowerCase(),
+ 											callback: () => {

@@ -1,0 +1,131 @@
+diff --git a/web/javascript/image_mixlab.js b/web/javascript/image_mixlab.js
+index 94335f7..6edcd1c 100644
+--- a/web/javascript/image_mixlab.js
++++ b/web/javascript/image_mixlab.js
+@@ -343,20 +343,19 @@ app.registerExtension({
+         const uploadWidget = this.widgets.filter(w => w.name == 'upload')[0]
+         // console.log('SvgImage nodeData',await uploadWidget.serializeValue())
+ 
+-        const widget = {
+-          type: 'div',
+-          name: 'upload-preview',
+-          draw (ctx, node, widget_width, y, widget_height) {
+-            Object.assign(
+-              this.div.style,
+-              get_position_style(ctx, widget_width, 44, node.size[1], 60)
+-            )
+-          }
+-        }
+-
+-        widget.div = $el('div', {})
+-
+-        document.body.appendChild(widget.div)
++        uploadWidget.hidden = true
++        const widget = this.addDOMWidget(
++          'upload-preview',
++          'div',
++          $el('div', {
++            style: {
++              display: 'flex',
++              flexDirection: 'column',
++              justifyContent: 'flex-start'
++            }
++          }),
++          { getMinHeight: () => 88 }
++        )
+ 
+         const inputDiv = (key, placeholder, svgContainer) => {
+           let div = document.createElement('div')
+@@ -428,17 +427,8 @@ app.registerExtension({
+ 
+         let upload = inputDiv('_mixlab_svg_image', 'Svg', svg)
+ 
+-        widget.div.appendChild(upload)
+-        widget.div.appendChild(svg)
+-        this.addCustomWidget(widget)
+-
+-        const onRemoved = this.onRemoved
+-        this.onRemoved = () => {
+-          upload.remove()
+-          svg.remove()
+-          widget.div.remove()
+-          return onRemoved?.()
+-        }
++        widget.element.appendChild(upload)
++        widget.element.appendChild(svg)
+ 
+         if (this.onResize) {
+           this.onResize(this.size)
+@@ -472,8 +462,8 @@ app.registerExtension({
+       svgElement.style = `width: 90%;padding: 5%;height:auto`
+       // 将提取的SVG元素显示在页面上
+ 
+-      widget.div.querySelector('.preview').innerHTML = ''
+-      widget.div.querySelector('.preview').appendChild(svgElement)
++      widget.element.querySelector('.preview').innerHTML = ''
++      widget.element.querySelector('.preview').appendChild(svgElement)
+ 
+       const uploadWidget = node.widgets.filter(w => w.name == 'upload')[0]
+       uploadWidget.value = await uploadWidget.serializeValue()
+diff --git a/web/javascript/layer_mixlab.js b/web/javascript/layer_mixlab.js
+index 2a84cb2..76f335e 100644
+--- a/web/javascript/layer_mixlab.js
++++ b/web/javascript/layer_mixlab.js
+@@ -904,21 +904,14 @@ app.registerExtension({
+ 
+         const grids_widget = this.widgets.filter(w => w.name == 'grids')[0]
+ 
+-        const widget = {
+-          type: 'div',
+-          name: 'upload',
+-          draw (ctx, node, widget_width, y, widget_height) {
+-            Object.assign(
+-              this.div.style,
+-              get_position_style(ctx, widget_width, y, node.size[1]),
+-              {
+-                justifyContent: 'flex-start'
+-              }
+-            )
+-          }
+-        }
+-
+-        widget.div = $el('div', {})
++        const widget = this.addDOMWidget(
++          'upload',
++          'div',
++          $el('div', {
++            style: { display: 'flex', justifyContent: 'flex-start' }
++          }),
++          { getMinHeight: () => 36 }
++        )
+ 
+         const addBtn = document.createElement('button')
+         addBtn.innerText = 'Add Box'
+@@ -1025,11 +1018,9 @@ app.registerExtension({
+           })
+         })
+ 
+-        widget.div.appendChild(addBtn)
+-        widget.div.appendChild(vbtn)
+-        widget.div.appendChild(btn)
+-        document.body.appendChild(widget.div)
+-        this.addCustomWidget(widget)
++        widget.element.appendChild(addBtn)
++        widget.element.appendChild(vbtn)
++        widget.element.appendChild(btn)
+ 
+         const onExecuted = nodeType.prototype.onExecuted
+         nodeType.prototype.onExecuted = function (message) {
+@@ -1049,12 +1040,6 @@ app.registerExtension({
+           return r
+         }
+ 
+-        const onRemoved = this.onRemoved
+-        this.onRemoved = () => {
+-          widget.div.remove()
+-          return onRemoved?.()
+-        }
+-
+         if (this.onResize) {
+           this.onResize(this.size)
+         }

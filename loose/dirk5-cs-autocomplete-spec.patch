@@ -1,0 +1,12 @@
+--- a/browser_tests/tests/nodes2Acceptance/packs.customScripts.spec.ts	2026-12-08 11:56:06
++++ b/browser_tests/tests/nodes2Acceptance/packs.customScripts.spec.ts	2026-12-08 11:56:06
+@@ -104,6 +104,9 @@
+         await expect(
+           comfyPage.page
+             .locator('.pysssss-autocomplete')
++            .or(
++              comfyPage.page.getByRole('listbox', { name: 'Prompt suggestions' })
++            )
+             .filter({ hasText: 'embedding:' })
+         ).toBeVisible()
+       })

@@ -1,0 +1,2 @@
+fd40291c7a48e61bc33900d63932cd7e241c9415
+https://github.com/diodiogod/TTS-Audio-Suite
