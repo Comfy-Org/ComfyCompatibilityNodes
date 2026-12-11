@@ -1,12 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { mkdtempSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
-
-import { globalExtension, importPackScript, scopedExtension } from '../../web/compatExtension.js'
+import { globalExtension, scopedExtension } from '../../web/compatExtension.js'
 
 const calls = []
 const extension = scopedExtension({
@@ -375,29 +370,4 @@ test('refuses a global module without detection, with other hooks or with a fixe
     /h needs a target function/
   )
   assert.throws(global({ widgetAugmentations: [{ ...hint, target: () => true }] }), /needs a non-empty string id/)
-})
-
-test('imports a pack script only from the one folder that serves it', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'pack-script-'))
-  writeFileSync(join(root, 'words.mjs'), 'export const words = ["embedding:"]\n')
-  function api(scripts) {
-    return {
-      getExtensions: async () => scripts,
-      fileURL: (path) => `${pathToFileURL(join(root, 'words.mjs')).href}?${encodeURIComponent(path)}`
-    }
-  }
-  const pack = ['/extensions/Pack/js/entry.js', '/extensions/Pack/js/words.js']
-  const loaded = await importPackScript(api(pack), 'js/entry.js', 'js/words.js')
-  assert.deepEqual(loaded.words, ['embedding:'])
-  const fork = ['/extensions/Fork/js/entry.js', '/extensions/Fork/js/words.js']
-  assert.equal(await importPackScript(api([...pack, ...fork]), 'js/entry.js', 'js/words.js'), undefined)
-  assert.equal(await importPackScript(api(['/extensions/Pack/js/entry.js']), 'js/entry.js', 'js/words.js'), undefined)
-  assert.equal(
-    await importPackScript(
-      api(['/extensions/Pack/sub/js/entry.js', '/extensions/Pack/sub/js/words.js']),
-      'js/entry.js',
-      'js/words.js'
-    ),
-    undefined
-  )
 })

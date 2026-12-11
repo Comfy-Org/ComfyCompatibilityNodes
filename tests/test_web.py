@@ -485,6 +485,22 @@ def test_a_global_module_must_be_listed_in_readme_and_registered_for_its_pack(tm
     assert approved_global_modules("## Layout\n- `web/global/pack-a.js`\n") == set()
 
 
+def test_a_global_module_reaches_its_original_only_as_a_stand_in_may(tmp_path):
+    (tmp_path / GLOBAL).mkdir()
+    (tmp_path / GLOBAL / "pack-a.js").write_text(
+        "import { originalModule } from '../compatExtension.js'\n"
+        "export const early = await originalModule('pack-a', 'utils.js')\n"
+        "export function other() {\n  return originalModule('pack-b', 'utils.js')\n}\n"
+        "export function computed(path) {\n  return import(path)\n}\n",
+        encoding="utf-8",
+    )
+    assert web_problems(tmp_path, {}, {"pack-a"}) == [
+        f"global/pack-a.js: {COMPUTED_IMPORT}",
+        "global/pack-a.js: calls originalModule() when it loads; call it inside a hook",
+        "global/pack-a.js: originalModule must take 'pack-a', this folder's pack id, as its first argument",
+    ]
+
+
 def test_shared_files_that_run_code_or_reach_a_pack_are_reported(tmp_path):
     (tmp_path / HELPER).write_text("", encoding="utf-8")
     shared = tmp_path / SHARED

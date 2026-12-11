@@ -162,22 +162,6 @@ export function globalExtension({ pack, name, detect, widgetAugmentations, ...ho
   })
 }
 
-const PACK_FOLDER = /^\/extensions\/[^/]+\/$/
-
-/**
- * Imports `path` from the one pack folder ComfyUI serves that also serves `entry`, at the URL the frontend loads it
- * from, so the caller shares that pack's module. Resolves undefined when no folder, or more than one, serves both;
- * rejects when the listing or the import fails.
- */
-export async function importPackScript(api, entry, path) {
-  const scripts = await api.getExtensions()
-  const folders = scripts
-    .filter((script) => script.endsWith(`/${entry}`))
-    .map((script) => script.slice(0, -entry.length))
-    .filter((folder) => PACK_FOLDER.test(folder) && scripts.includes(folder + path))
-  return folders.length === 1 ? import(api.fileURL(folders[0] + path)) : undefined
-}
-
 const SCHEME = /^[a-z][a-z\d+.-]*:/i
 const EXTENSION_ENTRY = /^\/extensions\/([^/]+)\/(.+)$/
 const COMFY_OWN_PATH = /^(?:extensions|api|internal|scripts)\//

@@ -29,8 +29,8 @@ compat/<pack id>/        one folder per original pack: its registry id (cnr_id),
   upstream.patch         the fix for the original pack, against Upstream.base_commit
   UPSTREAM.md            what the author should change, in plain words
   overrides.py           optional: execute overrides for V3 stand-ins, imported when ComfyUI first reads one's execute, not at load
-web/compatExtension.js   scopedExtension() for web/<pack id>/ files; globalExtension() and importPackScript() for web/global/
-                         modules; originalModule() and originalRoute(): an original's loaded modules and routes
+web/compatExtension.js   scopedExtension() for web/<pack id>/ files and globalExtension() for web/global/ modules;
+                         originalModule() and originalRoute(): an original's loaded modules and routes
 web/packFolders.js       generated: each pack id's custom_nodes folder names, which originalModule() searches;
                          both helpers check their pack id against it
 web/package.json         marks web/ as ES modules for Node.js, which runs the tests/web/ tests
@@ -91,7 +91,7 @@ app.registerExtension(
 )
 ```
 - `globalExtension` accepts only `beforeRegisterNodeDef`, which must be a function, and runs it only while `detect()` returns true. `detect` must be synchronous: a promise counts as true. It isn't given `setup` because `setup` runs once, before a pack turned on later has loaded, whereas the frontend calls `beforeRegisterNodeDef` again for every node definition when it loads more packs; do one-off work there, once. The frontend waits for a promise it returns. Each widget augmentation needs a `target` function, is checked and copied as `scopedExtension` does, and applies only while `detect()` is true.
-- `importPackScript(api, entry, path)` imports `path` from the one pack folder ComfyUI serves that also serves `entry`, at the URL the frontend loaded it from, so the module shares the original pack's state instead of loading its own copy. It resolves undefined when no folder, or more than one, serves both, and rejects when the listing or the import fails.
+- A global module reaches the original's loaded modules and routes only through `originalModule` and `originalRoute`, under the same rules and lint as a stand-in's files, with its own file name as the pack id. The folder names `originalModule` searches come from that `compat/<pack id>/` folder's `PACK`.
 - No patching of LiteGraph, app or pack prototypes, and no listeners of its own: a global module only contributes through a frontend API.
 
 Approved:
