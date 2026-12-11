@@ -62,6 +62,7 @@ class Upstream:
 class CompatPack:
     """One compat/<cnr_id>/ folder: its stand-in nodes, or for a patch-only folder the issue it fixes.
 
+    global_module: the issue web/global/<cnr_id>.js fixes on the original's own widgets, if the folder has one.
     other_folders: the original's other custom_nodes folder names, lowercase, such as its repo name when cloned.
     """
 
@@ -69,6 +70,7 @@ class CompatPack:
     upstream: Upstream
     nodes: tuple[CompatNode, ...] = ()
     issue: str | None = None
+    global_module: str | None = None
     other_folders: tuple[str, ...] = ()
 
     def __post_init__(self):
@@ -76,8 +78,10 @@ class CompatPack:
         if isinstance(self.other_folders, str):
             raise ValueError(f"{self.cnr_id}: other_folders must be a list of folder names, not one string")
         object.__setattr__(self, "other_folders", tuple(self.other_folders))
-        if bool(self.issue) == bool(self.nodes):
-            raise ValueError(f"{self.cnr_id}: declare either stand-in nodes or, for a patch-only folder, issue")
+        if self.issue and self.nodes:
+            raise ValueError(f"{self.cnr_id}: declare stand-in nodes or, for a patch-only folder, issue, not both")
+        if not (self.issue or self.nodes or self.global_module):
+            raise ValueError(f"{self.cnr_id}: declare stand-in nodes, global_module or, for a patch-only folder, issue")
         if self.cnr_id != self.cnr_id.lower():
             raise ValueError(f"cnr_id must be lowercase: {self.cnr_id!r}")
         for folder in self.other_folders:

@@ -2,7 +2,13 @@ import re
 
 import pytest
 
-from ComfyCompatibilityNodes.comfy_compat.patch_index import PATCHES, load_packs, render_patches
+from ComfyCompatibilityNodes.comfy_compat.patch_index import (
+    PATCHES,
+    global_modules,
+    load_packs,
+    render_patches,
+    write_patches,
+)
 from ComfyCompatibilityNodes.comfy_compat.declarations import PATCH_AUTHOR, PATCH_FILE, CompatNode, CompatPack, Upstream
 
 from _package import PACKAGE, ROOT
@@ -11,7 +17,8 @@ PACKS = load_packs(PACKAGE, ROOT / "compat")
 
 
 def test_patches_index_is_up_to_date():
-    assert (ROOT / PATCHES).read_text(encoding="utf-8") == render_patches(PACKS), "run python scripts/generate.py"
+    expected = render_patches(PACKS, global_modules(ROOT))
+    assert (ROOT / PATCHES).read_text(encoding="utf-8") == expected, "run python scripts/generate.py"
 
 
 def example(state):
@@ -40,6 +47,39 @@ def test_a_patch_only_pack_gets_one_row():
     assert render_patches([pack]).splitlines()[-1].startswith(
         "| patch-only | none | the slot editor opens on double-click | [`upstream.patch`]"
     )
+
+
+def global_pack(**fields):
+    return CompatPack(
+        cnr_id="global-pack",
+        upstream=Upstream(repo="https://example.invalid/pack", base_commit="c" * 40, state="prepared"),
+        **fields,
+    )
+
+
+def test_a_global_module_gets_its_own_row():
+    node = CompatNode(original_type="A", compat_type="A (Compat)", issue="A is blank")
+    rows = render_patches([global_pack(nodes=[node], global_module="no autocomplete")], {"global-pack"})
+    assert [row.split(" | ")[1:3] for row in rows.splitlines()[-2:]] == [
+        ["`A`", "A is blank"],
+        ["`web/global/global-pack.js`", "no autocomplete"],
+    ]
+    only = render_patches([global_pack(global_module="no autocomplete")], {"global-pack"})
+    assert only.splitlines()[-1].startswith("| global-pack | `web/global/global-pack.js` | no autocomplete |")
+
+
+def test_a_global_module_and_its_declaration_come_together():
+    with pytest.raises(ValueError, match="web/global/other.js needs compat/other/ to declare global_module"):
+        render_patches([global_pack(global_module="no autocomplete")], {"global-pack", "other"})
+    with pytest.raises(ValueError, match="global-pack/ declares global_module without web/global/global-pack.js"):
+        render_patches([global_pack(global_module="no autocomplete")])
+
+
+def test_generating_lists_the_global_modules_in_web_global(tmp_path):
+    (tmp_path / "web" / "global").mkdir(parents=True)
+    (tmp_path / "web" / "global" / "global-pack.js").write_text("", encoding="utf-8")
+    write_patches(tmp_path, [global_pack(global_module="no autocomplete")])
+    assert "| `web/global/global-pack.js` | no autocomplete |" in (tmp_path / PATCHES).read_text(encoding="utf-8")
 
 
 @pytest.mark.parametrize("pack", PACKS, ids=lambda pack: pack.cnr_id)

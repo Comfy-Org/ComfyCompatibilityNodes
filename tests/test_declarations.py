@@ -54,18 +54,20 @@ def test_other_folders_are_distinct_lowercase_names(other_folders, message):
         CompatPack(cnr_id="comfy-mtb", upstream=UPSTREAM, nodes=[node()], other_folders=other_folders)
 
 
-@pytest.mark.parametrize("kwargs", [
-    pytest.param({}, id="neither"),
-    pytest.param({"nodes": [node()], "issue": "broken"}, id="both"),
-    pytest.param({"issue": ""}, id="empty-issue"),
+@pytest.mark.parametrize("kwargs, message", [
+    pytest.param({}, "declare stand-in nodes, global_module or", id="neither"),
+    pytest.param({"nodes": [node()], "issue": "broken"}, "not both", id="both"),
+    pytest.param({"issue": ""}, "declare stand-in nodes, global_module or", id="empty-issue"),
+    pytest.param({"global_module": ""}, "declare stand-in nodes, global_module or", id="empty-global-module"),
 ])
-def test_a_pack_declares_either_nodes_or_a_patch_only_issue(kwargs):
-    with pytest.raises(ValueError, match="either stand-in nodes or"):
+def test_a_pack_declares_nodes_a_global_module_or_a_patch_only_issue(kwargs, message):
+    with pytest.raises(ValueError, match=message):
         CompatPack(cnr_id="example-pack", upstream=UPSTREAM, **kwargs)
 
 
-def test_a_patch_only_pack_keeps_its_issue():
-    assert CompatPack(cnr_id="example-pack", upstream=UPSTREAM, issue="broken").issue == "broken"
+@pytest.mark.parametrize("field", ["issue", "global_module"])
+def test_a_folder_without_stand_ins_keeps_what_it_fixes(field):
+    assert getattr(CompatPack(cnr_id="example-pack", upstream=UPSTREAM, **{field: "broken"}), field) == "broken"
 
 
 @pytest.mark.parametrize("state", [None, "prepared", "fixed upstream"])
