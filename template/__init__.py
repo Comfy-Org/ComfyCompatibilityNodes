@@ -20,6 +20,7 @@ PACK = CompatPack(
         ),
     ],
     # A folder with only an upstream patch: drop nodes and set issue to what the patch fixes.
+    # A folder with a global module in web/global/: set global_module to what that module fixes.
     # Other custom_nodes folder names the original installs under, lowercase, such as its repo name when it
     # differs from cnr_id once lowercased (comfy-mtb is cloned as comfy_mtb).
     other_folders=[],

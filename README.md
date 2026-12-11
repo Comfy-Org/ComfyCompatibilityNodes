@@ -61,7 +61,7 @@ app.registerExtension(
 - `tests/test_web.py` checks every `.js` and `.mjs` file in `web/`: its folder must match a `compat/<pack id>/`, every extension it registers must be written as `registerExtension(scopedExtension({ pack: '<its folder>', ...`, every `(Compat)` type it names must be one of that folder's stand-ins, and every import must be relative. A module that only exports helpers for the folder's other files registers nothing and is allowed. These are text checks that catch mistakes, not a sandbox; review still decides.
 
 ## Global modules
-A global module fixes an original pack's own widgets, not a stand-in, so it can't be scoped to `(Compat)` types. Each one is an approved exception to the rules above and is listed here; `tests/test_web.py` refuses any other file in `web/global/`.
+A global module fixes an original pack's own widgets, not a stand-in, so it can't be scoped to `(Compat)` types. Each one is an approved exception to the rules above and is listed here; `tests/test_web.py` refuses any other file in `web/global/`. Like a stand-in, each ships with its upstream fix: `compat/<pack id>/` sets `global_module` in its `PACK` to what the module fixes and holds its `upstream.patch` and `UPSTREAM.md`, and `scripts/generate.py` refuses a module without that declaration, so `PATCHES.md` lists every one.
 ```js
 app.registerExtension(
   globalExtension({
