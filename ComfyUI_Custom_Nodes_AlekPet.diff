@@ -1,0 +1,14 @@
+# ComfyUI_Custom_Nodes_AlekPet at 7bc4c10f2407ee63d5900b0e69c13cee41a11a1a https://github.com/AlekPet/ComfyUI_Custom_Nodes_AlekPet
+diff --git a/__init__.py b/__init__.py
+index adb327c..e3db2bf 100644
+--- a/__init__.py
++++ b/__init__.py
+@@ -294,7 +294,7 @@ WEB_DIRECTORY = f"./{extension_dirs[0]}"
+ 
+ 
+ # Install nodes
+-installNodes()
++pass
+ 
+ # Import classes nodes and add in mappings
+ # ArgosTranslateNode

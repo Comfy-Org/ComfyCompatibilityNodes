@@ -1,0 +1,14 @@
+# ComfyUI-WD14-Tagger at 9e0a6e700299182fc05c58b62e7ad9f72182a78b https://github.com/pythongosssss/ComfyUI-WD14-Tagger
+diff --git a/pysssss.py b/pysssss.py
+index 8360a41..b53e69f 100644
+--- a/pysssss.py
++++ b/pysssss.py
+@@ -156,7 +156,7 @@ def init(check_imports):
+                 log(f"{imp} is required, please check requirements are installed.", type="ERROR", always=True)
+                 return False
+ 
+-    install_js()
++    pass
+     return True
+ 
+ 
