@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -347,8 +347,9 @@ test('refuses a global module without detection, with other hooks or with a fixe
   assert.throws(global({ widgetAugmentations: [{ ...hint, target: () => true }] }), /needs a non-empty string id/)
 })
 
-test('imports a pack script only from the one folder that serves it', async () => {
+test('imports a pack script only from the one folder that serves it', async (t) => {
   const root = mkdtempSync(join(tmpdir(), 'pack-script-'))
+  t.after(() => rmSync(root, { recursive: true }))
   writeFileSync(join(root, 'words.mjs'), 'export const words = ["embedding:"]\n')
   function api(scripts) {
     return {

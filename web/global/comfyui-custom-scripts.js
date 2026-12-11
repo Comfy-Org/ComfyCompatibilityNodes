@@ -4,14 +4,14 @@ import { globalExtension, importPackScript } from '../compatExtension.js'
 
 const PACK_EXTENSION = 'pysssss.AutoCompleter'
 const SKIP_WIDGETS = new Set(['ttN xyPlot.x_values', 'ttN xyPlot.y_values'])
-const configs = new Map()
+const NOT_COMPLETED = { completed: false }
+const disabledAtLoad = app.extensionManager.setting.get('Comfy.Extension.Disabled')
 let packModule
 let packImport
 
 function packIsOnWithoutOwnCompletion() {
-  const disabled = app.extensionManager.setting.get('Comfy.Extension.Disabled') ?? []
   const pack = app.extensions.find(({ name }) => name === PACK_EXTENSION)
-  return pack !== undefined && !disabled.includes(PACK_EXTENSION) && pack.widgetAugmentations === undefined
+  return pack !== undefined && !disabledAtLoad.includes(PACK_EXTENSION) && pack.widgetAugmentations === undefined
 }
 
 function importPackWords() {
@@ -25,13 +25,14 @@ function importPackWords() {
   return packImport
 }
 
-function recordAutocompletedInputs(def) {
-  for (const [input, [type, options] = []] of Object.entries({ ...def.input?.required, ...def.input?.optional })) {
-    const id = `${def.name}.${input}`
-    const config = options?.['pysssss.autocomplete']
-    if (type === 'STRING' && options?.multiline && config !== false && !SKIP_WIDGETS.has(id)) configs.set(id, config)
-    else configs.delete(id)
-  }
+function completion(nodeType, widgetName) {
+  const input = LiteGraph.registered_node_types[nodeType]?.nodeData?.input
+  const [type, options] = { ...input?.required, ...input?.optional }[widgetName] ?? []
+  const config = options?.['pysssss.autocomplete']
+  const id = `${nodeType}.${widgetName}`
+  return type === 'STRING' && options?.multiline && config !== false && !SKIP_WIDGETS.has(id)
+    ? { completed: true, id, config }
+    : NOT_COMPLETED
 }
 
 function isConfigObject(config) {
@@ -82,8 +83,8 @@ function insertedText(TextAreaAutoComplete, wordInfo) {
 function suggest(query, { widget, textAfter }) {
   const TextAreaAutoComplete = packModule?.TextAreaAutoComplete
   if (!TextAreaAutoComplete?.enabled) return []
-  const id = `${widget.nodeType}.${widget.widgetName}`
-  const config = configs.get(id)
+  const { completed, id, config } = completion(widget.nodeType, widget.widgetName)
+  if (!completed) return []
   const separator = (isConfigObject(config) ? config.separator : undefined) ?? TextAreaAutoComplete.globalSeparator
   const suffix = textAfter.trim().startsWith(separator.trim()) ? '' : separator
   return filteredWords(
@@ -98,8 +99,7 @@ app.registerExtension(
     pack: 'comfyui-custom-scripts',
     name: 'autocomplete',
     detect: packIsOnWithoutOwnCompletion,
-    beforeRegisterNodeDef(nodeType, def) {
-      recordAutocompletedInputs(def)
+    beforeRegisterNodeDef() {
       return importPackWords()
     },
     widgetAugmentations: [
@@ -111,7 +111,7 @@ app.registerExtension(
         target({ nodeType, widgetName }) {
           return (
             app.extensionManager.setting.get('Comfy.VueNodes.Enabled') === true &&
-            configs.has(`${nodeType}.${widgetName}`)
+            completion(nodeType, widgetName).completed
           )
         },
         suggest

@@ -43,9 +43,14 @@ export function globalModuleHost(file) {
     globalThis.fakeApi = { getExtensions: async () => [...scripts, modulePath], fileURL: url }
     loads += 1
     await import(`${url(modulePath)}?load=${loads}`)
+    globalThis.LiteGraph = { registered_node_types: {} }
     const [extension] = registered
-    for (const def of defs) await extension.beforeRegisterNodeDef?.({}, def)
-    return extension
+    async function register(def) {
+      await extension.beforeRegisterNodeDef?.({}, def)
+      globalThis.LiteGraph.registered_node_types[def.name] = { nodeData: def }
+    }
+    for (const def of defs) await register(def)
+    return { extension, register }
   }
   return { serve, url, load }
 }
