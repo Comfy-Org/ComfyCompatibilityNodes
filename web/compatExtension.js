@@ -81,7 +81,6 @@ function checkedName(helper, prefix, pack, name) {
   return `${prefix}${pack}.${name}`
 }
 
-/** `scope.hookGate(hook)` is the predicate on a hook's arguments that lets it run, or undefined for a refused hook. */
 function builtExtension(extensionName, hooks, widgetAugmentations, scope) {
   const extension = { name: extensionName }
   for (const [hook, run] of Object.entries(hooks)) {
@@ -116,9 +115,12 @@ function scopedTargetRule(own) {
 
 function globalTargetRule(detect) {
   return {
-    scope: (target) => (typeof target === 'function' ? (widget) => detect() && target(widget) : target),
-    problem: ({ id, target }) =>
-      typeof target === 'function' ? undefined : `widget augmentation ${id} needs a target function`
+    scope(target) {
+      return typeof target === 'function' ? (widget) => detect() && target(widget) : target
+    },
+    problem({ id, target }) {
+      return typeof target === 'function' ? undefined : `widget augmentation ${id} needs a target function`
+    }
   }
 }
 
@@ -145,16 +147,16 @@ export function scopedExtension({ pack, name, types, widgetAugmentations, ...hoo
 }
 
 /**
- * Named `Comfy.Compat.global.<pack>.<name>`, for a module README lists under global modules; its
- * beforeRegisterNodeDef and widgetAugmentations act only while the synchronous `detect()` returns true. The frontend calls
- * beforeRegisterNodeDef again for every extension when a late pack arrives, so work that needs the pack belongs
- * there. Throws at load on a bad pack, name, detect, hook or widget augmentation.
+ * Named `Comfy.Compat.global.<pack>.<name>`; its beforeRegisterNodeDef and widgetAugmentations act only while the
+ * synchronous `detect()` returns true. Throws at load on a bad pack, name, detect, hook or widget augmentation.
  */
 export function globalExtension({ pack, name, detect, widgetAugmentations, ...hooks }) {
   const extensionName = checkedName('globalExtension', 'Comfy.Compat.global.', pack, name)
   if (typeof detect !== 'function') throw new Error(`${extensionName}: detect must be a function`)
   return builtExtension(extensionName, hooks, widgetAugmentations, {
-    hookGate: (hook) => (hook === 'beforeRegisterNodeDef' ? () => detect() : undefined),
+    hookGate(hook) {
+      return hook === 'beforeRegisterNodeDef' ? () => detect() : undefined
+    },
     refusedHook: 'is not a hook a global module may use',
     targetRule: globalTargetRule(detect)
   })
@@ -163,9 +165,8 @@ export function globalExtension({ pack, name, detect, widgetAugmentations, ...ho
 const PACK_FOLDER = /^\/extensions\/[^/]+\/$/
 
 /**
- * Imports `path` from the one pack folder ComfyUI serves that also serves `entry`, at the URL the frontend loads it
- * from, so the caller shares that pack's module. Resolves undefined when no folder, or more than one, serves both;
- * rejects when the listing or the import fails.
+ * Imports `path`, as the frontend loads it, from the one served pack folder that also serves `entry`. Resolves
+ * undefined when no folder, or more than one, serves both; rejects when the listing or the import fails.
  */
 export async function importPackScript(api, entry, path) {
   const scripts = await api.getExtensions()

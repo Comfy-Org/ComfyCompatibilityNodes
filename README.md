@@ -68,12 +68,12 @@ app.registerExtension(
     pack: 'comfyui-custom-scripts',     // the file's name; registered as Comfy.Compat.global.comfyui-custom-scripts.<name>
     name: 'autocomplete',
     detect: packIsOnWithoutOwnCompletion,           // synchronous: the original pack is on and doesn't fix this itself
-    beforeRegisterNodeDef(nodeType, nodeData) {},   // read-only: record what the original pack would act on
+    beforeRegisterNodeDef() { return importPackWords() },   // one-off loading the module needs; the frontend waits for it
     widgetAugmentations: [{ id: 'words', kind: 'text-completion', target: isPackPrompt, suggest }]
   })
 )
 ```
-- `globalExtension` accepts only `beforeRegisterNodeDef`, which must be a function, and runs it only while `detect()` returns true. `detect` must be synchronous: a promise counts as true. It isn't given `setup` because `setup` runs once, before a pack turned on later has loaded, whereas the frontend calls `beforeRegisterNodeDef` again for every node definition when it loads more packs; do one-off work there, once. The frontend waits for a promise it returns. Each widget augmentation needs a `target` function, is checked and copied as `scopedExtension` does, and applies only while `detect()` is true.
+- `globalExtension` accepts only `beforeRegisterNodeDef`, which must be a function, and runs it only while `detect()` returns true. `detect` must be synchronous: a promise counts as true. It isn't given `setup` because `setup` runs once, before a pack turned on later has loaded, whereas the frontend calls `beforeRegisterNodeDef` again for every node definition when it loads more packs; do one-off work there, once. The frontend waits for a promise it returns. Don't copy node definitions there: other extensions can still change a definition after this hook, so read what the pack would act on from `LiteGraph.registered_node_types[type].nodeData` when it is needed. Each widget augmentation needs a `target` function, is checked and copied as `scopedExtension` does, and applies only while `detect()` is true.
 - `importPackScript(api, entry, path)` imports `path` from the one pack folder ComfyUI serves that also serves `entry`, at the URL the frontend loaded it from, so the module shares the original pack's state instead of loading its own copy. It resolves undefined when no folder, or more than one, serves both, and rejects when the listing or the import fails.
 - No patching of LiteGraph, app or pack prototypes, and no listeners of its own: a global module only contributes through a frontend API.
 
