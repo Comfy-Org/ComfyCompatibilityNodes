@@ -1,14 +1,3 @@
-From ad4160c4327fa2cb6c2fc18b83df020157c18c08 Mon Sep 17 00:00:00 2001
-From: Comfy Compatibility <compat@comfy.org>
-Date: Thu, 10 Dec 2026 15:50:34 -0800
-Subject: [PATCH] Export workflow images and complete prompts on Nodes 2.0
-
----
- web/js/autocompleter.js       | 16 ++++++++++++++
- web/js/common/autocomplete.js | 40 +++++++++++++++++++++++------------
- web/js/workflowImage.js       | 13 +++++++++++-
- 3 files changed, 55 insertions(+), 14 deletions(-)
-
 diff --git a/web/js/autocompleter.js b/web/js/autocompleter.js
 index 20d6920..ab1b7d7 100644
 --- a/web/js/autocompleter.js
@@ -131,10 +120,10 @@ index ac5fb1d..a1994e0 100644
  	#hide() {
  		this.selected = null;
 diff --git a/web/js/workflowImage.js b/web/js/workflowImage.js
-index ff19c6a..9ccbed0 100644
+index ff19c6a..0f68ff1 100644
 --- a/web/js/workflowImage.js
 +++ b/web/js/workflowImage.js
-@@ -612,7 +612,18 @@ app.registerExtension({
+@@ -612,7 +612,24 @@ app.registerExtension({
  							{
  								content: "Export",
  								submenu: {
@@ -144,6 +133,12 @@ index ff19c6a..9ccbed0 100644
 +											content: "png",
 +											callback: () => {
 +												app.extensionManager.command.execute("Comfy.ExportWorkflowImage");
++											},
++										},
++										{
++											content: "png (no embedded workflow)",
++											callback: () => {
++												app.extensionManager.command.execute("Comfy.ExportWorkflowImage", { metadata: { embedWorkflow: false } });
 +											},
 +										},
 +										{
