@@ -111,13 +111,21 @@ function hostWithoutWidgetAugmentations(extension) {
 const hint = { kind: 'hint', text: (value) => `${value.length} characters` }
 
 test('a frontend with widget augmentations offers them on its own types only', () => {
+  class WidgetTarget {
+    get nodeType() {
+      return 'A (Compat)'
+    }
+    get widgetName() {
+      return 'text'
+    }
+  }
   const selected = []
   const extension = scopedExtension({
     pack: 'p',
     name: 'n',
     types: ['A (Compat)', 'B (Compat)'],
     widgetAugmentations: [
-      { ...hint, id: 'fixed', target: { nodeType: 'A (Compat)', widgetName: 'text' } },
+      { ...hint, id: 'fixed', target: new WidgetTarget() },
       {
         ...hint,
         id: 'chosen',
